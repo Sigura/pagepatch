@@ -238,6 +238,8 @@ class SavingTest {
         assertTrue(a.app.confirm is Pending.Close)
         a.app.confirmDiscard()
         assertEquals(Screen.Launcher, a.app.screen)
+        // The copy is deleted on the IO thread.
+        waitUntil("the discard") { privateCopies().size == 1 }
         assertEquals(listOf(fresh), privateCopies().map { it.name })
         assertArrayEquals(Fixtures.bytes("latin-standard14"), files.getValue(uri.toString()))
     }

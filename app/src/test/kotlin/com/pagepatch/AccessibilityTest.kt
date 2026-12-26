@@ -82,6 +82,7 @@ class AccessibilityTest {
     private fun launcherAndLicences(size: String) {
         launcher()
         assertAccessible(rule, "launcher $size")
+        rule.onNodeWithTag("launcher-more").performClick()
         rule.onNodeWithTag("licences").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("licence:Arimo").fetchSemanticsNodes().isNotEmpty() }
         assertAccessible(rule, "licences $size")

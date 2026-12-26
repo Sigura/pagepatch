@@ -35,6 +35,8 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -266,6 +268,7 @@ fun ViewerScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
     }
     if (state.goToPageOpen) GoToPageDialog(state)
+    state.properties?.let { PropertiesDialog(it, state::closeProperties) }
     state.contextMenu?.let { at ->
         // Viewport pixels: in the viewer the pages fill the screen.
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
@@ -576,14 +579,17 @@ private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boole
         },
         actions = {
             if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.testTag("edit")) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) }
-            IconButton(onClick = state::openFind) { Icon(Icons.Default.Search, stringResource(R.string.find)) }
+            if (!state.viewOnly) IconButton(onClick = state::openFind, modifier = Modifier.testTag("find")) { Icon(Icons.Default.Search, stringResource(R.string.find)) }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("viewer-more")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (unsaved) DropdownMenuItem(text = { Text(stringResource(R.string.save)) }, onClick = { menu = false; onSave() }, enabled = !writing)
                     DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() }, enabled = !writing)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, enabled = !writing, modifier = Modifier.testTag("menu-print"))
+                    if (!state.viewOnly) DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, enabled = !writing, modifier = Modifier.testTag("menu-print"))
                     DropdownMenuItem(text = { Text(stringResource(R.string.go_to_page)) }, onClick = { menu = false; state.showGoToPage(true) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.fit_width)) }, onClick = { menu = false; state.fitWidth() }, modifier = Modifier.testTag("menu-fit-width"))
+                    DropdownMenuItem(text = { Text(stringResource(R.string.fit_page)) }, onClick = { menu = false; state.fitPage() }, modifier = Modifier.testTag("menu-fit-page"))
+                    DropdownMenuItem(text = { Text(stringResource(R.string.properties)) }, onClick = { menu = false; state.showProperties() }, modifier = Modifier.testTag("menu-properties"))
                     if (!state.outline.isNullOrEmpty()) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.outline)) }, onClick = { menu = false; state.openPanel(Panel.OUTLINE) })
                     }
@@ -709,6 +715,42 @@ private fun Thumbnails(state: ViewerState, done: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun PropertiesDialog(p: ViewerState.Properties, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val rows = buildList {
+        add(R.string.properties_file to p.name)
+        p.bytes?.let { add(R.string.properties_size to android.text.format.Formatter.formatFileSize(context, it)) }
+        add(R.string.properties_pages to p.pages.toString())
+        // Points are 1/72 inch: millimetres for most of the world, inches beside them.
+        add(R.string.properties_page_size to stringResource(R.string.properties_page_size_value, p.widthPt / 72 * 25.4, p.heightPt / 72 * 25.4, p.widthPt / 72, p.heightPt / 72))
+        p.pdf?.let { pdf ->
+            add(R.string.properties_version to pdf.pdfVersion)
+            pdf.title?.let { add(R.string.properties_title to it) }
+            pdf.author?.let { add(R.string.properties_author to it) }
+            pdf.subject?.let { add(R.string.properties_subject to it) }
+            pdf.creator?.let { add(R.string.properties_creator to it) }
+            pdf.producer?.let { add(R.string.properties_producer to it) }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        modifier = Modifier.testTag("properties"),
+        title = { Text(stringResource(R.string.properties)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, value) in rows) {
+                    Column {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

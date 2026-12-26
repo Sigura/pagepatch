@@ -144,6 +144,13 @@ class ViewerState(
     var message by mutableStateOf<Int?>(null)
         private set
 
+    fun say(message: Int) {
+        this.message = message
+    }
+
+    /** Only the renderer could read the file: there is no text to find or select. */
+    val viewOnly: Boolean get() = document.viewOnly != null
+
     var findOpen by mutableStateOf(false)
         private set
     var query by mutableStateOf("")
@@ -240,8 +247,13 @@ class ViewerState(
     /** Zooms by `factor` around a viewport point, which stays over the same spot of the page. */
     fun zoomBy(factor: Double, focusX: Double, focusY: Double) = setZoom(zoom * factor, focusX, focusY)
 
+    /** Zoom 1 fits the width; a page taller than the window can be zoomed out to fit it whole (Fit page). */
+    private val minZoom: Double
+        get() = if (viewportWidth <= 0.0 || pageCount == 0) MIN_ZOOM
+        else minOf(MIN_ZOOM, com.pagepatch.core.viewer.fitPageZoom(document.geometry, currentPage, viewportWidth, viewportHeight))
+
     fun setZoom(value: Double, focusX: Double = viewportWidth / 2, focusY: Double = viewportHeight / 2) {
-        val z = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val z = value.coerceIn(minZoom, MAX_ZOOM)
         if (z == zoom) return
         val docX = scrollX + focusX
         val docY = scrollY + focusY
@@ -356,6 +368,39 @@ class ViewerState(
         }
     }
 
+    fun fitWidth() {
+        val page = currentPage
+        setZoom(MIN_ZOOM)
+        goToPage(page)
+    }
+
+    fun fitPage() {
+        if (viewportWidth <= 0.0 || pageCount == 0) return
+        val page = currentPage
+        setZoom(com.pagepatch.core.viewer.fitPageZoom(document.geometry, page, viewportWidth, viewportHeight))
+        goToPage(page)
+    }
+
+    /** The open file's properties, read on the core thread; null while the dialog is closed. */
+    var properties by mutableStateOf<Properties?>(null)
+        private set
+
+    class Properties(val name: String, val pages: Int, val bytes: Long?, val widthPt: Double, val heightPt: Double, val pdf: com.pagepatch.core.viewer.DocumentProperties?)
+
+    fun showProperties() {
+        val d = document
+        val page = currentPage
+        scope.launch {
+            val pdf = if (d.viewOnly != null) null else withContext(core) { com.pagepatch.core.viewer.documentProperties(d.doc) }
+            val g = d.geometry[page]
+            properties = Properties(d.name, d.pageCount, d.fileSize, g.width, g.height, pdf)
+        }
+    }
+
+    fun closeProperties() {
+        properties = null
+    }
+
     fun showGoToPage(open: Boolean) {
         goToPageOpen = open
     }
@@ -386,6 +431,7 @@ class ViewerState(
     }
 
     fun openFind() {
+        if (viewOnly) return
         findOpen = true
         barsHidden = false
         barsRevealed = false
@@ -447,6 +493,7 @@ class ViewerState(
     }
 
     fun longPress(x: Double, y: Double) {
+        if (viewOnly) return
         val p = layout.documentToPage(scrollX + x, scrollY + y) ?: return
         scope.launch {
             val text = withContext(core) { document.text.page(p.pageIndex) }

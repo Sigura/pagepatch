@@ -78,7 +78,7 @@ sealed interface Screen {
     class Opening(val name: String, val progress: Float?) : Screen
     class Password(val name: String, val wrong: Boolean) : Screen
     /** `crashedKey`: the file crashed the renderer last time, and "Try again" forgets that (see PdfGuard). */
-    class Damaged(val name: String, val reason: String, val crashedKey: String? = null) : Screen
+    class Damaged(val name: String, val reason: UiText, val crashedKey: String? = null) : Screen
     class Viewer(val uri: String, val state: ViewerState, val mode: Mode) : Screen
     /** Merge & Pages with private copies of the files in the order received. */
     class Merge(val files: List<MergeFile>, val skipped: Int, val state: MergeState) : Screen
@@ -285,12 +285,12 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, e.message ?: "The file could not be read")
+                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_unreadable))
                 return@launch
             } catch (e: SecurityException) {
                 // The grant was revoked between the pick and the read.
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, e.message ?: "The file is no longer accessible")
+                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_inaccessible))
                 return@launch
             }
             show(state, copied)
@@ -307,9 +307,13 @@ class AppState(
 
     /** Opens the workspace the activity saved: same file, mode, edits, page and zoom. */
     fun restore(id: String) {
-        val state = workspaces.read(id) ?: return
-        screen = Screen.Opening(state.name, null)
+        screen = Screen.Opening("", null)
         opening = scope.launch {
+            val state = withContext(io) { workspaces.read(id) } ?: run {
+                screen = Screen.Launcher
+                return@launch
+            }
+            screen = Screen.Opening(state.name, null)
             val source = withContext(io) { workspaces.copyOf(id).readBytes() }
             show(state, source)
         }
@@ -356,24 +360,33 @@ class AppState(
         val old = (screen as? Screen.Viewer)?.state
         var opened: com.pagepatch.document.ViewerDocument? = null
         val result = try {
-            withContext(core) { (prepare(d) ?: opener.open(d.state.name, shown(d), null)).also { opened = (it as? OpenResult.Opened)?.document } }
+            withContext(core) {
+                // A file core can't read goes to the opener as it is, which shows it view only if the renderer can.
+                val prepared = prepare(d)
+                val r = if (prepared is OpenResult.Damaged) opener.open(d.state.name, d.source, null, viewOnly = true) else prepared ?: opener.open(d.state.name, shown(d), null, viewOnly = true)
+                r.also { opened = (it as? OpenResult.Opened)?.document }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Left during a slow open: the document opened all the same, and its renderer and private copy are freed.
             opened?.let { doc -> CoroutineScope(render).launch { doc.close() } }
             throw e
+        } catch (e: RuntimeException) {
+            // The in-memory XFA form of a file core reads only in part.
+            OpenResult.Damaged(UiText.raw(e.message ?: e.toString()))
         }
         val next = when (val r = result) {
             OpenResult.NeedsPassword -> Screen.Password(d.state.name, wrong = false)
             OpenResult.WrongPassword -> Screen.Password(d.state.name, wrong = true)
             is OpenResult.Damaged -> Screen.Damaged(d.state.name, r.reason)
-            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, "", r.key)
+            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, UiText.raw(""), r.key)
             is OpenResult.Opened -> {
                 // Listed once it opened: a damaged file or a cancelled password prompt is not.
                 if (old == null) {
                     recent.opened(d.state.uri, d.state.name, clock(), r.document.pageCount)
                     thumbnail(d.state.uri, r.document)
                 }
-                Screen.Viewer(d.state.uri, ViewerState(r.document, scope, core, render, page, zoom), d.state.mode)
+                if (r.document.viewOnly != null) d.state = d.state.copy(mode = Mode.VIEW)
+                Screen.Viewer(d.state.uri, ViewerState(r.document, scope, core, render, page, zoom).also { v -> r.document.viewOnly?.let { v.say(it) } }, d.state.mode)
             }
         }
         old?.close()
@@ -393,7 +406,14 @@ class AppState(
      * Decrypts the source once its password is known, then applies the op list: a restored workspace comes back
      * with its edits. Returns the open result when the file can't be read yet.
      */
-    private fun prepare(d: Doc): OpenResult? {
+    private fun prepare(d: Doc): OpenResult? = try {
+        prepareOrThrow(d)
+    } catch (e: RuntimeException) {
+        if (e is CancellationException) throw e
+        OpenResult.Damaged(UiText.raw(e.message ?: e.toString()))
+    }
+
+    private fun prepareOrThrow(d: Doc): OpenResult? {
         if (d.base == null) {
             val loaded = try {
                 loadPdf(d.source, password)
@@ -401,7 +421,7 @@ class AppState(
                 return when (e.code) {
                     PdfError.Code.ENCRYPTED -> OpenResult.NeedsPassword
                     PdfError.Code.BAD_PASSWORD -> OpenResult.WrongPassword
-                    else -> OpenResult.Damaged(e.message ?: e.code.name)
+                    else -> OpenResult.Damaged(UiText.raw(e.message ?: e.code.name))
                 }
             }
             d.encrypted = loaded.decrypted
@@ -472,21 +492,28 @@ class AppState(
         var scripts = 0
         var newlyInvalid: com.pagepatch.core.xfa.XfaInvalid? = null
         var form = false
-        val (read, sigs, had) = withContext(core) {
-            val file = loadPdf(bytes).doc
-            val wasInvalid = d.invalid.map { it.name }.toSet()
-            val view = shown(d)
-            form = d.view != null
-            if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
-            val now = if (form) loadPdf(view).doc else file
-            val info = com.pagepatch.core.forms.readFields(now)
-            xfaOnly = info.xfaOnly
-            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
-            val fs = info.fields
-            val ss = com.pagepatch.core.forms.signatureFields(now)
-            val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
-            val had = before?.let { com.pagepatch.core.forms.readFields(it).fields.isNotEmpty() || com.pagepatch.core.forms.signatureFields(it).isNotEmpty() }
-            Triple(fs, ss, had ?: (fs.isNotEmpty() || ss.isNotEmpty()))
+        val (read, sigs, had) = try {
+            withContext(core) {
+                val file = loadPdf(bytes).doc
+                val wasInvalid = d.invalid.map { it.name }.toSet()
+                val view = shown(d)
+                form = d.view != null
+                if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
+                val now = if (form) loadPdf(view).doc else file
+                val info = com.pagepatch.core.forms.readFields(now)
+                xfaOnly = info.xfaOnly
+                if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
+                val fs = info.fields
+                val ss = com.pagepatch.core.forms.signatureFields(now)
+                val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
+                val had = before?.let { com.pagepatch.core.forms.readFields(it).fields.isNotEmpty() || com.pagepatch.core.forms.signatureFields(it).isNotEmpty() }
+                Triple(fs, ss, had ?: (fs.isNotEmpty() || ss.isNotEmpty()))
+            }
+        } catch (e: RuntimeException) {
+            if (e is CancellationException) throw e
+            // A form core can't read: the document stays, without fields to fill.
+            if (doc === d) notice = R.string.edit_failed
+            return
         }
         if (doc !== d) return
         fields = read
@@ -642,7 +669,9 @@ class AppState(
                     r = withContext(core) { session.apply(ops.map { EditOp.parse(it) }) }
                 }
                 r
-            } catch (e: PdfError) {
+            } catch (e: RuntimeException) {
+                if (e is CancellationException) throw e
+                // PdfError for an edit core rejects; anything else from a file it reads only in part.
                 if (seq == applied) {
                     history = before
                     d.redo = before.redo
@@ -815,7 +844,8 @@ class AppState(
     /** Print (Ctrl+P, the viewer's and the editor's menus): the document as Save would write it. */
     fun print() {
         val d = doc ?: return
-        if (writing) return
+        // Printing reads the file with core, which couldn't.
+        if (writing || (screen as? Screen.Viewer)?.state?.viewOnly == true) return
         writing = true
         writeJob {
             val bytes = savedBytes(d)
@@ -949,10 +979,10 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, e.message ?: "The files could not be read")
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_unreadable))
             } catch (e: SecurityException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, e.message ?: "The files are no longer accessible")
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_inaccessible))
             }
         }
     }
@@ -980,10 +1010,10 @@ class AppState(
                     sources.map { s -> MergeFile(s.name, File.createTempFile("add-", ".pdf", dir).also { f -> copy(s.uri, f) {} }) }
                 }
             } catch (e: IOException) {
-                m.state.errors.add(e.message ?: "The files could not be read")
+                m.state.errors.add(UiText.of(e.message, R.string.error_files_unreadable))
                 return@launch
             } catch (e: SecurityException) {
-                m.state.errors.add(e.message ?: "The files are no longer accessible")
+                m.state.errors.add(UiText.of(e.message, R.string.error_files_inaccessible))
                 return@launch
             }
             if (screen === m) m.state.add(copies)
@@ -1042,7 +1072,7 @@ class AppState(
     fun confirmDiscard() {
         val p = confirm ?: return
         confirm = null
-        doc?.let { workspaces.delete(it.state.id) }
+        doc?.let { deleteWorkspace(it.state.id) }
         unsaved = false
         proceed(p)
     }
@@ -1074,10 +1104,14 @@ class AppState(
         }
         (screen as? Screen.Merge)?.let { it.state.close(it.files.firstOrNull()?.copy?.parentFile) }
         exported = null
-        doc?.let { if (!unsaved) workspaces.delete(it.state.id) }
+        doc?.let { if (!unsaved) deleteWorkspace(it.state.id) }
         doc = null
         unsaved = false
         busy = false
+    }
+
+    private fun deleteWorkspace(id: String) {
+        scope.launch { withContext(io) { workspaces.delete(id) } }
     }
 
     /**
@@ -1175,7 +1209,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         is Screen.Password -> PasswordDialog(s.name, s.wrong, app::submitPassword, app::closeViewer)
         is Screen.Damaged -> {
             BackHandler(onBack = app::closeViewer)
-            DamagedScreen(s.name, s.reason, app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
+            DamagedScreen(s.name, s.reason.text(), app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
         }
         is Screen.Viewer -> {
             val v = s.state
@@ -1192,7 +1226,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             }
             ViewerScreen(
                 v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = app::shareDocument, onPrint = app::print,
-                onEdit = { app.setMode(Mode.EDIT) },
+                onEdit = if (v.document.viewOnly == null) ({ app.setMode(Mode.EDIT) }) else null,
                 edit = if (editing) EditMode(app, app.editor, app.installedFonts, app.typeface) { app.setMode(Mode.VIEW) } else null,
                 writing = app.writing, savedName = app.savedName, onSavedShown = app::dismissSaved,
             )

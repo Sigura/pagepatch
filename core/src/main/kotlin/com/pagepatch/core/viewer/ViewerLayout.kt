@@ -19,6 +19,17 @@ class PageGeometry(val view: Rect, val rotate: Int) {
     }
 }
 
+/**
+ * The zoom of [ContinuousLayout] at which page `pageIndex` fits the viewport whole, gaps included. Zoom 1 fits the
+ * widest page's width, so a page taller than the viewport fits below 1.
+ */
+fun fitPageZoom(pages: List<PageGeometry>, pageIndex: Int, viewportWidth: Double, viewportHeight: Double, gap: Double = 8.0): Double {
+    val page = pages[pageIndex]
+    val room = viewportWidth - 2 * gap
+    val scale = minOf(room / page.width, (viewportHeight - 2 * gap) / page.height)
+    return scale * pages.maxOf { it.width } / room
+}
+
 /** A point in a page's user space. */
 class PagePoint(val pageIndex: Int, val x: Double, val y: Double)
 

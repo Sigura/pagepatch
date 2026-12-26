@@ -6,6 +6,7 @@ import com.pagepatch.core.edit.deskewOf
 import com.pagepatch.core.edit.isScan
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -387,8 +388,8 @@ fun EditTopBar(app: AppState, state: ViewerState, onDone: () -> Unit) {
         actions = {
             val undo = stringResource(R.string.undo)
             val redo = stringResource(R.string.redo)
-            IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo").semantics { contentDescription = undo }) { Text("↶", fontSize = 22.sp) }
-            IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo").semantics { contentDescription = redo }) { Text("↷", fontSize = 22.sp) }
+            IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo")) { Icon(painterResource(R.drawable.ic_undo), undo) }
+            IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo")) { Icon(painterResource(R.drawable.ic_redo), redo) }
             TextButton(onClick = app::save, enabled = app.unsaved && !app.busy && !app.writing, modifier = Modifier.testTag("save")) { Text(stringResource(R.string.save)) }
             var menu by remember { mutableStateOf(false) }
             Box {

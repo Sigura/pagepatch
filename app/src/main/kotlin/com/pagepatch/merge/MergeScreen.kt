@@ -216,7 +216,7 @@ fun MergeScreen(
         AlertDialog(
             onDismissRequest = state::dismissErrors,
             modifier = Modifier.testTag("merge-errors"),
-            text = { Text(state.errors.joinToString("\n")) },
+            text = { Text(state.errors.map { it.text() }.joinToString("\n")) },
             confirmButton = { TextButton(onClick = state::dismissErrors) { Text(stringResource(R.string.ok)) } },
         )
     }

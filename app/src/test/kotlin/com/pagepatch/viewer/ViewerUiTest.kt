@@ -5,10 +5,13 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performMultiModalInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.input.key.Key
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +34,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.pagepatch.App
 import com.pagepatch.AppState
 import com.pagepatch.AppTheme
+import com.pagepatch.document.OpenResult
 import com.pagepatch.FakeFiles
 import com.pagepatch.FakeOpener
 import com.pagepatch.Screen
@@ -90,6 +94,40 @@ class ViewerUiTest {
         rule.onNodeWithTag("pages").performTouchInput { click(Offset(2f, centerY)) }
         // A single tap counts once the double-tap timeout has passed.
         rule.mainClock.advanceTimeBy(500)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun fitPageShowsAWholePageAndFitWidthAndPropertiesAreInTheMenu() {
+        val v = show("cyrillic-subset")
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-fit-page").performClick()
+        rule.waitForIdle()
+        assertTrue("a portrait page in a landscape window fits below zoom 1: ${v.zoom}", v.zoom < 1.0)
+        assertTrue(v.layout.height(v.currentPage) <= v.viewportHeight)
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-fit-width").performClick()
+        rule.waitForIdle()
+        assertEquals(1.0, v.zoom, 1e-9)
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-properties").performClick()
+        rule.onNodeWithTag("properties").assertExists()
+        rule.onNodeWithText("cyrillic-subset").assertExists()
+        rule.onNodeWithText("PDF version").assertExists()
+        capture("viewer-properties-1280x800")
+    }
+
+    @Test
+    fun aViewOnlyFileHasNoFindOrPrintAndSaysWhy() {
+        val opened = FakeOpener(rendererPages = 2).opener.open("broken.pdf", "hello, not a PDF".toByteArray(), null, viewOnly = true)
+        val v = ViewerState((opened as OpenResult.Opened).document, scope, Dispatchers.Unconfined, Dispatchers.Unconfined)
+        v.say(v.document.viewOnly!!)
+        rule.setContent { AppTheme { ViewerScreen(v, onClose = {}, onOpenUrl = {}, onCopy = {}) } }
+        rule.onNodeWithText("This file is damaged", substring = true).assertExists()
+        rule.onNodeWithTag("find").assertDoesNotExist()
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-print").assertDoesNotExist()
+        capture("viewer-view-only-360x800")
     }
 
     @Test
@@ -214,9 +252,13 @@ class ViewerUiTest {
         val app = app(emptySet())
         rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
         app.open(Source("content://test/encrypted/cyrillic-subset", "secret.pdf"))
+        rule.onNodeWithTag("password-field").assertIsFocused()
         rule.onNodeWithTag("password-field").performTextInput("wrong")
-        rule.onNodeWithText("Open").performClick()
+        // Done on the keyboard submits, as Open does.
+        rule.onNodeWithTag("password-field").performImeAction()
         rule.onNodeWithText("The password is incorrect.").assertExists()
+        rule.onNodeWithContentDescription("Show password").performClick()
+        rule.onNodeWithContentDescription("Hide password").assertExists()
         rule.onNodeWithTag("password-field").performTextClearance()
         rule.onNodeWithTag("password-field").performTextInput("secret")
         rule.onNodeWithText("Open").performClick()
@@ -233,8 +275,12 @@ class ViewerUiTest {
         app.refreshRecent()
         rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
         rule.onNodeWithText("labelled.pdf").assertExists()
-        rule.onNodeWithText("Remove").assertExists()
+        // Every row, available or not, can be removed and says when it was last opened.
+        assertEquals(2, rule.onAllNodesWithContentDescription("Remove from list").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Page 1 · opened", substring = true).assertExists()
         capture("launcher-360x800")
+        rule.onNodeWithTag("remove:labelled.pdf").performClick()
+        rule.onNodeWithText("labelled.pdf").assertDoesNotExist()
     }
 
     @Test
@@ -271,8 +317,10 @@ class ViewerUiTest {
     @Test
     fun theLicenceScreenListsTheBundledFontsAndTheCodeWithTheirTexts() {
         rule.setContent { AppTheme { App(app(emptySet()), onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
+        rule.onNodeWithTag("launcher-more").performClick()
         rule.onNodeWithTag("licences").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("licence:Arimo").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("about-version").assertTextContains("PagePatch 0.1", substring = true)
         val families = listOf(
             "Arimo", "Caladea", "Carlito", "Cousine", "Fira Sans", "Gelasio", "IBM Plex Sans", "Inter", "JetBrains Mono", "Lora", "Montserrat",
             "Noto Sans", "Noto Serif", "Open Sans", "PT Sans", "PT Serif", "Playfair Display", "Raleway", "Rubik", "Source Sans 3", "Source Serif 4", "Tinos",

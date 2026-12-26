@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pagepatch.R
 import com.pagepatch.core.MergeItem
 import com.pagepatch.core.PageItem
 import com.pagepatch.core.PdfError
@@ -71,7 +72,7 @@ class MergeState(
     var busy by mutableStateOf(false)
         private set
     /** Messages for files that couldn't be read and for a failed merge, newest last. */
-    val errors = mutableStateListOf<String>()
+    val errors = mutableStateListOf<com.pagepatch.UiText>()
     /** A file waiting for its password (`wrong`: the last one didn't open it). */
     var passwordFor by mutableStateOf<Pair<String, Boolean>?>(null)
         private set
@@ -104,11 +105,11 @@ class MergeState(
                             break
                         }
                         if (r is OpenResult.Damaged) {
-                            errors.add("${f.name}: ${r.reason}")
+                            errors.add(com.pagepatch.UiText.res(R.string.merge_file_error, f.name, r.reason))
                             break
                         }
                         password = askPassword(f.name, wrong || r == OpenResult.WrongPassword) ?: run {
-                            errors.add("${f.name}: password required")
+                            errors.add(com.pagepatch.UiText.res(R.string.merge_file_error, f.name, com.pagepatch.UiText.res(R.string.merge_password_required)))
                             null
                         } ?: break
                         wrong = true
@@ -287,12 +288,12 @@ class MergeState(
             } catch (x: CancellationException) {
                 throw x
             } catch (x: PdfError) {
-                errors.add(x.message ?: x.code.name)
+                errors.add(com.pagepatch.UiText.raw(x.message ?: x.code.name))
             } catch (x: java.io.IOException) {
-                errors.add(x.message ?: x.toString())
+                errors.add(com.pagepatch.UiText.raw(x.message ?: x.toString()))
             } catch (x: SecurityException) {
                 // The picked destination's provider refused the write.
-                errors.add(x.message ?: x.toString())
+                errors.add(com.pagepatch.UiText.raw(x.message ?: x.toString()))
             } finally {
                 busy = false
             }

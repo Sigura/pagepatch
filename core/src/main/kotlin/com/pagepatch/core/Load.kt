@@ -42,7 +42,14 @@ fun loadPdf(bytes: ByteArray, password: String? = null): LoadedPdf {
         if (!contains(bytes, "/Encrypt")) throw PdfError(PdfError.Code.INVALID_PDF, "Could not parse PDF: ${e.message}")
         plainError = e
     }
-    return loadEncrypted(bytes, password, plainError)
+    return try {
+        loadEncrypted(bytes, password, plainError)
+    } catch (e: PdfError) {
+        throw e
+    } catch (e: RuntimeException) {
+        // A broken object, filter or key in an encrypted file: callers only ever see PdfError.
+        throw PdfError(PdfError.Code.INVALID_PDF, "Could not parse PDF: ${e.message}")
+    }
 }
 
 private fun loadEncrypted(bytes: ByteArray, password: String?, plainError: Exception): LoadedPdf {

@@ -1,6 +1,7 @@
 package com.pagepatch.document
 
 import android.graphics.Bitmap
+import com.pagepatch.R
 import com.pagepatch.core.PdfError
 import com.pagepatch.core.loadPdf
 import com.pagepatch.core.model.FontCache
@@ -21,14 +22,19 @@ import java.io.IOException
 /**
  * An open document: core's parsed file for text, links and image areas, and a renderer for pixels. Core's
  * objects are not thread-safe, so everything that reads `doc` runs on one thread, the viewer's core dispatcher.
+ * `viewOnly`: core couldn't read the file, only the renderer could; `doc` is blank pages of the rendered sizes, and
+ * the string resource says why find, selection, links and editing are off.
  */
 class ViewerDocument(
     val name: String,
     val doc: PdfDocument,
     val renderer: PageRenderer,
     private val privateCopy: File?,
+    val viewOnly: Int? = null,
 ) : Closeable {
     val pageCount: Int = doc.pages().size
+    /** Size of the file as opened (decrypted, when it was encrypted). */
+    val fileSize: Long? = privateCopy?.length()
     val geometry: List<PageGeometry> = PageGeometry.of(doc)
     val navigation = Navigation(doc)
     val text = DocumentText(doc)
@@ -53,7 +59,7 @@ sealed interface OpenResult {
     class Opened(val document: ViewerDocument) : OpenResult
     data object NeedsPassword : OpenResult
     data object WrongPassword : OpenResult
-    class Damaged(val reason: String) : OpenResult
+    class Damaged(val reason: com.pagepatch.UiText) : OpenResult
     /** The file crashed the renderer last time (see [com.pagepatch.crash.PdfGuard]); [key] names it there. */
     class CrashedBefore(val key: String) : OpenResult
 }
@@ -61,6 +67,7 @@ sealed interface OpenResult {
 /** Each call of [inner] runs with the guard's marker for the file [key] names. */
 private class GuardedRenderer(private val inner: PageRenderer, private val key: String) : PageRenderer {
     override val pageCount: Int get() = inner.pageCount
+    override fun pageSize(pageIndex: Int) = PdfGuard.guard(key) { inner.pageSize(pageIndex) }
     override fun render(pageIndex: Int, width: Int, height: Int): Bitmap = PdfGuard.guard(key) { inner.render(pageIndex, width, height) }
     override fun renderRegion(pageIndex: Int, pageWidth: Int, pageHeight: Int, left: Int, top: Int, width: Int, height: Int): Bitmap =
         PdfGuard.guard(key) { inner.renderRegion(pageIndex, pageWidth, pageHeight, left, top, width, height) }
@@ -75,18 +82,20 @@ class DocumentOpener(
     private val copyDir: File,
     private val rendererFactory: (File) -> PageRenderer = ::PdfPageRenderer,
 ) {
-    fun open(name: String, bytes: ByteArray, password: String?): OpenResult {
+    /** `viewOnly`: a file core can't read, or whose pages it counts otherwise, opens as the renderer shows it. */
+    fun open(name: String, bytes: ByteArray, password: String?, viewOnly: Boolean = false): OpenResult {
         val loaded = try {
             loadPdf(bytes, password)
         } catch (e: PdfError) {
             return when (e.code) {
                 PdfError.Code.ENCRYPTED -> OpenResult.NeedsPassword
                 PdfError.Code.BAD_PASSWORD -> OpenResult.WrongPassword
-                else -> OpenResult.Damaged(e.message ?: e.code.name)
+                else -> OpenResult.Damaged(com.pagepatch.UiText.raw(e.message ?: e.code.name)).let { if (viewOnly) rendered(name, bytes, R.string.view_only_unreadable, it) else it }
             }
         }
         copyDir.mkdirs()
         val copy = File.createTempFile("open-", ".pdf", copyDir)
+        var opened: PageRenderer? = null
         try {
             val rendered = if (loaded.decrypted) loaded.doc.saveClassic() else bytes
             val key = PdfGuard.key(rendered)
@@ -95,20 +104,54 @@ class DocumentOpener(
                 return OpenResult.CrashedBefore(key)
             }
             copy.writeBytes(rendered)
-            val renderer = GuardedRenderer(PdfGuard.guard(key) { rendererFactory(copy) }, key)
+            val renderer = GuardedRenderer(PdfGuard.guard(key) { rendererFactory(copy) }, key).also { opened = it }
             if (renderer.pageCount != loaded.doc.pages().size) {
+                // The renderer's pages are the ones shown; the parser's don't match them, so nothing of it is used.
+                if (viewOnly) return OpenResult.Opened(ViewerDocument(name, blankPages(renderer), renderer, copy, R.string.view_only_page_count))
                 renderer.close()
                 copy.delete()
-                return OpenResult.Damaged("The renderer reads ${renderer.pageCount} pages, the parser ${loaded.doc.pages().size}")
+                return OpenResult.Damaged(com.pagepatch.UiText.res(R.string.error_page_count, renderer.pageCount, loaded.doc.pages().size))
             }
             return OpenResult.Opened(ViewerDocument(name, loaded.doc, renderer, copy))
         } catch (e: IOException) {
             copy.delete()
-            return OpenResult.Damaged(e.message ?: "The file could not be read")
+            return OpenResult.Damaged(com.pagepatch.UiText.of(e.message, R.string.error_unreadable))
         } catch (e: SecurityException) {
             // PdfRenderer's answer to a file it takes for encrypted.
             copy.delete()
-            return OpenResult.Damaged(e.message ?: "The file could not be read")
+            return OpenResult.Damaged(com.pagepatch.UiText.of(e.message, R.string.error_unreadable))
+        } catch (e: RuntimeException) {
+            // Core reads objects as they're needed: a page tree, outline or object broken past the header ends here.
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            opened?.close()
+            copy.delete()
+            return OpenResult.Damaged(com.pagepatch.UiText.raw(e.message ?: e.toString()))
         }
     }
+
+    /** The file as the renderer alone shows it, view only; `failed` when the renderer can't open it either. */
+    private fun rendered(name: String, bytes: ByteArray, why: Int, failed: OpenResult.Damaged): OpenResult {
+        val key = PdfGuard.key(bytes)
+        if (PdfGuard.isCrashed(key)) return OpenResult.CrashedBefore(key)
+        copyDir.mkdirs()
+        val copy = File.createTempFile("open-", ".pdf", copyDir)
+        try {
+            copy.writeBytes(bytes)
+            val renderer = GuardedRenderer(PdfGuard.guard(key) { rendererFactory(copy) }, key)
+            if (renderer.pageCount == 0) {
+                renderer.close()
+                copy.delete()
+                return failed
+            }
+            return OpenResult.Opened(ViewerDocument(name, blankPages(renderer), renderer, copy, why))
+        } catch (e: IOException) {
+            copy.delete()
+            return failed
+        } catch (e: SecurityException) {
+            copy.delete()
+            return failed
+        }
+    }
+
+    private fun blankPages(renderer: PageRenderer) = com.pagepatch.core.blankPages((0 until renderer.pageCount).map { renderer.pageSize(it) })
 }

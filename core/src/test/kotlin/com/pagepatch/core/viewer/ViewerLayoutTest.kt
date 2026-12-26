@@ -115,4 +115,33 @@ class ViewerLayoutTest {
         assertTrue("$col", col.x0 <= tl[0] + 1e-6 && col.y0 <= tl[1] + 1e-6 && col.x1 > p[0] && col.y1 > p[1])
         assertTrue("narrower than the page: $col", col.x1 - col.x0 < layout.width(0))
     }
+
+    @Test
+    fun fitPageShowsTheWholePageAndFitWidthIsZoomOne() {
+        val pages = PageGeometry.of(com.pagepatch.core.blankPages(listOf(612.0 to 792.0, 612.0 to 792.0)))
+        // A portrait page in a phone-shaped viewport is limited by its width: zoom 1, as fit width.
+        assertEquals(1.0, fitPageZoom(pages, 0, 1080.0, 2400.0), 1e-9)
+        // Zoom 1 fits the widest page, so a narrower portrait page beside a landscape one fits above 1.
+        val mixed = PageGeometry.of(com.pagepatch.core.blankPages(listOf(612.0 to 792.0, 792.0 to 612.0)))
+        assertEquals(792.0 / 612.0, fitPageZoom(mixed, 0, 1080.0, 2400.0), 1e-9)
+        // In a landscape window it's the height: the whole page shows, centred, below zoom 1.
+        val z = fitPageZoom(pages, 0, 2400.0, 1080.0)
+        val layout = ContinuousLayout(pages, 2400.0, 1080.0, z)
+        assertEquals(1080.0 - 2 * layout.gap, layout.height(0), 1e-6)
+        assertTrue(layout.width(0) <= 2400.0 - 2 * layout.gap)
+    }
+
+    @Test
+    fun propertiesReadTheVersionAndInfoEntries() {
+        val doc = com.pagepatch.core.blankPages(listOf(612.0 to 792.0))
+        val info = com.pagepatch.core.pdf.PdfDict(doc.context)
+        info.set("Title", com.pagepatch.core.pdf.PdfHexString.fromText("Annual report"))
+        info.set("Author", com.pagepatch.core.pdf.PdfHexString.fromText("  "))
+        doc.context.trailerInfo.info = doc.context.register(info)
+        val p = documentProperties(doc)
+        assertEquals("1.7", p.pdfVersion)
+        assertEquals("Annual report", p.title)
+        assertNull("blank entries are left out", p.author)
+        assertNull(p.producer)
+    }
 }

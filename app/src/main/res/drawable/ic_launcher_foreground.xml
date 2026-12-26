@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page with a folded corner and a patch over its text, in the 108 dp adaptive icon frame (safe zone 66 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M36,26h26l12,12v44a2,2 0 0 1 -2,2h-36a2,2 0 0 1 -2,-2v-54a2,2 0 0 1 2,-2z" />
+    <path android:fillColor="#C9D3E6" android:pathData="M62,26v10a2,2 0 0 0 2,2h10z" />
+    <path android:fillColor="#9AA6BD" android:pathData="M41,46h26v3h-26zM41,54h26v3h-26zM41,70h18v3h-18z" />
+    <path android:fillColor="#F2A93B" android:pathData="M38,60h32v8h-32z" />
+</vector>
