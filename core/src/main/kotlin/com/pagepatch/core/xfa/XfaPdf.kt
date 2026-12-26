@@ -20,22 +20,35 @@ import com.pagepatch.core.pdf.saveClassic
 import java.util.IdentityHashMap
 
 /**
- * The in-memory form of a dynamic XFA document: its template laid out from its data (see [layoutXfa]) as static
- * pages, with the draws, captions and borders in the page content and an AcroForm field per fillable XFA field,
- * named as [acroName] names it and drawn with its current value. Null when the document isn't dynamic XFA. It is
- * built again from the saved bytes after each fill, so a value that changes the layout lays the form out again.
+ * The in-memory form of a dynamic XFA document (see [xfaFormView]) and the fields that fail their validate scripts.
+ */
+class XfaView(val bytes: ByteArray, val invalid: List<XfaInvalid>, val warnings: List<String>)
+
+/**
+ * The in-memory form of a dynamic XFA document: its template laid out from its data (see [layoutXfa]) after its
+ * FormCalc scripts ran (see [runXfaScripts]; the initialize events only when [initialize]), as static pages, with the
+ * draws, captions and borders in the page content and an AcroForm field per fillable XFA field, named as [acroName]
+ * names it and drawn with its current value. A calculated field is read-only, and a field that fails its validate
+ * script gets a red frame. Null when the document isn't dynamic XFA. It is built again from the saved bytes after
+ * each fill, so a value that changes the layout lays the form out again.
  * Not drawn: arcs, rounded corners, colours of borders, buttons, signature, image and barcode fields.
  */
-fun xfaFormPdf(bytes: ByteArray, decoder: ImageDecoder? = null): ByteArray? {
+fun xfaFormView(bytes: ByteArray, decoder: ImageDecoder? = null, initialize: Boolean = true): XfaView? {
     val src = loadPdf(bytes).doc
     if (!com.pagepatch.core.forms.readFields(src).xfaOnly) return null
     val form = loadXfaForm(src) ?: return null
+    val names = xfaFieldNames(form)
+    val run = runXfaScripts(form, emptyMap(), initialize) { names[it] }
     val finder = xfaFonts(src)
     val layout = layoutXfa(form, finder)
-    return XfaPainter(src, finder).paint(layout, decoder)
+    val invalid = run.invalid.map { it.name }.toSet()
+    val painter = XfaPainter(src, finder, invalid, calculatedFields(form))
+    return XfaView(painter.paint(layout, decoder), run.invalid, run.warnings)
 }
 
-private class XfaPainter(private val src: PdfDocument, private val finder: XfaFontFinder) {
+fun xfaFormPdf(bytes: ByteArray, decoder: ImageDecoder? = null): ByteArray? = xfaFormView(bytes, decoder)?.bytes
+
+private class XfaPainter(private val src: PdfDocument, private val finder: XfaFontFinder, private val invalid: Set<String>, private val calculated: Set<XfaNode>) {
     private val out = com.pagepatch.core.createPdfDocument()
     private val ctx: PdfContext = out.context
     private val fontKeys = IdentityHashMap<PdfDict, String>()
@@ -233,7 +246,7 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         if (kind in setOf("button", "signature", "imageEdit", "barcode")) return null
         val rect = ctx.array(PdfNumber(ui[0]), PdfNumber(pageH - ui[1] - ui[3]), PdfNumber(ui[0] + ui[2]), PdfNumber(pageH - ui[1]))
         val w = ctx.dict("Type" to PdfName.of("Annot"), "Subtype" to PdfName.of("Widget"), "Rect" to rect, "P" to page, "F" to PdfNumber(4.0))
-        val readOnly = field.attr("access")?.trim() in setOf("readOnly", "protected", "nonInteractive")
+        val readOnly = field.attr("access")?.trim() in setOf("readOnly", "protected", "nonInteractive") || field in calculated || exclGroupOf(field)?.let { it in calculated } == true
         val ref = ctx.register(w)
         if (kind == "checkButton") {
             val on = checkValues(field).first
@@ -284,7 +297,7 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             shown = item.value.orEmpty()
         }
         if (flags != 0) w.set("Ff", PdfNumber(flags.toDouble()))
-        w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, ui[2], ui[3], multi))))
+        w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, ui[2], ui[3], multi, name in invalid))))
         fields.push(ref)
         return ref
     }
@@ -301,8 +314,9 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         return g.font?.let { it to g.size }
     }
 
-    private fun valueAppearance(field: XfaNode, text: String, w: Double, h: Double, multi: Boolean): PdfContentStream {
+    private fun valueAppearance(field: XfaNode, text: String, w: Double, h: Double, multi: Boolean, invalid: Boolean): PdfContentStream {
         val ops = ArrayList<String>()
+        if (invalid) ops.add("q 0.85 0.1 0.1 RG 1.5 w ${rect(0.75, 0.75, w - 1.5, h - 1.5)} S Q")
         if (text.isNotEmpty()) {
             var font = field.child("font")
             var p = field.parent

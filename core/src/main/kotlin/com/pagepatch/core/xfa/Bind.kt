@@ -10,6 +10,27 @@ fun bindXfa(doc: XfaDocument): XfaForm {
     return XfaForm(doc, b.form, b.warnings)
 }
 
+internal fun setValue(formNode: XfaNode, value: String) {
+    if (formNode.name == "exclGroup") {
+        for (f in formNode.children("field")) setFieldValue(f, value)
+    } else {
+        setFieldValue(formNode, value)
+    }
+}
+
+// _setValue and Value.$setValue with a text node: an image field takes it as its image, else it replaces the value's content.
+private fun setFieldValue(field: XfaNode, value: String) {
+    val v = field.child("value") ?: XfaNode(XfaNs.TEMPLATE, "value").also { field.append(it) }
+    val imageEdit = field.name == "field" && field.child("ui")?.child("imageEdit") != null
+    if (imageEdit) {
+        (v.child("image") ?: XfaNode(XfaNs.TEMPLATE, "image").also { v.append(it) }).content = value
+        return
+    }
+    v.child("text")?.let { it.content = value; return }
+    for (c in v.children.toList()) if (c.name in VALUE_CONTENT) v.remove(c)
+    v.append(XfaNode(XfaNs.TEMPLATE, "text").also { it.content = value })
+}
+
 private val BINDABLE = setOf("area", "exclGroup", "field", "subform", "subformSet")
 
 private fun isBindable(n: XfaNode) = n.ns == XfaNs.TEMPLATE && n.name in BINDABLE
@@ -47,27 +68,6 @@ private class Binder(val doc: XfaDocument) {
     private fun matchTemplate() = !consumeData()
 
     fun bind() = bindElement(form, data)
-
-    private fun setValue(formNode: XfaNode, value: String) {
-        if (formNode.name == "exclGroup") {
-            for (f in formNode.children("field")) setFieldValue(f, value)
-        } else {
-            setFieldValue(formNode, value)
-        }
-    }
-
-    // _setValue and Value.$setValue with a text node: an image field takes it as its image, else it replaces the value's content.
-    private fun setFieldValue(field: XfaNode, value: String) {
-        val v = field.child("value") ?: XfaNode(XfaNs.TEMPLATE, "value").also { field.append(it) }
-        val imageEdit = field.name == "field" && field.child("ui")?.child("imageEdit") != null
-        if (imageEdit) {
-            (v.child("image") ?: XfaNode(XfaNs.TEMPLATE, "image").also { v.append(it) }).content = value
-            return
-        }
-        v.child("text")?.let { it.content = value; return }
-        for (c in v.children.toList()) if (c.name in VALUE_CONTENT) v.remove(c)
-        v.append(XfaNode(XfaNs.TEMPLATE, "text").also { it.content = value })
-    }
 
     private fun bindValue(formNode: XfaNode, data: XfaNode) {
         formNode.data = data

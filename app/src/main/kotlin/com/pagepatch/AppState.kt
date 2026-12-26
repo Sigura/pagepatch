@@ -29,6 +29,7 @@ import com.pagepatch.core.json.Json
 import com.pagepatch.core.loadPdf
 import com.pagepatch.core.model.PageModel
 import com.pagepatch.core.pdf.saveClassic
+import com.pagepatch.core.xfa.runsHere
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.Mode
 import com.pagepatch.document.OpenResult
@@ -160,6 +161,14 @@ class AppState(
         xfaScripts = 0
     }
 
+    /** A field of the XFA form that failed its validate script after the last fill; told once per failure. */
+    var xfaInvalid by mutableStateOf<com.pagepatch.core.xfa.XfaInvalid?>(null)
+        private set
+
+    fun dismissXfaInvalid() {
+        xfaInvalid = null
+    }
+
     /**
      * The open document: its workspace, the source bytes (the private copy), the bytes edits apply to, and the last
      * edit's result. An encrypted source is edited decrypted (`base`), known once the password is.
@@ -175,13 +184,20 @@ class AppState(
         /** The in-memory form of a dynamic XFA document, built from `viewOf`; null for any other document. */
         var view: ByteArray? = null
         var viewOf: ByteArray? = null
+        /** The fields of the in-memory form that fail their validate scripts. */
+        var invalid: List<com.pagepatch.core.xfa.XfaInvalid> = emptyList()
     }
 
-    /** The bytes shown and filled: the in-memory form of a dynamic XFA document, laid out again after each edit; else the bytes. */
+    /**
+     * The bytes shown and filled: the in-memory form of a dynamic XFA document, laid out again after each edit; else
+     * the bytes. Its initialize scripts run on the file as opened; after an edit their values are in the saved data.
+     */
     private fun shown(d: Doc): ByteArray {
         val b = d.bytes
         if (d.viewOf !== b) {
-            d.view = com.pagepatch.core.xfa.xfaFormPdf(b, imageDecoder)
+            val view = com.pagepatch.core.xfa.xfaFormView(b, imageDecoder, initialize = d.result == null)
+            d.view = view?.bytes
+            d.invalid = view?.invalid.orEmpty()
             d.viewOf = b
         }
         return d.view ?: b
@@ -416,15 +432,18 @@ class AppState(
         val original = d.session?.original
         var xfaOnly = false
         var scripts = 0
+        var newlyInvalid: com.pagepatch.core.xfa.XfaInvalid? = null
         var form = false
         val (read, sigs, had) = withContext(core) {
             val file = loadPdf(bytes).doc
+            val wasInvalid = d.invalid.map { it.name }.toSet()
             val view = shown(d)
             form = d.view != null
+            if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
             val now = if (form) loadPdf(view).doc else file
             val info = com.pagepatch.core.forms.readFields(now)
             xfaOnly = info.xfaOnly
-            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { com.pagepatch.core.xfa.xfaScripts(it).size } ?: 0
+            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
             val fs = info.fields
             val ss = com.pagepatch.core.forms.signatureFields(now)
             val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
@@ -439,6 +458,7 @@ class AppState(
         // A dynamic XFA form has nothing to fill here: said once, on entering edit mode.
         if (always && xfaOnly) notice = R.string.form_xfa_only
         if (always) xfaScripts = scripts
+        newlyInvalid?.let { xfaInvalid = it }
     }
 
     fun requestSignatureImage() = requestSignatureImage.invoke()
@@ -1147,6 +1167,13 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             onDismissRequest = app::dismissXfaScripts,
             text = { Text(pluralStringResource(R.plurals.form_scripts, app.xfaScripts, app.xfaScripts)) },
             confirmButton = { TextButton(onClick = app::dismissXfaScripts) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+    if (app.notice == null && app.xfaScripts == 0) app.xfaInvalid?.let { v ->
+        AlertDialog(
+            onDismissRequest = app::dismissXfaInvalid,
+            text = { Text(v.message ?: stringResource(R.string.form_invalid, v.caption ?: v.name)) },
+            confirmButton = { TextButton(onClick = app::dismissXfaInvalid) { Text(stringResource(R.string.ok)) } },
         )
     }
     app.saveFailure?.let { f ->

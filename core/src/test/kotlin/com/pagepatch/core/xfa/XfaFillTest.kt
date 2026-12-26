@@ -34,14 +34,18 @@ class XfaFillTest {
 
     /**
      * The ops M11's fill UI makes for a case on the in-memory form: a text or a choice for its field, true or false
-     * for a check box, and for a radio button of an exclGroup the button's on state in the group's field.
+     * for a check box, and for a radio button of an exclGroup the button's on state in the group's field. A
+     * calculated field (`xfa-flow`'s total) is read-only there: the UI makes no op for it.
      */
     private fun ops(original: ByteArray, fill: Map<String, Json>): List<EditOp> {
         val fields = readFields(loadPdf(xfaFormPdf(original)!!).doc).fields.associateBy { it.name }
         val items = layoutXfa(loadPdf(original).doc)!!.pages.flatMap { it.items }.associateBy { it.path }
-        return fill.map { (path, v) ->
+        return fill.mapNotNull { (path, v) ->
             val f = fields[path]
-            if (f != null) {
+            if (f != null && f.readOnly) {
+                assertEquals(path, "order[0].total[0]", path)
+                null
+            } else if (f != null) {
                 when (f.type) {
                     FieldType.TEXT, FieldType.COMBO -> assertTrue(path, v is Json.Str)
                     FieldType.CHECKBOX -> assertTrue(path, v is Json.Bool)
@@ -65,8 +69,11 @@ class XfaFillTest {
             val r = applyEdits(original, ops(original, c.getValue("fill").obj), TestFonts)
             assertEquals(name, emptyList<String>(), r.warnings)
             assertArrayEquals("$name: an incremental update", original, r.bytes.copyOf(original.size))
-            val golden = File(Goldens.root, "golden/xfa-layout/$name.datasets.xml").readBytes()
-            assertEquals(name, String(golden, Charsets.ISO_8859_1), String(datasets(r.bytes), Charsets.ISO_8859_1))
+            // pdf.js runs no scripts: xfa-flow's total is expected as its calculate script gives it, the sum of the quantities.
+            val golden = String(File(Goldens.root, "golden/xfa-layout/$name.datasets.xml").readBytes(), Charsets.ISO_8859_1)
+            val qty = Regex("<qty>(\\d+)</qty>").findAll(golden).sumOf { it.groupValues[1].toInt() }
+            val expected = golden.replace(Regex("<total>[^<]*</total>"), "<total>$qty</total>")
+            assertEquals(name, expected, String(datasets(r.bytes), Charsets.ISO_8859_1))
         }
     }
 

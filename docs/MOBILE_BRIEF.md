@@ -151,6 +151,8 @@ Each milestone also has to pass every earlier gate. Every pure-Kotlin step lives
 | M11 | Form filling (added by the owner on 2026-12-25): text fields, check boxes, radio buttons, combo and list boxes of AcroForm files, filled in edit mode and saved with the other edits (below) | Below |
 | M12 | Visual signatures and flattening (added by the owner on 2026-12-26, below) | Below |
 | M13 | XFA layout engine (added by the owner on 2026-12-26): dynamic XFA forms laid out, shown and filled like AcroForms (below) | Below |
+| M14 | FormCalc scripts (added by the owner on 2026-12-26): calculate, validate and initialize scripts of dynamic XFA forms run (below) | Below |
+| M15 | XFA drawing and binding gaps (added by the owner on 2026-12-26, below) | Below |
 
 ### M2: Android shell and viewer
 
@@ -253,7 +255,7 @@ Added by the owner on 2026-12-26, after M12 and the hybrid XFA step. A dynamic X
 - `core` parses the XFA packets (template, datasets, config, localeSet), binds the data to the template (SOM paths, normal/global/none binding, repeating subforms from the data through `occur`) and lays it out: subforms as position, tb, lr-tb, rl-tb, table and row; pageSet, pageArea and contentArea with pagination; draws (text, XHTML rich text, line, rectangle, image); fields (text, numeric, date shown as text, check button, choice list, exclGroup; buttons drawn and inert); captions, borders, margins, fonts through `FontSource`.
 - The laid-out form becomes an in-memory PDF: static pages with the draws, captions and borders as content, and an AcroForm widget per field. The viewer (PdfRenderer) and M11's fill UI work on it unchanged. A value that changes the layout (data rows, a growing field) lays the form out again.
 - Saving writes the values into the original file's XFA datasets as an incremental update; the file stays dynamic XFA. Each fill is one op, as every other edit.
-- Not done: FormCalc and JavaScript scripts, adding or removing instances by the user, XFA signatures, saving the laid-out pages as a static AcroForm file.
+- Not done: FormCalc (M14) and JavaScript scripts, adding or removing instances by the user, XFA signatures, saving the laid-out pages as a static AcroForm file.
 - Reference: pdf.js 5.4.624 (a reference only; it is not run in the app). Its worker lays the form out (`allXfaHtml`); its `XfaLayer`, in the reference checkout's Playwright Chromium, gives every field's and draw's box on the page, with the fixtures' fonts loaded from `fonts/`. Its pure-XFA `saveDocument` gives the filled datasets.
 - Fixtures from `export.mts` (owner's OK, 2026-12-26), hand-written templates: `xfa-flow` (tb flow over 3 pages, a repeating subform bound to 25 data rows), `xfa-position` (positioned layout with captions, borders, a line, an image and every field type), `xfa-table` (table and row layout), `xfa-rich` (XHTML rich text in two fonts).
 
@@ -263,12 +265,41 @@ Gate:
 - Compose UI tests (Robolectric) with touch input at 360×800 and 1280×800 dp: open `xfa-flow.pdf`, fill a text field, a check button and a choice list, save; the saved datasets equal the golden ones. Roborazzi screenshots of the laid-out form.
 - check.sh passes. The device checklist is reported.
 
+### M14: FormCalc scripts
+
+Added by the owner on 2026-12-26, after M13. No reference runs FormCalc: the pdf.js build has no FormCalc code. The expected values are the examples of Adobe's FormCalc reference and values worked out from the fixtures' own data, written into the tests.
+
+- `core` has a FormCalc parser and interpreter with no I/O: Get, Post, Put and the URL functions aren't there, and a script stops after a step limit.
+- The language: numbers, strings, null, the operators, if, while, for, foreach, do, var, func, break, continue.
+- Built-ins: Sum, Avg, Count, Min, Max, Abs, Round, Floor, Ceil, Mod; Concat, Left, Right, Len, Lower, Upper, Ltrim, Rtrim, Substr, Replace, Str, At; Exists, HasValue, Oneof, Within.
+- References: `$`, a field's name searched up from the script's container, `a.b[2]`, `row[*].qty`, `rawValue`, `$form`, `$data`, `$record`.
+- On a dynamic XFA form: initialize events run when the file is opened, calculate scripts run again after each change until no value changes (at most 10 passes), and validate scripts run on fields with a value. A failing field gets a red frame and its message (the form's, or "The value of "<caption>" isn't valid"). A calculated field is read-only, as in Acrobat (owner, 2026-12-26).
+- Calculated and initialized values are drawn on the form and saved into the datasets.
+- Not done: JavaScript, click and other events, scripts of hybrid forms, method calls (`xfa.host.messageBox()`), relative indexes, dates, picture clauses, the calculate's `override` attribute. The script notice counts only the scripts that don't run.
+
+Gate:
+- `core`: a table of the reference's examples (function, arguments, result) passes; the language's statements give their values; an endless loop stops at the limit with an error.
+- `core`: `xfa-flow`'s total shows the sum of its rows on opening and after a row changes, and saves it; `xfa-position`'s age under 18 fails its validate.
+- Compose UI tests (Robolectric) with touch input at 360×800 and 1280×800 dp: a row's quantity changed updates the total on screen, and the saved datasets hold it; an age under 18 shows the message. Roborazzi screenshots.
+- check.sh passes.
+
+### M15: XFA drawing and binding gaps
+
+Added by the owner on 2026-12-26, after M14.
+
+- Drawn: arcs, rounded corners, border, fill and text colours; buttons (drawn, inert); image fields with their image; signature fields as boxes.
+- Binder: setProperty, bindItems (choice-list items from the data), references over template and form nodes.
+- Not done: barcodes and picture clauses (pdf.js doesn't do them either).
+- A new fixture, `xfa-extras`, uses all of these (owner's OK needed for the fixture and its goldens).
+
+Gate: as M13's on `xfa-extras`: every field's and draw's page, box (within 0.5 pt), name and value equal pdf.js's; check.sh passes.
+
 ## Out of scope
 
 - OCR of scanned pages (as in the web version).
 - Bundled CJK fonts (system fonts cover the CJK fallback).
 - Creating forms (filling them is M11), annotations, cryptographic signatures (visual ones are M12), redaction.
-- PDF JavaScript. XFA beyond the hybrid fill and M13's layout engine.
+- PDF JavaScript and XFA JavaScript. XFA beyond the hybrid fill, M13's layout engine, M14's FormCalc and M15.
 - Cloud storage, accounts, sync, telemetry, any network use.
 - Android TV.
 - Changes to `~/pdf_editor`: it is read-only from this project.

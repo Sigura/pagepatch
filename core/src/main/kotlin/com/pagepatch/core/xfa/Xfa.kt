@@ -258,7 +258,7 @@ private fun jsParseFloat(s: String): Double? {
 class XfaScript(val language: String, val trigger: String, val owner: String?)
 
 /**
- * The template's scripts, which nothing here runs (pdf.js doesn't either): a script's language comes from its
+ * The template's scripts (pdf.js runs none; [runsHere] says which run here): a script's language comes from its
  * contentType (FormCalc without one, as in the XFA spec), its trigger from its parent: an event's activity, or
  * calculate, validate, or variables for a script object. Empty scripts are left out.
  */

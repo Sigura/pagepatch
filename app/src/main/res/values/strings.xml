@@ -49,9 +49,10 @@
     <string name="save_failed_text">%1$s was not saved: %2$s</string>
     <string name="save_failed_restored">%1$s was not saved: %2$s. The file has its original content again.</string>
     <plurals name="form_scripts">
-        <item quantity="one">This form has %d script for calculations, checks or buttons. Scripts don\'t run in this app, so totals and buttons won\'t update by themselves.</item>
-        <item quantity="other">This form has %d scripts for calculations, checks or buttons. Scripts don\'t run in this app, so totals and buttons won\'t update by themselves.</item>
+        <item quantity="one">This form has %d script that doesn\'t run in this app, such as a button\'s or a JavaScript one. What it would do won\'t happen by itself.</item>
+        <item quantity="other">This form has %d scripts that don\'t run in this app, such as buttons\' or JavaScript ones. What they would do won\'t happen by themselves.</item>
     </plurals>
+    <string name="form_invalid">The value of “%s” isn\'t valid.</string>
     <string name="form_xfa_only">This is a dynamic XFA form. Its fields can\'t be filled in this app. The pages show what apps without XFA support show.</string>
     <string name="edit_encrypted">This file is password-protected. Once saved with your changes it will no longer need a password to open.</string>
     <string name="share_with">Share with</string>
