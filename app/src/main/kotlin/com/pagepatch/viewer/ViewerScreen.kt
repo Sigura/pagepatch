@@ -388,6 +388,10 @@ private fun Pages(state: ViewerState, editor: EditorState?) {
                     dstSize = IntSize(w.roundToInt(), h.roundToInt()),
                 )
             }
+            // A sharp part is drawn pixel for pixel; during a pinch its scale no longer matches, and the page bitmap shows alone.
+            state.details[i]?.takeIf { kotlin.math.abs(it.area.scale - layout.scale) < 1e-6 }?.let {
+                drawImage(it.bitmap.asImageBitmap(), dstOffset = IntOffset(left.roundToInt() + it.area.left, top.roundToInt() + it.area.top))
+            }
         }
         state.hit?.let { hit -> drawPath(quadsPath(state, hit.pageIndex, hit.range.quads), Highlight) }
         state.selection?.let { s -> drawPath(quadsPath(state, s.text.pageIndex, s.range.quads), SelectionColor) }

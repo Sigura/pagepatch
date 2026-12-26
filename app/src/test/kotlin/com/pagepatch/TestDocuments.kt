@@ -34,6 +34,8 @@ object Fixtures {
  */
 class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true) : PageRenderer {
     val rendered = ArrayList<Int>()
+    /** Parts rendered with renderRegion: page, full width and height, left, top, width, height. */
+    val regions = ArrayList<List<Int>>()
     var closed = false
 
     override fun render(pageIndex: Int, width: Int, height: Int): Bitmap {
@@ -43,6 +45,12 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
         val bar = IntArray(width * 6) { Color.GRAY }
         if (bars) for (y in 24 until height - 6 step 24) bitmap.setPixels(bar, 0, width, 0, y, width, 6)
         return bitmap
+    }
+
+    override fun renderRegion(pageIndex: Int, pageWidth: Int, pageHeight: Int, left: Int, top: Int, width: Int, height: Int): Bitmap {
+        check(!closed) { "render after close" }
+        regions.add(listOf(pageIndex, pageWidth, pageHeight, left, top, width, height))
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
     }
 
     override fun close() {
