@@ -93,6 +93,16 @@ class ViewerUiTest {
     }
 
     @Test
+    fun aPageThatCantBeRenderedSaysSo() {
+        val failing = FakeOpener(fail = mapOf(0 to IllegalStateException("bad page")))
+        val v = ViewerState(failing.open("cyrillic-subset"), scope, Dispatchers.Unconfined, Dispatchers.Unconfined)
+        rule.setContent { AppTheme { ViewerScreen(v, onClose = {}, onOpenUrl = {}, onCopy = {}) } }
+        rule.waitForIdle()
+        assertEquals(PageFailure.UNREADABLE, v.failedPages[0])
+        capture("viewer-page-unreadable-360x800")
+    }
+
+    @Test
     fun barsBroughtBackByAnEdgeSwipeHideAgainByThemselves() {
         val v = show("cyrillic-subset")
         tapBeside()

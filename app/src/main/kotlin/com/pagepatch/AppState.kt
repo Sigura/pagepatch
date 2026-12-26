@@ -1054,9 +1054,11 @@ class AppState(
                 if (g == null || document.isClosed || g.width <= 0.0) return@withContext null
                 val w = THUMB_WIDTH
                 val h = (w * g.height / g.width).roundToInt().coerceIn(1, 4 * w)
-                val page = document.renderer.render(0, w, h)
-                val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
-                ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                com.pagepatch.render.renderOrNull("The recent-files thumbnail") {
+                    val page = document.renderer.render(0, w, h)
+                    val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
+                    ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                }
             } ?: return@launch
             withContext(io) { recent.saveThumbnail(uri, png) }
         }

@@ -31,6 +31,8 @@
     <string name="thumbnails">Pages</string>
     <string name="night_reading">Night reading</string>
     <string name="go_to_page">Go to page</string>
+    <string name="page_unreadable">This page can\'t be shown: the PDF renderer can\'t read it.</string>
+    <string name="page_too_large">This page is too large to show on this device.</string>
     <string name="go_to_page_hint">Page number or label</string>
     <string name="go_to_page_invalid">No such page</string>
     <string name="go">Go</string>
