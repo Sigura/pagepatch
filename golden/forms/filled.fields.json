@@ -1,0 +1,420 @@
+{
+ "name": [
+  {
+   "id": "9R",
+   "value": "Ada Lovelace",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "name",
+   "rect": [
+    199.5,
+    759.5,
+    450.5,
+    782.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "notes": [
+  {
+   "id": "12R",
+   "value": "Three\nlines\nnow",
+   "defaultValue": "",
+   "multiline": true,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "notes",
+   "rect": [
+    199.5,
+    679.5,
+    450.5,
+    740.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "code": [
+  {
+   "id": "15R",
+   "value": "AB12CD",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 6,
+   "comb": true,
+   "editable": true,
+   "hidden": false,
+   "name": "code",
+   "rect": [
+    199.5,
+    639.5,
+    350.5,
+    662.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "member": [
+  {
+   "id": "18R",
+   "value": "M-1042",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": false,
+   "hidden": false,
+   "name": "member",
+   "rect": [
+    199.5,
+    599.5,
+    450.5,
+    622.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "city": [
+  {
+   "id": "21R",
+   "value": "Львів",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "city",
+   "rect": [
+    199.5,
+    559.5,
+    450.5,
+    582.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "agree": [
+  {
+   "id": "25R",
+   "value": "Yes",
+   "defaultValue": "Off",
+   "exportValues": "Yes",
+   "editable": true,
+   "name": "agree",
+   "rect": [
+    199.5,
+    519.5,
+    216.5,
+    536.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "checkbox"
+  }
+ ],
+ "newsletter": [
+  {
+   "id": "31R",
+   "value": "Off",
+   "defaultValue": "Off",
+   "exportValues": "Yes",
+   "editable": true,
+   "name": "newsletter",
+   "rect": [
+    199.5,
+    489.5,
+    216.5,
+    506.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "checkbox"
+  }
+ ],
+ "size": [
+  {
+   "id": "37R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "0",
+   "editable": true,
+   "name": "size",
+   "rect": [
+    199.5,
+    449.5,
+    216.5,
+    466.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  },
+  {
+   "id": "42R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "1",
+   "editable": true,
+   "name": "size",
+   "rect": [
+    249.5,
+    449.5,
+    266.5,
+    466.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  },
+  {
+   "id": "47R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "2",
+   "editable": true,
+   "name": "size",
+   "rect": [
+    299.5,
+    449.5,
+    316.5,
+    466.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  }
+ ],
+ "country": [
+  {
+   "id": "53R",
+   "value": "Österreich",
+   "defaultValue": null,
+   "editable": true,
+   "name": "country",
+   "rect": [
+    199.5,
+    409.5,
+    450.5,
+    432.5
+   ],
+   "numItems": 1,
+   "multipleSelection": false,
+   "hidden": false,
+   "actions": null,
+   "items": [
+    {
+     "exportValue": "France",
+     "displayValue": "France"
+    },
+    {
+     "exportValue": "Germany",
+     "displayValue": "Germany"
+    },
+    {
+     "exportValue": "Ukraine",
+     "displayValue": "Ukraine"
+    }
+   ],
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "combobox"
+  }
+ ],
+ "color": [
+  {
+   "id": "56R",
+   "value": "Blue",
+   "defaultValue": null,
+   "editable": true,
+   "name": "color",
+   "rect": [
+    199.5,
+    319.5,
+    450.5,
+    380.5
+   ],
+   "numItems": 1,
+   "multipleSelection": false,
+   "hidden": false,
+   "actions": null,
+   "items": [
+    {
+     "exportValue": "Red",
+     "displayValue": "Red"
+    },
+    {
+     "exportValue": "Green",
+     "displayValue": "Green"
+    },
+    {
+     "exportValue": "Blue",
+     "displayValue": "Blue"
+    }
+   ],
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "listbox"
+  }
+ ]
+}

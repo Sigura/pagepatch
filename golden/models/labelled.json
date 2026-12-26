@@ -1,0 +1,297 @@
+{
+ "pageCount": 4,
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o6",
+     "runs": [
+      {
+       "id": "p0-page0-o6",
+       "pageIndex": 0,
+       "text": "Page labelled i",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 131.82600000000002,
+        "y1": 260.052
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 131.82600000000002,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled i"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 1,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p1-page1-o6",
+     "runs": [
+      {
+       "id": "p1-page1-o6",
+       "pageIndex": 1,
+       "text": "Page labelled ii",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 134.93400000000003,
+        "y1": 260.052
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:1",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 134.93400000000003,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled ii"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 2,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p2-page2-o6",
+     "runs": [
+      {
+       "id": "p2-page2-o6",
+       "pageIndex": 2,
+       "text": "Page labelled A-1",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 150.502,
+        "y1": 260.052
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:2",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 150.502,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled A-1"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 3,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p3-page3-o6",
+     "runs": [
+      {
+       "id": "p3-page3-o6",
+       "pageIndex": 3,
+       "text": "Page labelled A-2",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 150.502,
+        "y1": 260.052
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:3",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 150.502,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled A-2"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

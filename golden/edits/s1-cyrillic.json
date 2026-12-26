@@ -1,0 +1,195 @@
+{
+ "fixture": "cyrillic-subset.pdf",
+ "ops": [
+  {
+   "type": "replaceText",
+   "elementId": "b-p0-page0-o16",
+   "text": "Привет, редактор!\nСъешь же ещё этих мягких французских булок."
+  }
+ ],
+ "reports": [
+  {
+   "elementId": "b-p0-page0-o16",
+   "pageIndex": 0,
+   "strategy": "original",
+   "fontName": "LiberationSans-9750",
+   "glyphs": {
+    "original": 60,
+    "composed": 0,
+    "fallback": 0,
+    "substitute": 0
+   },
+   "warnings": []
+  }
+ ],
+ "warnings": [],
+ "overflows": [],
+ "continuations": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o6",
+     "runs": [
+      {
+       "id": "p0-page0-o6",
+       "pageIndex": 0,
+       "text": "Отчёт за квартал",
+       "bbox": {
+        "x0": 60,
+        "y0": 765.337890625,
+        "x1": 246.2587890625,
+        "y1": 789.916015625
+       },
+       "fontRef": "5 0 R",
+       "fontName": "LiberationSans-Bold-7572",
+       "fontSize": 22,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        770
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 765.337890625,
+      "x1": 246.2587890625,
+      "y1": 789.916015625
+     },
+     "lineHeight": 26.4,
+     "align": "left",
+     "text": "Отчёт за квартал"
+    },
+    {
+     "id": "b-p0-page0-o16",
+     "runs": [
+      {
+       "id": "p0-page0-o16",
+       "pageIndex": 0,
+       "text": "Привет, мир! Это проверка редактора.",
+       "bbox": {
+        "x0": 60,
+        "y0": 717.2451171875,
+        "x1": 293.5556640625,
+        "y1": 731.7685546875
+       },
+       "fontRef": "4 0 R",
+       "fontName": "LiberationSans-9750",
+       "fontSize": 13,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        720
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 16,
+        "opEnd": 17
+       }
+      },
+      {
+       "id": "p0-page0-o26",
+       "pageIndex": 0,
+       "text": "Съешь же ещё этих мягких французских булок.",
+       "bbox": {
+        "x0": 60,
+        "y0": 700.9951171875,
+        "x1": 347.46630859375,
+        "y1": 715.5185546875
+       },
+       "fontRef": "4 0 R",
+       "fontName": "LiberationSans-9750",
+       "fontSize": 13,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        703.75
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 26,
+        "opEnd": 27
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 700.9951171875,
+      "x1": 347.46630859375,
+      "y1": 731.7685546875
+     },
+     "lineHeight": 16.25,
+     "align": "left",
+     "text": "Привет, редактор!\nСъешь же ещё этих мягких французских булок."
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

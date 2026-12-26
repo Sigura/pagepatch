@@ -1,0 +1,566 @@
+package com.pagepatch.viewer
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.pagepatch.R
+import com.pagepatch.core.Rect
+import com.pagepatch.core.viewer.ContinuousLayout
+import com.pagepatch.core.viewer.LinkTarget
+import com.pagepatch.core.viewer.OutlineItem
+import com.pagepatch.core.viewer.PageText
+import com.pagepatch.core.viewer.Quad
+import com.pagepatch.core.viewer.SearchHit
+import com.pagepatch.core.viewer.TextRange
+import com.pagepatch.core.viewer.applyNightFilter
+import com.pagepatch.core.viewer.pageIndicator
+import com.pagepatch.core.viewer.pageToPixels
+import com.pagepatch.core.viewer.resolvePageInput
+import com.pagepatch.core.viewer.PagePoint
+import com.pagepatch.document.ViewerDocument
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * A rendered page: `scale` is the pixels per point it was rendered at, `night` whether the filter ran on it.
+ * `stale`: drawn from the document before an edit, until the edited page is rendered.
+ */
+class PageBitmap(val bitmap: Bitmap, val scale: Double, val night: Boolean, val stale: Boolean = false)
+
+/** Selected text on one page, from `anchor` to `focus` in either order. */
+class Selection(val text: PageText, val anchor: Int, val focus: Int) {
+    val start: Int get() = min(anchor, focus)
+    val end: Int get() = max(anchor, focus)
+    val range: TextRange by lazy { text.range(start, end) }
+}
+
+enum class Panel { NONE, OUTLINE, THUMBNAILS }
+
+enum class FindStatus { IDLE, SEARCHING, FOUND, NOT_FOUND }
+
+/**
+ * Everything the viewer shows, in viewport pixels, and the actions on it. Work that reads the document runs on
+ * `core` (one thread: core's objects are not thread-safe) and renders on `render`; results come back to `scope`.
+ */
+class ViewerState(
+    document: ViewerDocument,
+    parent: CoroutineScope,
+    private val core: CoroutineDispatcher,
+    private val render: CoroutineDispatcher,
+    private val initialPage: Int = 0,
+    initialZoom: Double = 1.0,
+) {
+    /** The shown bytes; an edit replaces them and keeps the position, the zoom and the old bitmaps until new ones render. */
+    var document by mutableStateOf(document)
+        private set
+    var viewportWidth by mutableDoubleStateOf(0.0)
+        private set
+    var viewportHeight by mutableDoubleStateOf(0.0)
+        private set
+    var zoom by mutableDoubleStateOf(initialZoom.coerceIn(MIN_ZOOM, MAX_ZOOM))
+        private set
+    var scrollX by mutableDoubleStateOf(0.0)
+        private set
+    var scrollY by mutableDoubleStateOf(0.0)
+        private set
+
+    /** Edit mode's display order of the pages (`arrangePages`); null shows the document's own order. */
+    var displayOrder by mutableStateOf<List<Int>?>(null)
+        private set
+
+    val layout: ContinuousLayout by derivedStateOf {
+        ContinuousLayout(document.geometry, max(viewportWidth, 1.0), max(viewportHeight, 1.0), zoom, order = displayOrder)
+    }
+    val currentPage: Int by derivedStateOf { layout.currentPage(scrollY) }
+    val pageCount: Int get() = document.pageCount
+
+    var labels by mutableStateOf<List<String>?>(null)
+        private set
+    var outline by mutableStateOf<List<OutlineItem>?>(null)
+        private set
+    /** The page to come back to: the current one, or the initial page while there is no viewport yet. */
+    val position: Int get() = if (viewportWidth <= 0.0) initialPage else currentPage
+    val indicator: String get() = if (displayOrder == null) pageIndicator(currentPage, pageCount, labels) else pageIndicator(layout.position(currentPage), layout.shownCount, null)
+
+    val bitmaps = mutableStateMapOf<Int, PageBitmap>()
+    private val renderJobs = HashMap<Int, Pair<Job, Double>>()
+    private var zooming = false
+
+    var night by mutableStateOf(false)
+        private set
+    var barsHidden by mutableStateOf(false)
+        private set
+    /** The bars came back with an edge swipe and hide again by themselves (`autoHideBars`). */
+    var barsRevealed by mutableStateOf(false)
+        private set
+    var panel by mutableStateOf(Panel.NONE)
+        private set
+    var goToPageOpen by mutableStateOf(false)
+        private set
+    /** An external link waiting for the reader's OK before another app opens it. */
+    var pendingUrl by mutableStateOf<String?>(null)
+        private set
+    /** A string resource to show once, as a snackbar. */
+    var message by mutableStateOf<Int?>(null)
+        private set
+
+    var findOpen by mutableStateOf(false)
+        private set
+    var query by mutableStateOf("")
+        private set
+    var hit by mutableStateOf<SearchHit?>(null)
+        private set
+    var findStatus by mutableStateOf(FindStatus.IDLE)
+        private set
+    private var findJob: Job? = null
+
+    var selection by mutableStateOf<Selection?>(null)
+        private set
+
+    val thumbnails = mutableStateMapOf<Int, Bitmap>()
+    private val thumbnailJobs = HashMap<Int, Job>()
+
+    /** Find, a selection, a panel and dialogs keep the bars on screen. */
+    val keepBars: Boolean get() = findOpen || selection != null || pendingUrl != null || goToPageOpen || panel != Panel.NONE
+    val showBars: Boolean get() = !barsHidden || keepBars
+
+    val hasScrollHandle: Boolean get() = layout.hasScrollHandle
+    val handleFraction: Double get() = layout.handleFraction(scrollY)
+    var handleDragging by mutableStateOf(false)
+        private set
+
+    private var positioned = false
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+
+    init {
+        scope.launch {
+            val nav = document.navigation
+            val (l, o) = withContext(core) { nav.pageLabels to nav.outline }
+            labels = l
+            outline = o
+        }
+    }
+
+    fun setViewport(width: Double, height: Double) {
+        if (width == viewportWidth && height == viewportHeight) return
+        // The page at the top edge, and how far down it the view starts as a fraction of its height: a resize keeps that place.
+        val page = if (positioned) layout.visiblePages(scrollY).firstOrNull() ?: currentPage else currentPage
+        val into = layout.height(page).let { h -> if (h > 0) (scrollY - layout.top(page)) / h else 0.0 }
+        viewportWidth = width
+        viewportHeight = height
+        // The first resize goes to the page the file was left on.
+        scrollY = if (positioned) layout.top(page) + into * layout.height(page) else layout.scrollFor(initialPage.coerceIn(0, max(0, pageCount - 1)))
+        positioned = true
+        clampScroll()
+        refreshPages()
+    }
+
+    private val maxScrollX: Double get() = max(0.0, layout.contentWidth - viewportWidth)
+
+    private fun clampScroll() {
+        scrollX = scrollX.coerceIn(0.0, maxScrollX)
+        scrollY = scrollY.coerceIn(0.0, layout.maxScroll)
+    }
+
+    /** Scrolls by a delta and returns the part used, so flings stop at the ends. */
+    fun scrollBy(dx: Double, dy: Double): Pair<Double, Double> {
+        val x = scrollX
+        val y = scrollY
+        scrollX += dx
+        scrollY += dy
+        clampScroll()
+        refreshPages()
+        return (scrollX - x) to (scrollY - y)
+    }
+
+    fun scrollTo(y: Double) {
+        scrollY = y
+        clampScroll()
+        refreshPages()
+    }
+
+    fun goToPage(pageIndex: Int) = scrollTo(layout.scrollFor(pageIndex.coerceIn(0, pageCount - 1)))
+
+    /** Goes to the page at a place from the top, in display order. */
+    fun goToPosition(position: Int) {
+        if (layout.shownCount > 0) goToPage(layout.pageAt(position.coerceIn(0, layout.shownCount - 1)))
+    }
+
+    /** Shows the pages in `order` (null: the document's order) and stays on the page shown, or the first one if it went. */
+    fun showOrder(order: List<Int>?) {
+        val next = order?.takeIf { it != List(pageCount) { i -> i } }
+        if (next == displayOrder) return
+        val page = currentPage
+        displayOrder = next
+        if (positioned) scrollY = layout.scrollFor(if (layout.position(page) >= 0) page else layout.pageAt(0))
+        clampScroll()
+        refreshPages()
+    }
+
+    /** Zooms by `factor` around a viewport point, which stays over the same spot of the page. */
+    fun zoomBy(factor: Double, focusX: Double, focusY: Double) = setZoom(zoom * factor, focusX, focusY)
+
+    fun setZoom(value: Double, focusX: Double = viewportWidth / 2, focusY: Double = viewportHeight / 2) {
+        val z = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        if (z == zoom) return
+        val docX = scrollX + focusX
+        val docY = scrollY + focusY
+        val p = layout.documentToPage(docX, docY)
+        val ratio = z / zoom
+        zoom = z
+        if (p != null) {
+            val d = layout.pageToDocument(p.pageIndex, p.x, p.y)
+            scrollX = d[0] - focusX
+            scrollY = d[1] - focusY
+        } else {
+            scrollX = docX * ratio - focusX
+            scrollY = docY * ratio - focusY
+        }
+        clampScroll()
+        refreshPages()
+    }
+
+    /** While a pinch runs, pages keep their bitmaps, drawn scaled; they render sharp once it ends. */
+    fun startZoomGesture() {
+        zooming = true
+    }
+
+    fun endZoomGesture() {
+        zooming = false
+        refreshPages()
+    }
+
+    /**
+     * Double tap: back to fit width when zoomed in; otherwise the text column under the tap fills the width,
+     * centred, with the tapped line kept where it was. Without a column, or one that already fills the width,
+     * it zooms to 200 % around the tap.
+     */
+    fun doubleTap(x: Double, y: Double) {
+        if (zoom > 1.01) return setZoom(1.0, x, y)
+        val p = layout.documentToPage(scrollX + x, scrollY + y) ?: return setZoom(2.0, x, y)
+        val before = layout
+        val docX = scrollX + x
+        val docY = scrollY + y
+        scope.launch {
+            val text = withContext(core) { document.text.page(p.pageIndex) }
+            if (layout !== before) return@launch
+            val col = before.columnAt(text, docX, docY)
+            val target = col?.let { zoom * viewportWidth * (1 - 2 * COLUMN_MARGIN) / (it.x1 - it.x0) }
+            if (col == null || target == null || target < 1.05) return@launch setZoom(2.0, x, y)
+            setZoom(target, x, y)
+            val centre = before.documentToPage((col.x0 + col.x1) / 2, docY, p.pageIndex) ?: return@launch
+            scrollX = layout.pageToDocument(p.pageIndex, centre.x, centre.y)[0] - viewportWidth / 2
+            clampScroll()
+            refreshPages()
+        }
+    }
+
+    /** A single tap: follows a link, ends a selection, or shows and hides the bars. */
+    fun tap(x: Double, y: Double) {
+        if (selection != null) {
+            selection = null
+            return
+        }
+        val p = layout.documentToPage(scrollX + x, scrollY + y) ?: return toggleBars()
+        scope.launch {
+            val link = withContext(core) { document.navigation.linkAt(p.pageIndex, p.x, p.y) }
+            if (link != null) follow(link.target) else toggleBars()
+        }
+    }
+
+    fun toggleBars() {
+        barsRevealed = false
+        if (!keepBars) barsHidden = !barsHidden
+    }
+
+    /** The system bars were brought back by an edge swipe while hidden: the app bars come back with them. */
+    fun systemBarsRevealed() {
+        if (!barsHidden || keepBars) return
+        barsHidden = false
+        barsRevealed = true
+    }
+
+    /** Hides bars shown by an edge swipe, unless find, a selection, a panel or a dialog now keeps them. */
+    fun autoHideBars() {
+        if (!barsRevealed) return
+        barsRevealed = false
+        if (!keepBars) barsHidden = true
+    }
+
+    fun follow(target: LinkTarget) {
+        val dest = target.dest
+        when {
+            dest != null -> scrollTo(layout.scrollForDestination(dest))
+            target.url != null -> pendingUrl = target.url
+            target.action == "NextPage" -> goToPosition(layout.position(currentPage) + 1)
+            target.action == "PrevPage" -> goToPosition(layout.position(currentPage) - 1)
+            target.action == "FirstPage" -> goToPosition(0)
+            target.action == "LastPage" -> goToPosition(layout.shownCount - 1)
+            else -> message = R.string.link_unsupported
+        }
+    }
+
+    fun dismissUrl() {
+        pendingUrl = null
+    }
+
+    fun dismissMessage() {
+        message = null
+    }
+
+    fun openPanel(p: Panel) {
+        panel = p
+        if (p != Panel.THUMBNAILS) {
+            thumbnailJobs.values.forEach { it.cancel() }
+            thumbnailJobs.clear()
+        }
+    }
+
+    fun showGoToPage(open: Boolean) {
+        goToPageOpen = open
+    }
+
+    /** Go-to-page input: a page label or a number from 1. False when it names no page. */
+    fun goTo(input: String): Boolean {
+        if (displayOrder != null) {
+            goToPosition(resolvePageInput(input, layout.shownCount, null) ?: return false)
+        } else {
+            goToPage(resolvePageInput(input, pageCount, labels) ?: return false)
+        }
+        goToPageOpen = false
+        return true
+    }
+
+    fun dragScrollHandle(fraction: Double) {
+        handleDragging = true
+        scrollTo(layout.scrollForHandle(fraction))
+    }
+
+    fun endScrollHandleDrag() {
+        handleDragging = false
+    }
+
+    fun toggleNight() {
+        night = !night
+        refreshPages()
+    }
+
+    fun openFind() {
+        findOpen = true
+        barsHidden = false
+        barsRevealed = false
+    }
+
+    fun closeFind() {
+        findOpen = false
+        findJob?.cancel()
+        hit = null
+        findStatus = FindStatus.IDLE
+    }
+
+    fun updateQuery(q: String) {
+        query = q
+        findJob?.cancel()
+        hit = null
+        findStatus = FindStatus.IDLE
+    }
+
+    /** The next match after the current one, or from the current page; pages are read one at a time, cancellably. */
+    fun findNext(backward: Boolean = false) {
+        val q = query
+        if (q.isBlank()) return
+        findJob?.cancel()
+        val from = hit?.pageIndex ?: currentPage
+        val after = hit?.range?.start ?: -1
+        findStatus = FindStatus.SEARCHING
+        findJob = scope.launch {
+            val job = coroutineContext.job
+            val found = withContext(core) { document.text.findNext(q, from, after, backward) { if (!job.isActive) throw CancellationException() } }
+            hit = found
+            findStatus = if (found == null) FindStatus.NOT_FOUND else FindStatus.FOUND
+            if (found != null) reveal(found.pageIndex, found.range.quads)
+        }
+    }
+
+    /** Turns the current match into a selection, whose handles can then be dragged. */
+    fun selectHit() {
+        val h = hit ?: return
+        scope.launch {
+            val text = withContext(core) { document.text.page(h.pageIndex) }
+            selection = Selection(text, h.range.start, h.range.end)
+        }
+    }
+
+    /** A long press selects the word under it. */
+    /** Where a right-click opened the viewer's menu, in viewport pixels. */
+    var contextMenu by mutableStateOf<androidx.compose.ui.geometry.Offset?>(null)
+        private set
+
+    /** A right-click keeps the selection, or selects the word under the pointer as a long press does, and opens the menu. */
+    fun secondaryClick(x: Double, y: Double) {
+        if (selection == null) longPress(x, y)
+        contextMenu = androidx.compose.ui.geometry.Offset(x.toFloat(), y.toFloat())
+    }
+
+    fun dismissContextMenu() {
+        contextMenu = null
+    }
+
+    fun longPress(x: Double, y: Double) {
+        val p = layout.documentToPage(scrollX + x, scrollY + y) ?: return
+        scope.launch {
+            val text = withContext(core) { document.text.page(p.pageIndex) }
+            val offset = text.offsetAt(p.x, p.y) ?: return@launch
+            val word = text.wordAt(offset)
+            if (!word.isEmpty()) selection = Selection(text, word.first, word.last + 1)
+        }
+    }
+
+    /** Moves the start or end handle of the selection to a viewport point, on the selection's page. */
+    fun dragHandle(start: Boolean, x: Double, y: Double) {
+        val s = selection ?: return
+        val p = layout.documentToPage(scrollX + x, scrollY + y, s.text.pageIndex) ?: return
+        val offset = s.text.offsetAt(p.x, p.y) ?: return
+        selection = Selection(s.text, if (start) s.end else s.start, offset)
+    }
+
+    fun clearSelection() {
+        selection = null
+    }
+
+    val selectedText: String? get() = selection?.range?.text
+
+    /** Viewport position of a point in a page's user space. */
+    fun toViewport(pageIndex: Int, x: Double, y: Double): DoubleArray {
+        val d = layout.pageToDocument(pageIndex, x, y)
+        return doubleArrayOf(d[0] - scrollX, d[1] - scrollY)
+    }
+
+    /** Scrolls a rectangle of a page into view, as `reveal` does for text. */
+    fun reveal(pageIndex: Int, r: Rect) = reveal(pageIndex, listOf(Quad(doubleArrayOf(r.x0, r.y0, r.x1, r.y0, r.x1, r.y1, r.x0, r.y1))))
+
+    /** Scrolls a range of a page into view, about a third down the viewport, unless it is already shown. */
+    private fun reveal(pageIndex: Int, quads: List<Quad>) {
+        if (quads.isEmpty()) return goToPage(pageIndex)
+        val pts = quads.flatMap { q -> (0 until 4).map { layout.pageToDocument(pageIndex, q.points[2 * it], q.points[2 * it + 1]) } }
+        val top = pts.minOf { it[1] }
+        val bottom = pts.maxOf { it[1] }
+        val left = pts.minOf { it[0] }
+        val right = pts.maxOf { it[0] }
+        if (top < scrollY || bottom > scrollY + viewportHeight) scrollY = top - viewportHeight / 3
+        if (left < scrollX || right > scrollX + viewportWidth) scrollX = (left + right) / 2 - viewportWidth / 2
+        clampScroll()
+        refreshPages()
+    }
+
+    /** Pixels per point for a page's bitmap: the layout's scale, lowered so that no bitmap passes MAX_PIXELS. */
+    private fun renderScale(pageIndex: Int): Double {
+        val g = document.geometry[pageIndex]
+        val s = layout.scale
+        val px = g.width * s * g.height * s
+        return if (px > MAX_PIXELS) s * sqrt(MAX_PIXELS / px) else s
+    }
+
+    /** Renders the pages on screen and one on each side, and drops the bitmaps of all others. */
+    fun refreshPages() {
+        if (viewportWidth <= 0 || viewportHeight <= 0 || pageCount == 0) return
+        val keep = layout.visiblePages(scrollY, extra = 1)
+        for (i in bitmaps.keys.toList()) if (i !in keep) bitmaps.remove(i)
+        for (i in renderJobs.keys.toList()) if (i !in keep) renderJobs.remove(i)?.first?.cancel()
+        for (i in keep) {
+            val scale = renderScale(i)
+            val have = bitmaps[i]
+            val stale = have == null || have.stale || (!zooming && (abs(have.scale - scale) > 1e-6 || have.night != night))
+            if (!stale) continue
+            val running = renderJobs[i]
+            if (running != null && running.first.isActive && (zooming || running.second == scale)) continue
+            running?.first?.cancel()
+            renderJobs[i] = launchRender(i, scale, night) to scale
+        }
+    }
+
+    private fun launchRender(pageIndex: Int, scale: Double, night: Boolean): Job = scope.launch {
+        val job = coroutineContext.job
+        val cancel = { if (!job.isActive) throw CancellationException() }
+        val g = document.geometry[pageIndex]
+        val w = max(1, (g.width * scale).roundToInt())
+        val h = max(1, (g.height * scale).roundToInt())
+        val bitmap = withContext(render) { document.renderer.render(pageIndex, w, h) }
+        if (night) {
+            val areas = withContext(core) { document.imageAreas(pageIndex, cancel) }
+            withContext(render) {
+                val pixels = IntArray(w * h)
+                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                applyNightFilter(pixels, w, h, areas, pageToPixels(g.view, g.rotate.toDouble(), scale), cancel)
+                bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+            }
+        }
+        bitmaps[pageIndex] = PageBitmap(bitmap, scale, night)
+        renderJobs.remove(pageIndex)
+    }
+
+    /** A thumbnail `widthPx` wide, rendered once when the thumbnails panel first shows it. */
+    fun requestThumbnail(pageIndex: Int, widthPx: Int) {
+        if (pageIndex in thumbnails || thumbnailJobs[pageIndex]?.isActive == true) return
+        val g = document.geometry[pageIndex]
+        val h = max(1, (widthPx * g.height / g.width).roundToInt())
+        thumbnailJobs[pageIndex] = scope.launch {
+            val bitmap = withContext(render) { document.renderer.render(pageIndex, widthPx, h) }
+            if (thumbnails.size >= MAX_THUMBNAILS) thumbnails.remove(thumbnails.keys.maxBy { abs(it - pageIndex) })
+            thumbnails[pageIndex] = bitmap
+            thumbnailJobs.remove(pageIndex)
+        }
+    }
+
+    /** The page under a viewport point and the point in its user space; null in the gaps between pages. */
+    fun toPage(x: Double, y: Double): PagePoint? = layout.documentToPage(scrollX + x, scrollY + y)
+
+    /** A viewport point in the user space of a given page, even outside it (a box dragged past the edge). */
+    fun toPage(x: Double, y: Double, pageIndex: Int): PagePoint? = layout.documentToPage(scrollX + x, scrollY + y, pageIndex)
+
+    /** Shows the bytes of an edit with the same pages: the old bitmaps stay on screen until the new ones render. */
+    fun replaceDocument(next: ViewerDocument) {
+        val old = document
+        renderJobs.values.forEach { it.first.cancel() }
+        renderJobs.clear()
+        thumbnailJobs.values.forEach { it.cancel() }
+        thumbnailJobs.clear()
+        thumbnails.clear()
+        document = next
+        for ((i, b) in bitmaps.toMap()) bitmaps[i] = PageBitmap(b.bitmap, b.scale, b.night, stale = true)
+        refreshPages()
+        CoroutineScope(render).launch { old.close() }
+    }
+
+    /** Stops all work, then closes the document on the render thread, after a render that may still be running. */
+    fun close() {
+        scope.coroutineContext[Job]?.cancel()
+        CoroutineScope(render).launch { document.close() }
+    }
+
+    companion object {
+        const val MIN_ZOOM = 1.0
+        const val MAX_ZOOM = 8.0
+        /** About 64 MB of ARGB pixels per page bitmap. */
+        const val MAX_PIXELS = 16_000_000.0
+        const val MAX_THUMBNAILS = 60
+        /** Part of the viewport width left on each side of a column zoomed to by a double tap. */
+        const val COLUMN_MARGIN = 0.04
+    }
+}

@@ -1,0 +1,316 @@
+{
+ "fixture": "simple-truetype.pdf",
+ "ops": [
+  {
+   "type": "replaceText",
+   "elementId": "b-p0-page0-o9",
+   "text": "Edited first line.\nEdited second line, quote op."
+  }
+ ],
+ "reports": [
+  {
+   "elementId": "b-p0-page0-o9",
+   "pageIndex": 0,
+   "strategy": "original",
+   "fontName": "LiberationSans",
+   "glyphs": {
+    "original": 47,
+    "composed": 0,
+    "fallback": 0,
+    "substitute": 0
+   },
+   "warnings": []
+  }
+ ],
+ "warnings": [],
+ "overflows": [],
+ "continuations": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o3",
+     "runs": [
+      {
+       "id": "p0-page0-o3",
+       "pageIndex": 0,
+       "text": "Simple TrueType font, WinAnsi",
+       "bbox": {
+        "x0": 60,
+        "y0": 767.032,
+        "x1": 252.948,
+        "y1": 782.67
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 14,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        770
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 3,
+        "opEnd": 4
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 767.032,
+      "x1": 252.948,
+      "y1": 782.67
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Simple TrueType font, WinAnsi"
+    },
+    {
+     "id": "b-p0-page0-o9",
+     "runs": [
+      {
+       "id": "p0-page0-o9",
+       "pageIndex": 0,
+       "text": "First line of a paragraph with ",
+       "bbox": {
+        "x0": 60,
+        "y0": 727.456,
+        "x1": 214.72799999999995,
+        "y1": 740.86
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 12,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        730
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 9,
+        "opEnd": 10
+       }
+      },
+      {
+       "id": "p0-page0-o10",
+       "pageIndex": 0,
+       "text": "two show operators.",
+       "bbox": {
+        "x0": 214.72799999999995,
+        "y0": 727.456,
+        "x1": 322.1039999999999,
+        "y1": 740.86
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 12,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        214.72799999999995,
+        730
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 10,
+        "opEnd": 11
+       }
+      },
+      {
+       "id": "p0-page0-o11",
+       "pageIndex": 0,
+       "text": "Second line via the quote operator.",
+       "bbox": {
+        "x0": 60,
+        "y0": 713.056,
+        "x1": 246.10800000000003,
+        "y1": 726.46
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 12,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        715.6
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 11,
+        "opEnd": 12
+       }
+      },
+      {
+       "id": "p0-page0-o12",
+       "pageIndex": 0,
+       "text": "Kerned TJ array",
+       "bbox": {
+        "x0": 246.10800000000003,
+        "y0": 713.056,
+        "x1": 335.136,
+        "y1": 726.46
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 12,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        246.10800000000003,
+        715.6
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 12,
+        "opEnd": 13
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 713.056,
+      "x1": 214.764,
+      "y1": 740.86
+     },
+     "lineHeight": 14.399999999999977,
+     "align": "left",
+     "text": "Edited first line.\nEdited second line, quote op."
+    },
+    {
+     "id": "b-p0-page0-o19",
+     "runs": [
+      {
+       "id": "p0-page0-o19",
+       "pageIndex": 0,
+       "text": "Spaced blue",
+       "bbox": {
+        "x0": 60,
+        "y0": 677.456,
+        "x1": 137.708,
+        "y1": 690.86
+       },
+       "fontRef": "6 0 R",
+       "fontName": "LiberationSans",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        680
+       ],
+       "charSpacing": 1,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 19,
+        "opEnd": 20
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 677.456,
+      "x1": 137.708,
+      "y1": 690.86
+     },
+     "lineHeight": 14.399999999999999,
+     "align": "left",
+     "text": "Spaced blue"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

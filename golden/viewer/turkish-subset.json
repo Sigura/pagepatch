@@ -1,0 +1,89 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 1,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Türkçe Başlık",
+     "dir": "ltr",
+     "transform": [
+      22,
+      0,
+      0,
+      22,
+      60,
+      770
+     ],
+     "width": 143.0751953125,
+     "height": 22,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      720
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Şişli'de ılık bir gün geçirdik.",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      720
+     ],
+     "width": 156.380859375,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      703.75
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "İğdır, Çanakkale ve Muğla şehirleri.",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      703.75
+     ],
+     "width": 203.759765625,
+     "height": 13,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

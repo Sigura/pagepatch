@@ -1,0 +1,60 @@
+{
+ "pages": [
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "letter[0].heading[0]",
+     "box": [
+      70.86,
+      70.86,
+      453.53,
+      24.52
+     ],
+     "text": "Notice of meeting"
+    },
+    {
+     "kind": "draw",
+     "path": "letter[0].body[0]",
+     "box": [
+      70.86,
+      95.38,
+      453.53,
+      55.75
+     ],
+     "text": "The annual meeting takes place on 12 March in the main hall. Members who cannot attend may send a written vote, which the secretary must receive no later than one week before the meeting.Secretary, M. Jones"
+    },
+    {
+     "kind": "draw",
+     "path": "letter[0].plain[0]",
+     "box": [
+      70.86,
+      151.13,
+      453.53,
+      27.23
+     ],
+     "text": "Plain text in Noto Serif, justified across the full width of the column so that the second line shows where it wraps."
+    },
+    {
+     "kind": "field",
+     "path": "letter[0].reply[0]",
+     "box": [
+      70.86,
+      178.36,
+      453.53,
+      56.69
+     ],
+     "ui": [
+      70.86,
+      196.36,
+      453.53,
+      37.69
+     ],
+     "value": "I will attend."
+    }
+   ]
+  }
+ ]
+}

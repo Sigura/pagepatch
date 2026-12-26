@@ -1,0 +1,97 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 4,
+ "pageLabels": [
+  "i",
+  "ii",
+  "A-1",
+  "A-2"
+ ],
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Page labelled i",
+     "dir": "ltr",
+     "transform": [
+      14,
+      0,
+      0,
+      14,
+      40,
+      250
+     ],
+     "width": 91.82600000000001,
+     "height": 14,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 1,
+   "links": [],
+   "text": [
+    {
+     "str": "Page labelled ii",
+     "dir": "ltr",
+     "transform": [
+      14,
+      0,
+      0,
+      14,
+      40,
+      250
+     ],
+     "width": 94.93400000000001,
+     "height": 14,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 2,
+   "links": [],
+   "text": [
+    {
+     "str": "Page labelled A-1",
+     "dir": "ltr",
+     "transform": [
+      14,
+      0,
+      0,
+      14,
+      40,
+      250
+     ],
+     "width": 110.50200000000002,
+     "height": 14,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 3,
+   "links": [],
+   "text": [
+    {
+     "str": "Page labelled A-2",
+     "dir": "ltr",
+     "transform": [
+      14,
+      0,
+      0,
+      14,
+      40,
+      250
+     ],
+     "width": 110.50200000000002,
+     "height": 14,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

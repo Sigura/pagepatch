@@ -1,0 +1,89 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 1,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Отчёт за квартал",
+     "dir": "ltr",
+     "transform": [
+      22,
+      0,
+      0,
+      22,
+      60,
+      770
+     ],
+     "width": 186.2587890625,
+     "height": 22,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      720
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Привет, мир! Это проверка редактора.",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      720
+     ],
+     "width": 233.5556640625,
+     "height": 13,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      703.75
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Съешь же ещё этих мягких французских булок.",
+     "dir": "ltr",
+     "transform": [
+      13,
+      0,
+      0,
+      13,
+      60,
+      703.75
+     ],
+     "width": 287.46630859375,
+     "height": 13,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

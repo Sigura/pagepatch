@@ -1,0 +1,155 @@
+{
+ "fixture": "type1-cff.pdf",
+ "ops": [
+  {
+   "type": "replaceText",
+   "elementId": "b-p0-page0-o3",
+   "text": "Café déjà vu"
+  }
+ ],
+ "reports": [
+  {
+   "elementId": "b-p0-page0-o3",
+   "pageIndex": 0,
+   "strategy": "emulated",
+   "fontName": "TestType1",
+   "substituteFont": "Arimo-Regular",
+   "glyphs": {
+    "original": 3,
+    "composed": 2,
+    "fallback": 7,
+    "substitute": 0
+   },
+   "warnings": [
+    "S3: characters not in the original font: C f é d j à v u"
+   ]
+  }
+ ],
+ "warnings": [],
+ "overflows": [],
+ "continuations": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o3",
+     "runs": [
+      {
+       "id": "p0-page0-o3",
+       "pageIndex": 0,
+       "text": "Aa es",
+       "bbox": {
+        "x0": 60,
+        "y0": 755.2,
+        "x1": 116.88,
+        "y1": 781.6
+       },
+       "fontRef": "9 0 R",
+       "fontName": "TestType1",
+       "fontSize": 24,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        760
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 3,
+        "opEnd": 4
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 755.2,
+      "x1": 180.89197078721554,
+      "y1": 781.6
+     },
+     "lineHeight": 28.799999999999997,
+     "align": "left",
+     "text": "Café déjà vu"
+    },
+    {
+     "id": "b-p0-page0-o8",
+     "runs": [
+      {
+       "id": "p0-page0-o8",
+       "pageIndex": 0,
+       "text": "Serif text in a bare CFF font",
+       "bbox": {
+        "x0": 60,
+        "y0": 696.528,
+        "x1": 240.43200000000002,
+        "y1": 710.928
+       },
+       "fontRef": "10 0 R",
+       "fontName": "FoxitSerif",
+       "fontSize": 16,
+       "color": {
+        "space": "gray",
+        "values": [
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        700
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 8,
+        "opEnd": 9
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 696.528,
+      "x1": 240.43200000000002,
+      "y1": 710.928
+     },
+     "lineHeight": 19.2,
+     "align": "left",
+     "text": "Serif text in a bare CFF font"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

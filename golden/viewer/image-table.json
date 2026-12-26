@@ -1,0 +1,329 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 1,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Products",
+     "dir": "ltr",
+     "transform": [
+      20,
+      0,
+      0,
+      20,
+      60,
+      780
+     ],
+     "width": 86.68,
+     "height": 20,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      118.692,
+      734
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Item",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      118.692,
+      734
+     ],
+     "width": 22.616,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      141.308,
+      734
+     ],
+     "width": 130.04700000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Picture",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      271.355,
+      734
+     ],
+     "width": 37.29,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      308.645,
+      734
+     ],
+     "width": 136.07600000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Notes",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      444.721,
+      734
+     ],
+     "width": 30.557999999999996,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      697
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Apples",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      697
+     ],
+     "width": 33.626999999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      99.627,
+      697
+     ],
+     "width": 286.373,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Fresh",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      386,
+      697
+     ],
+     "width": 28.116,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      647
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Pears",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      647
+     ],
+     "width": 28.732,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      94.732,
+      647
+     ],
+     "width": 291.26800000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Ripe",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      386,
+      647
+     ],
+     "width": 22.616,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      597
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Cherries",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      597
+     ],
+     "width": 41.558,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      107.55799999999998,
+      597
+     ],
+     "width": 278.442,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Sweet",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      386,
+      597
+     ],
+     "width": 30.569,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      545
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Text below the table moves with it.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      545
+     ],
+     "width": 183.40800000000002,
+     "height": 12,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

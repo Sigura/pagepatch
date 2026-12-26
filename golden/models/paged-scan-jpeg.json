@@ -1,0 +1,36 @@
+{
+ "pageCount": 1,
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [],
+   "tables": [],
+   "backgrounds": [
+    {
+     "bbox": {
+      "x0": 0,
+      "y0": 0,
+      "x1": 595,
+      "y1": 842
+     },
+     "color": null
+    }
+   ],
+   "rulings": [],
+   "junctions": [],
+   "editable": false,
+   "warnings": [
+    "Scanned page: it has no text layer, only images. Text editing needs OCR, which this toolkit does not do."
+   ]
+  }
+ ]
+}

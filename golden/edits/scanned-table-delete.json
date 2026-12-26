@@ -1,0 +1,285 @@
+{
+ "fixture": "scanned-table.pdf",
+ "ops": [
+  {
+   "type": "defineTable",
+   "tableId": "t-scan",
+   "pageIndex": 0,
+   "vertices": [
+    [
+     {
+      "x": 60,
+      "y": 700,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 700,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 700,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 700,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 700,
+      "snapped": true
+     }
+    ],
+    [
+     {
+      "x": 60,
+      "y": 670,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 670,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 670,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 670,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 670,
+      "snapped": true
+     }
+    ],
+    [
+     {
+      "x": 60,
+      "y": 644,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 644,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 644,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 644,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 644,
+      "snapped": true
+     }
+    ],
+    [
+     {
+      "x": 60,
+      "y": 618,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 618,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 618,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 618,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 618,
+      "snapped": true
+     }
+    ],
+    [
+     {
+      "x": 60,
+      "y": 592,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 592,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 592,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 592,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 592,
+      "snapped": true
+     }
+    ],
+    [
+     {
+      "x": 60,
+      "y": 566,
+      "snapped": true
+     },
+     {
+      "x": 200,
+      "y": 566,
+      "snapped": true
+     },
+     {
+      "x": 330,
+      "y": 566,
+      "snapped": true
+     },
+     {
+      "x": 450,
+      "y": 566,
+      "snapped": true
+     },
+     {
+      "x": 540,
+      "y": 566,
+      "snapped": true
+     }
+    ]
+   ],
+   "spans": [],
+   "borderWidth": 1.5,
+   "headerRows": 1,
+   "origin": "raster",
+   "raster": {
+    "paper": {
+     "space": "gray",
+     "values": [
+      0.9725490196078431
+     ]
+    },
+    "ink": {
+     "space": "gray",
+     "values": [
+      0.19607843137254902
+     ]
+    },
+    "fills": [
+     [
+      {
+       "space": "gray",
+       "values": [
+        0.8313725490196079
+       ]
+      },
+      {
+       "space": "gray",
+       "values": [
+        0.8313725490196079
+       ]
+      },
+      {
+       "space": "gray",
+       "values": [
+        0.8313725490196079
+       ]
+      },
+      {
+       "space": "gray",
+       "values": [
+        0.8313725490196079
+       ]
+      }
+     ],
+     [
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "type": "deleteElement",
+   "elementId": "t-scan"
+  }
+ ],
+ "reports": [],
+ "warnings": [],
+ "overflows": [],
+ "continuations": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [],
+   "tables": [],
+   "backgrounds": [
+    {
+     "bbox": {
+      "x0": 0,
+      "y0": 0,
+      "x1": 595,
+      "y1": 842
+     },
+     "color": null
+    }
+   ],
+   "rulings": [],
+   "junctions": [],
+   "editable": false,
+   "warnings": [
+    "Scanned page: it has no text layer, only images. Text editing needs OCR, which this toolkit does not do."
+   ]
+  }
+ ]
+}
