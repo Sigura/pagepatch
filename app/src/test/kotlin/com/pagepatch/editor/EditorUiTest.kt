@@ -3,6 +3,7 @@ package com.pagepatch.editor
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performMouseInput
@@ -24,6 +26,7 @@ import com.pagepatch.AppState
 import com.pagepatch.FakeFiles
 import com.pagepatch.FakeOpener
 import com.pagepatch.Fixtures
+import com.pagepatch.R
 import com.pagepatch.Screen
 import com.pagepatch.Source
 import com.pagepatch.document.Mode
@@ -65,10 +68,12 @@ class EditorUiTest {
 
     private fun golden(name: String) = File(Fixtures.root, "golden/edits/$name.pdf").readBytes()
 
+    private var fontRequests = 0
+
     private fun editing(): AppState {
         files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-edit", Context.MODE_PRIVATE), { setOf(uri) })
-        val app = testApp(opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined))
+        val app = testApp(opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined), requestFontFile = { fontRequests++ })
         app.open(Source(uri, "latin-standard14.pdf", writable = true))
         rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
         rule.onNodeWithTag("edit").performClick()
@@ -163,6 +168,39 @@ class EditorUiTest {
         // The bottom edge, 765 - 40, lands on the paragraph's top edge, 728.6, and the centre on its centre.
         assertEquals(paragraph.y1 - title.y0, op.getValue("dy").num, 1e-9)
         assertEquals((paragraph.x0 + paragraph.x1) / 2 - (title.x0 + title.x1) / 2, op.getValue("dx").num, 1e-9)
+    }
+
+    @Test
+    fun addAFontFromAFileAndWriteCyrillicWithIt() {
+        val app = editing()
+        tool("tool-add-text")
+        rule.onNodeWithTag("font-list").performScrollToNode(hasTestTag("font-add"))
+        rule.onNodeWithTag("font-add").performClick()
+        assertEquals(1, fontRequests)
+        // The system picker's answer: a TTF from the bundled set, added as the user's own file.
+        app.fontFilePicked("My Serif.ttf", File(Fixtures.root, "fonts/pt-serif/PTSerif_700Bold_Italic.ttf").readBytes())
+        rule.waitForIdle()
+        val mine = app.installedFonts.single { it.source == "local" }
+        assertEquals(mine.postscriptName, app.editor.fontFamily)
+        // The chosen font is the feedback: a snackbar would cover the text bar's Done for seconds.
+        assertEquals(null, app.editor.message)
+        drag(app.at(72.0, 290.0), app.at(300.0, 250.0))
+        rule.onNodeWithTag("draft-field").performTextReplacement("Привіт, світ")
+        rule.onNodeWithTag("draft-done").performClick()
+        rule.waitUntil(5_000) { app.history.ops.size == 1 && !app.busy }
+        assertEquals(mine.postscriptName, app.history.ops.single().obj.getValue("fontFamily").str)
+        assertEquals(emptyList<String>(), app.reports.flatMap { it.warnings })
+        capture("edit-font-added-360x800")
+    }
+
+    @Test
+    fun aFileThatIsntAFontIsRefusedWithAMessage() {
+        val app = editing()
+        app.fontFilePicked("notes.ttf", "not a font".toByteArray())
+        rule.waitForIdle()
+        assertEquals(R.string.font_unreadable, app.editor.message)
+        assertEquals("Helvetica", app.editor.fontFamily)
+        assertTrue(app.installedFonts.none { it.source == "local" })
     }
 
     @Test

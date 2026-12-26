@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 
 /**
  * The viewer state on real fixtures with a fake renderer. Unconfined dispatchers run the core and render work
@@ -86,6 +87,40 @@ class ViewerStateTest {
         assertTrue(renderer.rendered.size > renders)
         v.doubleTap(300.0, 500.0)
         assertEquals(1.0, v.zoom, 0.0)
+    }
+
+    @Test
+    fun atDeepZoomThePartOnScreenRendersSharpOverTheCappedPage() {
+        val v = viewer("cyrillic-subset")
+        assertTrue("fit width needs no sharp part", v.details.isEmpty())
+        v.setZoom(8.0, 540.0, 1200.0)
+        val g = v.document.geometry[0]
+        val s = v.layout.scale
+        assertTrue("the page bitmap is capped", v.bitmaps[0]!!.scale < s)
+        // MAX_PIXELS, give or take the rounding of each side to whole pixels.
+        val base = v.bitmaps[0]!!.bitmap
+        assertTrue(base.width.toDouble() * base.height <= ViewerState.MAX_PIXELS + base.width + base.height + 1)
+        val d = v.details.getValue(0)
+        assertEquals(s, d.area.scale, 0.0)
+        // The sharp part covers the viewport and a quarter of it past each edge, inside the page.
+        val x = (v.scrollX - v.layout.left(0)).toInt()
+        val y = (v.scrollY - v.layout.top(0)).toInt()
+        assertEquals(listOf(x - 270, y - 600, 1080 + 540, 2400 + 1200), listOf(d.area.left, d.area.top, d.bitmap.width, d.bitmap.height))
+        assertEquals(listOf(0, (g.width * s).roundToInt(), (g.height * s).roundToInt(), d.area.left, d.area.top, d.bitmap.width, d.bitmap.height), renderer.regions.single())
+
+        // A scroll inside the margin keeps it; one past it renders the new part.
+        v.scrollBy(200.0, 400.0)
+        assertEquals(1, renderer.regions.size)
+        v.scrollBy(200.0, 400.0)
+        assertEquals(2, renderer.regions.size)
+        assertTrue(v.details.getValue(0).area.covers(s, false, intArrayOf(x + 400, y + 800, x + 1480, y + 3200)))
+
+        // Night reading renders it again, filtered; back at fit width the page bitmap is sharp and the part goes.
+        v.toggleNight()
+        assertTrue(v.details.getValue(0).area.night)
+        assertEquals(3, renderer.regions.size)
+        v.setZoom(1.0)
+        assertTrue(v.details.isEmpty())
     }
 
     @Test
@@ -290,6 +325,31 @@ class ViewerStateTest {
         assertEquals("outside the images", Color.BLACK, night.bitmap.getPixel(2, 2))
         v.toggleNight()
         assertEquals(Color.WHITE, v.bitmaps[0]!!.bitmap.getPixel(2, 2))
+    }
+
+    @Test
+    fun atDeepZoomNightReadingLeavesTheImagesOfTheSharpPart() {
+        val v = viewer("image-table")
+        val areas = v.document.imageAreas(0) {}
+        val image = areas[0].bounds
+        v.setZoom(8.0)
+        v.reveal(0, image)
+        v.toggleNight()
+        val d = v.details.getValue(0)
+        assertTrue(d.area.night)
+        val g = v.document.geometry[0]
+        val m = pageToPixels(g.view, g.rotate.toDouble(), d.area.scale)
+        // Detail pixels are page pixels less the part's top-left corner.
+        fun pixel(x: Double, y: Double): Int {
+            val p = apply(m, x, y)
+            return d.bitmap.getPixel(p[0].toInt() - d.area.left, p[1].toInt() - d.area.top)
+        }
+        assertEquals("inside an image", Color.WHITE, pixel((image.x0 + image.x1) / 2, (image.y0 + image.y1) / 2))
+        // Just left of the image, still in the sharp part, is page background: inverted.
+        val p = apply(m, image.x0, (image.y0 + image.y1) / 2)
+        assertTrue(p[0].toInt() - 4 > d.area.left)
+        assertTrue(areas.none { val b = it.bounds; image.x0 - 4 / d.area.scale in b.x0..b.x1 && (image.y0 + image.y1) / 2 in b.y0..b.y1 })
+        assertEquals("outside the images", Color.BLACK, d.bitmap.getPixel(p[0].toInt() - 4 - d.area.left, p[1].toInt() - d.area.top))
     }
 
     @Test

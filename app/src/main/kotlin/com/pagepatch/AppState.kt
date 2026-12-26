@@ -128,6 +128,10 @@ class AppState(
     private val signatureStore: com.pagepatch.editor.SignatureStore? = null,
     /** Opens the system picker for a PNG or JPEG signature; the answer comes to `signatureImagePicked`. */
     private val requestSignatureImage: () -> Unit = {},
+    /** Opens the system picker for a font file; the answer comes to `fontFilePicked`. */
+    private val requestFontFile: () -> Unit = {},
+    /** Copies a picked font into the user fonts and returns its faces (`AppFonts.add`); null: fonts can't be added. */
+    private val addFont: ((displayName: String, bytes: ByteArray) -> List<FontFace>)? = null,
 ) {
     var screen by mutableStateOf<Screen>(Screen.Launcher)
         private set
@@ -443,6 +447,36 @@ class AppState(
     fun signatureImagePicked(bytes: ByteArray?, format: String?) {
         if (bytes == null || format == null) editor.message = R.string.signature_unreadable
         else editor.signing.useImage(bytes, format)
+    }
+
+    val canAddFonts: Boolean get() = addFont != null
+
+    fun requestFontFile() = requestFontFile.invoke()
+
+    /** A picked font file: added to the user fonts and chosen for new text, or a message saying why it can't be. */
+    fun fontFilePicked(displayName: String?, bytes: ByteArray?) {
+        val add = addFont ?: return
+        if (bytes == null) {
+            editor.message = R.string.font_unreadable
+            return
+        }
+        scope.launch {
+            val added = try {
+                withContext(io) { add(displayName ?: "font.ttf", bytes) }
+            } catch (e: com.pagepatch.core.fonts.UnsupportedFontException) {
+                editor.message = when (e.reason) {
+                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.CFF_OUTLINES -> R.string.font_cff
+                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.UNREADABLE -> R.string.font_unreadable
+                }
+                return@launch
+            } catch (e: java.io.IOException) {
+                editor.message = R.string.font_unreadable
+                return@launch
+            }
+            installedFonts = withContext(io) { fonts.list() }.sortedBy { it.postscriptName.lowercase() }
+            val face = added.firstOrNull { it.embeddable }
+            if (face != null) editor.pickFont(face.postscriptName, null) else editor.message = R.string.font_not_embeddable
+        }
     }
 
     fun refreshSavedSignatures() {

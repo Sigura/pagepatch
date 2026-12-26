@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pagepatch.R
 import com.pagepatch.core.Rect
+import com.pagepatch.core.mul
 import com.pagepatch.core.viewer.ContinuousLayout
 import com.pagepatch.core.viewer.LinkTarget
 import com.pagepatch.core.viewer.OutlineItem
@@ -32,6 +33,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -42,6 +45,15 @@ import kotlin.math.sqrt
  * `stale`: drawn from the document before an edit, until the edited page is rendered.
  */
 class PageBitmap(val bitmap: Bitmap, val scale: Double, val night: Boolean, val stale: Boolean = false)
+
+/** Part of a page in its pixels at `scale`: from (`left`, `top`) to (`right`, `bottom`). */
+data class DetailArea(val scale: Double, val night: Boolean, val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    fun covers(scale: Double, night: Boolean, r: IntArray) =
+        abs(this.scale - scale) < 1e-6 && this.night == night && left <= r[0] && top <= r[1] && right >= r[2] && bottom >= r[3]
+}
+
+/** The sharp part of a page whose whole bitmap is capped by MAX_PIXELS, at the layout's scale, drawn over the page bitmap. */
+class PageDetail(val bitmap: Bitmap, val area: DetailArea, val stale: Boolean = false)
 
 /** Selected text on one page, from `anchor` to `focus` in either order. */
 class Selection(val text: PageText, val anchor: Int, val focus: Int) {
@@ -100,6 +112,8 @@ class ViewerState(
 
     val bitmaps = mutableStateMapOf<Int, PageBitmap>()
     private val renderJobs = HashMap<Int, Pair<Job, Double>>()
+    val details = mutableStateMapOf<Int, PageDetail>()
+    private val detailJobs = HashMap<Int, Pair<Job, DetailArea>>()
     private var zooming = false
 
     var night by mutableStateOf(false)
@@ -493,6 +507,65 @@ class ViewerState(
             running?.first?.cancel()
             renderJobs[i] = launchRender(i, scale, night) to scale
         }
+        val visible = layout.visiblePages(scrollY)
+        for (i in details.keys.toList()) if (i !in visible) details.remove(i)
+        for (i in detailJobs.keys.toList()) if (i !in visible) detailJobs.remove(i)?.first?.cancel()
+        if (!zooming) for (i in visible) refreshDetail(i)
+    }
+
+    /** The part of a page on screen, in its pixels at the layout's scale (left, top, right, bottom); null when none is. */
+    private fun visiblePart(pageIndex: Int, pw: Int, ph: Int): IntArray? {
+        val x = scrollX - layout.left(pageIndex)
+        val y = scrollY - layout.top(pageIndex)
+        val r = intArrayOf(
+            floor(x).toInt().coerceIn(0, pw), floor(y).toInt().coerceIn(0, ph),
+            ceil(x + viewportWidth).toInt().coerceIn(0, pw), ceil(y + viewportHeight).toInt().coerceIn(0, ph),
+        )
+        return r.takeIf { it[2] > it[0] && it[3] > it[1] }
+    }
+
+    /** A page too large for one sharp bitmap gets its visible part rendered sharp, with a margin so small scrolls reuse it. */
+    private fun refreshDetail(i: Int) {
+        val s = layout.scale
+        if (renderScale(i) >= s - 1e-9) {
+            details.remove(i)
+            detailJobs.remove(i)?.first?.cancel()
+            return
+        }
+        val g = document.geometry[i]
+        val pw = max(1, (g.width * s).roundToInt())
+        val ph = max(1, (g.height * s).roundToInt())
+        val v = visiblePart(i, pw, ph) ?: return
+        val have = details[i]
+        if (have != null && !have.stale && have.area.covers(s, night, v)) return
+        val running = detailJobs[i]
+        if (running != null && running.first.isActive && running.second.covers(s, night, v)) return
+        running?.first?.cancel()
+        val mx = (viewportWidth * DETAIL_MARGIN).roundToInt()
+        val my = (viewportHeight * DETAIL_MARGIN).roundToInt()
+        val area = DetailArea(s, night, (v[0] - mx).coerceAtLeast(0), (v[1] - my).coerceAtLeast(0), (v[2] + mx).coerceAtMost(pw), (v[3] + my).coerceAtMost(ph))
+        detailJobs[i] = launchDetail(i, pw, ph, area) to area
+    }
+
+    private fun launchDetail(pageIndex: Int, pw: Int, ph: Int, a: DetailArea): Job = scope.launch {
+        val job = coroutineContext.job
+        val cancel = { if (!job.isActive) throw CancellationException() }
+        val g = document.geometry[pageIndex]
+        val w = a.right - a.left
+        val h = a.bottom - a.top
+        val bitmap = withContext(render) { document.renderer.renderRegion(pageIndex, pw, ph, a.left, a.top, w, h) }
+        if (a.night) {
+            val areas = withContext(core) { document.imageAreas(pageIndex, cancel) }
+            withContext(render) {
+                val pixels = IntArray(w * h)
+                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                val toPart = doubleArrayOf(1.0, 0.0, 0.0, 1.0, -a.left.toDouble(), -a.top.toDouble())
+                applyNightFilter(pixels, w, h, areas, mul(pageToPixels(g.view, g.rotate.toDouble(), a.scale), toPart), cancel)
+                bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+            }
+        }
+        details[pageIndex] = PageDetail(bitmap, a)
+        detailJobs.remove(pageIndex)
     }
 
     private fun launchRender(pageIndex: Int, scale: Double, night: Boolean): Job = scope.launch {
@@ -539,11 +612,14 @@ class ViewerState(
         val old = document
         renderJobs.values.forEach { it.first.cancel() }
         renderJobs.clear()
+        detailJobs.values.forEach { it.first.cancel() }
+        detailJobs.clear()
         thumbnailJobs.values.forEach { it.cancel() }
         thumbnailJobs.clear()
         thumbnails.clear()
         document = next
         for ((i, b) in bitmaps.toMap()) bitmaps[i] = PageBitmap(b.bitmap, b.scale, b.night, stale = true)
+        for ((i, d) in details.toMap()) details[i] = PageDetail(d.bitmap, d.area, stale = true)
         refreshPages()
         CoroutineScope(render).launch { old.close() }
     }
@@ -559,6 +635,8 @@ class ViewerState(
         const val MAX_ZOOM = 8.0
         /** About 64 MB of ARGB pixels per page bitmap. */
         const val MAX_PIXELS = 16_000_000.0
+        /** Part of the viewport rendered past each edge of a page's sharp part. */
+        const val DETAIL_MARGIN = 0.25
         const val MAX_THUMBNAILS = 60
         /** Part of the viewport width left on each side of a column zoomed to by a double tap. */
         const val COLUMN_MARGIN = 0.04

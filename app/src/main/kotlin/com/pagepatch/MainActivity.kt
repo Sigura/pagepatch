@@ -112,6 +112,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val fontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        scope.launch {
+            val (name, bytes) = withContext(Dispatchers.IO) {
+                val name = try {
+                    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                } catch (e: IllegalArgumentException) {
+                    null
+                }
+                val bytes = try {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                } catch (e: IOException) {
+                    null
+                }
+                name to bytes
+            }
+            app.fontFilePicked(name, bytes)
+        }
+    }
+
     /** PDFs for Merge & Pages: a new merge from the launcher, or more files for the open one. */
     private var addingToMerge = false
     private val mergePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -151,6 +171,9 @@ class MainActivity : ComponentActivity() {
             requestPrint = { name, adapter -> getSystemService(android.print.PrintManager::class.java)?.print(name, adapter, null) },
             signatureStore = com.pagepatch.editor.SignatureStore(File(filesDir, "signatures")),
             requestSignatureImage = { signaturePicker.launch(arrayOf("image/png", "image/gif", "image/jpeg")) },
+            // Providers label fonts inconsistently, often as octet-stream; the file itself is checked when it's added.
+            requestFontFile = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/font-sfnt", "application/octet-stream")) },
+            addFont = fonts::add,
         )
         val restore = savedInstanceState?.getString(KEY_WORKSPACE)
         if (restore != null) app.restore(restore) else handle(intent)

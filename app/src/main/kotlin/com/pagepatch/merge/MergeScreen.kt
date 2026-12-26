@@ -91,6 +91,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pagepatch.R
@@ -124,8 +126,9 @@ fun MergeScreen(
     // Once a long press selects, taps add to the selection until it is cleared.
     var touchSelecting by remember { mutableStateOf(false) }
     val sel = state.selected
+    val title = stringResource(R.string.merge_title)
     BoxWithConstraints(
-        Modifier.fillMaxSize().testTag("merge").focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+        Modifier.fillMaxSize().testTag("merge").focusRequester(focus).focusable().semantics { contentDescription = title }.onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when {
                 e.isCtrlPressed && e.key == Key.Z -> state.undo()

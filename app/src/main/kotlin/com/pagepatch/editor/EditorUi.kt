@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -674,6 +675,12 @@ private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, f
             }
         }
         item { Text(stringResource(R.string.installed_fonts), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+        if (app.canAddFonts) item {
+            TextButton(onClick = app::requestFontFile, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp).testTag("font-add")) {
+                Icon(Icons.Default.Add, null)
+                Text(stringResource(R.string.add_font), Modifier.padding(start = 8.dp))
+            }
+        }
         items(fonts.distinctBy { it.postscriptName }, key = { "face:" + it.postscriptName }) { face ->
             FontRow(face.postscriptName, editor.fontFamily == face.postscriptName, enabled = face.embeddable, onClick = { editor.pickFont(face.postscriptName, null) }) {
                 val tf by produceState<Typeface?>(null, face) { value = withContext(Dispatchers.IO) { typeface(face) } }
@@ -821,8 +828,9 @@ fun ShortcutsDialog(editor: EditorState) {
             // The dialog is a window of its own: it takes the keys, and Esc or ? closes it as on the web.
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
+            val title = stringResource(R.string.shortcuts)
             Column(
-                Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+                Modifier.focusRequester(focus).focusable().semantics { contentDescription = title }.onPreviewKeyEvent { e ->
                     val close = e.type == KeyEventType.KeyDown && (e.key == Key.Escape || e.utf16CodePoint == '?'.code)
                     if (close) editor.help = false
                     close
