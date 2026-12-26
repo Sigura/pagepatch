@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
             null -> {}
             is Incoming.Open -> {
                 keepGrant(incoming.uri, incoming.writable)
-                app.open(Source(incoming.uri.toString(), displayName(incoming.uri), incoming.mode, incoming.writable))
+                app.open(Source(incoming.uri.toString(), displayName(incoming.uri), incoming.mode))
             }
             is Incoming.Merge -> app.openMerge(incoming.uris.map { Source(it.toString(), displayName(it)) }, incoming.skipped)
         }
@@ -325,13 +325,6 @@ class MainActivity : ComponentActivity() {
         override fun openInput(uri: String) = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("The provider returned no data")
 
         override fun openOutput(uri: String) = contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: throw IOException("The provider gave nothing to write to")
-
-        override fun canWrite(uri: String): Boolean {
-            val u = Uri.parse(uri)
-            if (u.scheme == "file") return u.path?.let { File(it).canWrite() } == true
-            // A temporary grant comes with the intent's flags (Source.writable); a lasting one is persisted.
-            return contentResolver.persistedUriPermissions.any { it.uri == u && it.isWritePermission }
-        }
     }
 
     private fun shareFile(file: File, name: String) {

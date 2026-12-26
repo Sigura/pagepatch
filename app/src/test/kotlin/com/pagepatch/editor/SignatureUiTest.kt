@@ -68,7 +68,6 @@ class SignatureUiTest {
     private var picks = 0
 
     private fun editing(): AppState {
-        files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-sign", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(
             FakeOpener(bars = false), files, recent, scope = CoroutineScope(Dispatchers.Unconfined),

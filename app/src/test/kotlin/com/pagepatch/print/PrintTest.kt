@@ -89,7 +89,7 @@ class PrintTest {
 
     @Test fun printingAnEditedFileWritesWhatSaveWrites() {
         val uri = "content://test/labelled"
-        val files = FakeFiles().apply { writable.add(uri) }
+        val files = FakeFiles()
         var printed: PrintDocumentAdapter? = null
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-print", Context.MODE_PRIVATE), { setOf(uri) })
         val app: AppState = testApp(FakeOpener(), files, recent, requestPrint = { _, a -> printed = a })

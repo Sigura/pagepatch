@@ -81,7 +81,6 @@ class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap()) {
  */
 class FakeFiles : UriAccess {
     val content = HashMap<String, ByteArray>()
-    val writable = HashSet<String>()
     var failAfter: Int? = null
     var writes = 0
 
@@ -111,8 +110,6 @@ class FakeFiles : UriAccess {
             }
         }
     }
-
-    override fun canWrite(uri: String) = uri in writable
 }
 
 /** An AppState on the test thread, with fake files and renderers and real workspaces in a temporary folder. */
@@ -130,13 +127,15 @@ fun testApp(
     requestSignatureImage: () -> Unit = {},
     imageDecoder: com.pagepatch.core.edit.ImageDecoder? = null,
     requestFontFile: () -> Unit = {},
+    share: (File, String) -> Unit = { _, _ -> },
+    shareDir: File? = null,
     fonts: AppFonts = AppFonts(RuntimeEnvironment.getApplication().assets, Files.createTempDirectory("user-fonts").toFile(), File(Files.createTempDirectory("font-index").toFile(), "index.json"), 1) { emptyList() },
 ) = AppState(
     recent, opener.opener, files, workspaces, fonts,
     scope, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined,
     requestSaveAs = requestSaveAs, requestExport = requestExport, clock = clock, requestPrint = requestPrint,
     signatureStore = signatureStore, requestSignatureImage = requestSignatureImage, imageDecoder = imageDecoder,
-    requestFontFile = requestFontFile, addFont = fonts::add,
+    requestFontFile = requestFontFile, addFont = fonts::add, share = share, shareDir = shareDir,
 )
 
 /** The app with FakeRenderer in place of PdfRenderer, which Robolectric doesn't have; every test runs with it (robolectric.properties). */

@@ -389,12 +389,13 @@ fun EditTopBar(app: AppState, state: ViewerState, onDone: () -> Unit) {
             val redo = stringResource(R.string.redo)
             IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo").semantics { contentDescription = undo }) { Text("↶", fontSize = 22.sp) }
             IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo").semantics { contentDescription = redo }) { Text("↷", fontSize = 22.sp) }
-            TextButton(onClick = app::save, enabled = app.unsaved && !app.busy, modifier = Modifier.testTag("save")) { Text(stringResource(R.string.save)) }
+            TextButton(onClick = app::save, enabled = app.unsaved && !app.busy && !app.writing, modifier = Modifier.testTag("save")) { Text(stringResource(R.string.save)) }
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("edit-more")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; app.print() }, modifier = Modifier.testTag("edit-print"))
+                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; app.shareDocument() }, enabled = !app.writing, modifier = Modifier.testTag("edit-share"))
+                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; app.print() }, enabled = !app.writing, modifier = Modifier.testTag("edit-print"))
                     DropdownMenuItem(text = { Text(stringResource(R.string.shortcuts)) }, onClick = { menu = false; app.editor.help = true }, modifier = Modifier.testTag("edit-shortcuts"))
                     if (app.fields.isNotEmpty() || app.signatureFields.isNotEmpty()) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.flatten_form)) }, onClick = { menu = false; app.editor.signing.confirmFlatten = true }, modifier = Modifier.testTag("edit-flatten"))

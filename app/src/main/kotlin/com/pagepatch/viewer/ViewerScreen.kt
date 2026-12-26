@@ -161,9 +161,21 @@ fun ViewerScreen(
     onEdit: (() -> Unit)? = null,
     /** Edit mode: the app state with the ops, the editor, the installed fonts, and the way back to viewing. */
     edit: EditMode? = null,
+    /** Save, Share or Print is running: the others are off until it ends. */
+    writing: Boolean = false,
+    /** The file a save has just written, said once in a snackbar. */
+    savedName: String? = null,
+    onSavedShown: () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     val snackbar = remember { SnackbarHostState() }
+    val savedText = savedName?.let { stringResource(R.string.saved_as, it) }
+    LaunchedEffect(savedText) {
+        if (savedText != null) {
+            snackbar.showSnackbar(savedText)
+            onSavedShown()
+        }
+    }
     val messageText = state.message?.let { stringResource(it) }
     LaunchedEffect(messageText) {
         if (messageText != null) {
@@ -222,7 +234,7 @@ fun ViewerScreen(
                 EditTopBar(edit.app, state, edit.onDone)
                 if (expanded) EditToolbar(edit.editor)
             } else {
-                if (state.showBars) ViewerTopBar(state, onClose, unsaved, onSave, onShare, onPrint, onEdit)
+                if (state.showBars) ViewerTopBar(state, onClose, unsaved, writing, onSave, onShare, onPrint, onEdit)
                 if (state.findOpen) FindBar(state)
             }
         }
@@ -543,7 +555,7 @@ private fun ScrollHandle(state: ViewerState, topPx: Int, modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, onSave: () -> Unit, onShare: () -> Unit, onPrint: () -> Unit, onEdit: (() -> Unit)?) {
+private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, writing: Boolean, onSave: () -> Unit, onShare: () -> Unit, onPrint: () -> Unit, onEdit: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         modifier = Modifier.testTag("top-bar"),
@@ -568,9 +580,9 @@ private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boole
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("viewer-more")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (unsaved) DropdownMenuItem(text = { Text(stringResource(R.string.save)) }, onClick = { menu = false; onSave() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, modifier = Modifier.testTag("menu-print"))
+                    if (unsaved) DropdownMenuItem(text = { Text(stringResource(R.string.save)) }, onClick = { menu = false; onSave() }, enabled = !writing)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() }, enabled = !writing)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, enabled = !writing, modifier = Modifier.testTag("menu-print"))
                     DropdownMenuItem(text = { Text(stringResource(R.string.go_to_page)) }, onClick = { menu = false; state.showGoToPage(true) })
                     if (!state.outline.isNullOrEmpty()) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.outline)) }, onClick = { menu = false; state.openPanel(Panel.OUTLINE) })

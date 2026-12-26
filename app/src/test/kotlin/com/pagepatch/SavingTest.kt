@@ -119,19 +119,37 @@ class SavingTest {
         assertTrue("the private copy is gone after the save", privateCopies().isEmpty())
     }
 
-    @Test fun aWritableUriIsOverwrittenAndGetsItsBytesBackWhenTheWriteFailsHalfWay() {
+    @Test fun aWritableUriIsNeverOverwrittenAndTheNewFileGetsItsBytesBackWhenALaterWriteFailsHalfWay() {
         val original = Fixtures.bytes("latin-standard14")
         val uri = serve("files/Report.pdf", original)
         val a = Robolectric.buildActivity(MainActivity::class.java, intent(uri, writable = true)).setup().get()
         edit(a, replaceFirstBox("latin-standard14", "Annual Report 2026"))
 
-        failAfter[uri.toString()] = 1000
+        // A write grant doesn't matter: the first Save asks for a new file.
+        a.app.save()
+        val asked = shadowOf(a).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, asked.intent.action)
+        assertEquals("Report-edited.pdf", asked.intent.getStringExtra(Intent.EXTRA_TITLE))
+        a.app.save()
+        assertNull("a second Save while the dialog is open asks nothing more", shadowOf(a).nextStartedActivityForResult)
+        val target = serve("files/Report-edited.pdf", ByteArray(0))
+        shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(target))
+        waitUntil("the save") { !a.app.unsaved }
+        assertArrayEquals("the source is left alone", original, files.getValue(uri.toString()))
+        val first = files.getValue(target.toString())
+        assertEquals("Report-edited.pdf", a.app.savedName)
+
+        // Later saves overwrite the new file; one that breaks half-way puts its bytes back.
+        // The saved file is the document now: its boxes are found again in its own bytes.
+        val box = analyzeDocument(loadPdf(first).doc)[0].model.textBoxes[0]
+        edit(a, Json.parse("""{"type":"replaceText","elementId":"${box.id}","text":"Annual Report 2027"}"""))
+        failAfter[target.toString()] = 1000
         a.app.save()
         waitUntil("the failed save") { a.app.saveFailure != null }
         val failure = a.app.saveFailure!!
         assertTrue(failure.restored)
         assertTrue(failure.reason, failure.reason.contains("stopped after 1000 bytes"))
-        assertArrayEquals("the original bytes are back", original, files.getValue(uri.toString()))
+        assertArrayEquals("the new file's bytes are back", first, files.getValue(target.toString()))
         assertTrue(a.app.unsaved)
         assertEquals("the edits wait in the private copy", 1, privateCopies().size)
 
@@ -139,9 +157,9 @@ class SavingTest {
         a.app.save()
         waitUntil("the save") { !a.app.unsaved }
         assertNull(shadowOf(a).nextStartedActivityForResult)
-        val saved = files.getValue(uri.toString())
-        assertNotEquals(original.size, saved.size)
-        assertEquals("Annual Report 2026", analyzeDocument(loadPdf(saved).doc)[0].model.textBoxes[0].text)
+        val saved = files.getValue(target.toString())
+        assertEquals("Annual Report 2027", analyzeDocument(loadPdf(saved).doc)[0].model.textBoxes[0].text)
+        assertArrayEquals(original, files.getValue(uri.toString()))
         assertTrue(privateCopies().isEmpty())
     }
 

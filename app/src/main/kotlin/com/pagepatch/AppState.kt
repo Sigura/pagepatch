@@ -84,7 +84,10 @@ sealed interface Screen {
     class Merge(val files: List<MergeFile>, val skipped: Int, val state: MergeState) : Screen
 }
 
-/** A file to open: from the picker, a recent entry or an intent. */
+/**
+ * A file to open: from the picker, a recent entry or an intent. `writable`: a file this app has just written (a Merge
+ * & Pages export), which Save may write again. A file from anywhere else is never overwritten.
+ */
 class Source(val uri: String, val name: String, val mode: Mode = Mode.VIEW, val writable: Boolean = false)
 
 /** What waits for an answer to "Save changes?": leaving the document, or opening other files. */
@@ -148,6 +151,17 @@ class AppState(
         private set
     /** A short message for the user, as a string resource. */
     var notice by mutableStateOf<Int?>(null)
+        private set
+    /** The name of the file a save has just written, for the "Saved" snackbar. */
+    var savedName by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissSaved() {
+        savedName = null
+    }
+
+    /** Save, Share or Print is writing the document (or the save dialog is open): the others wait. */
+    var writing by mutableStateOf(false)
         private set
 
     fun dismissNotice() {
@@ -259,8 +273,7 @@ class AppState(
         opening = scope.launch {
             purge.join()
             val id = workspaces.newId()
-            val writable = source.writable || withContext(io) { files.canWrite(source.uri) }
-            val state = WorkspaceState(id, source.uri, source.name, writable, source.mode, emptyList(), 0, recent.find(source.uri)?.lastPage ?: 0, recent.find(source.uri)?.zoom ?: 1.0, clock())
+            val state = WorkspaceState(id, source.uri, source.name, source.writable, source.mode, emptyList(), 0, recent.find(source.uri)?.lastPage ?: 0, recent.find(source.uri)?.zoom ?: 1.0, clock())
             val copied = try {
                 withContext(io) {
                     workspaces.write(state)
@@ -335,6 +348,7 @@ class AppState(
         fieldFallbacks = emptyList()
         busy = false
         password = null
+        savedName = null
         display(d)
     }
 
@@ -675,12 +689,13 @@ class AppState(
 
     fun save() {
         val d = doc ?: return
-        if (!unsaved) return
+        if (!unsaved || writing) return
+        writing = true
         if (!d.state.writable) {
             requestSaveAs(editedName(d.state.name))
             return
         }
-        scope.launch {
+        writeJob {
             val bytes = savedBytes(d)
             val failure = withContext(io) {
                 try {
@@ -703,12 +718,13 @@ class AppState(
 
     /** The answer of the create-document dialog: null when the user cancelled it. */
     fun saveAs(uri: String?, name: String?) {
-        val d = doc ?: return
+        val d = doc ?: run { writing = false; return }
         if (uri == null) {
             afterSave = null
+            writing = false
             return
         }
-        scope.launch {
+        writeJob {
             val bytes = savedBytes(d)
             val failure = withContext(io) {
                 try {
@@ -720,6 +736,15 @@ class AppState(
                 }
             }
             if (failure != null) failed(failure) else saved(d, uri, name ?: editedName(d.state.name), writable = true, bytes)
+        }
+    }
+
+    /** Runs a save, share or print; `writing` was set by the caller, and ends with the job. */
+    private fun writeJob(block: suspend () -> Unit) = scope.launch {
+        try {
+            block()
+        } finally {
+            writing = false
         }
     }
 
@@ -744,6 +769,7 @@ class AppState(
         d.state = d.state.copy(uri = uri, name = name, writable = writable, ops = emptyList(), changedAt = clock())
         d.redo = emptyList()
         unsaved = false
+        savedName = name
         history = History()
         reports = emptyList()
         prompt = null
@@ -768,7 +794,9 @@ class AppState(
     fun shareDocument() {
         val d = doc ?: return
         val dir = shareDir ?: return
-        scope.launch {
+        if (writing) return
+        writing = true
+        writeJob {
             val bytes = savedBytes(d)
             val file = try {
                 withContext(io) {
@@ -778,7 +806,7 @@ class AppState(
             } catch (e: IOException) {
                 // The copy to share couldn't be written (a full disk): said as a failed save of that copy.
                 failed(SaveFailure(d.state.name, e.message ?: e.toString(), restored = false))
-                return@launch
+                return@writeJob
             }
             share(file, d.state.name)
         }
@@ -787,10 +815,12 @@ class AppState(
     /** Print (Ctrl+P, the viewer's and the editor's menus): the document as Save would write it. */
     fun print() {
         val d = doc ?: return
-        scope.launch {
+        if (writing) return
+        writing = true
+        writeJob {
             val bytes = savedBytes(d)
             val count = withContext(core) { loadPdf(bytes).doc.pageCount() }
-            if (doc !== d) return@launch
+            if (doc !== d) return@writeJob
             requestPrint(d.state.name.removeSuffix(".pdf"), com.pagepatch.print.PdfPrintAdapter(d.state.name, bytes, count, scope, core, io))
         }
     }
@@ -1164,6 +1194,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
                 v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = app::shareDocument, onPrint = app::print,
                 onEdit = { app.setMode(Mode.EDIT) },
                 edit = if (editing) EditMode(app, app.editor, app.installedFonts, app.typeface) { app.setMode(Mode.VIEW) } else null,
+                writing = app.writing, savedName = app.savedName, onSavedShown = app::dismissSaved,
             )
         }
         is Screen.Merge -> {

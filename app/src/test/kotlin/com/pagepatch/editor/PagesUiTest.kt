@@ -60,7 +60,6 @@ class PagesUiTest {
 
     private fun editing(fixture: String): AppState {
         val uri = "content://test/$fixture"
-        files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-pages", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined))
         app.open(Source(uri, "$fixture.pdf", writable = true))

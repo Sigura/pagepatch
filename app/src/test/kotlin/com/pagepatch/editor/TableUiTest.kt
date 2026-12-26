@@ -58,7 +58,6 @@ class TableUiTest {
     private val uri = "content://test/table"
 
     private fun editing(): AppState {
-        files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-table", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined))
         app.open(Source(uri, "table.pdf", writable = true))

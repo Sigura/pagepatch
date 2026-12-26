@@ -45,6 +45,7 @@
     <string name="copying">Copying %1$s…</string>
     <string name="save">Save</string>
     <string name="share">Share</string>
+    <string name="saved_as">Saved %1$s</string>
     <string name="discard">Discard</string>
     <string name="ok">OK</string>
     <string name="unsaved_mark">Unsaved changes</string>

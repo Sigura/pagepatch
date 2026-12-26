@@ -247,6 +247,13 @@ The owner asked to compare with `~/media_viewer`'s crash screen and its crash-fi
 - An "Open with" or share that starts the app while a crash is pending goes to the crash screen with its data and grant flags (`CrashActivity.passOn`). The screen's Close then reads "Close and open the file", and both it and Restart send the file to `MainActivity` the same way (owner, 2026-12-26: the crash screen must be closed before the app goes on). A file that arrives after the screen has opened starts `MainActivity` on top of it, as before. Test: `CrashTest.aFileSentWhileACrashIsPendingGoesThroughTheCrashScreenAndOpensOnClose`. Verify on a device that the grant survives the hand-over, both ways.
 - Tests: `CrashTest` (3 new: listed and forgotten, a kill or Java crash blames nothing, suspects), `AppStateTest.aFileThatCrashedTheRendererIsntShownAgainUntilTryAgain`, `ViewerStateTest.aPageTheRendererCantDrawIsMarkedAndNotRenderedAgain`, `ViewerUiTest.aPageThatCantBeRenderedSaysSo`, `LoadSaveTest.deeplyNestedObjectsDontOverflowTheStack`. The duplicate-key fix has no test: no fixture has a list with repeated export values.
 
+## Owner's enhancements, 2026-12-26 (branch `claude/enhancements`)
+
+Seven items, in order, each with tests, `scripts/check.sh` and a note here. Also on the branch: `README.md` and `docs/FEATURES.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` (owner asked for them).
+
+1. Saving, done. Save never overwrites the file that was opened (brief's saving rules, owner's OK, 2026-12-26). A write grant from the sending app no longer counts, and `UriAccess.canWrite` is gone; `Source.writable` is set only for a file Merge & Pages has just exported. The first Save opens the create-document dialog with `<name>-edited.pdf`, and later saves overwrite that file, with its bytes put back if a write breaks. `AppState.writing` keeps Save, Share and Print to one at a time, from the dialog's opening to the job's end; their menu items are off meanwhile. A save shows "Saved <name>" in a snackbar. The edit bar's menu has Share. Tests: `SavingTest.aWritableUriIsNeverOverwrittenAndTheNewFileGetsItsBytesBackWhenALaterWriteFailsHalfWay` (replaces the overwrite test; a second Save while the dialog is open asks nothing), `EditorUiTest.aSaveSaysWhichFileItWroteAndTheMenuSharesTheDocument`.
+2. Viewer fallback: next.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

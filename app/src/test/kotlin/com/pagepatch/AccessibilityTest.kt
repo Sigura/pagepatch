@@ -102,7 +102,7 @@ class AccessibilityTest {
 
     private fun editMode(size: String) {
         val uri = "content://test/latin-standard14"
-        val files = FakeFiles().apply { writable.add(uri) }
+        val files = FakeFiles()
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-a11y-edit", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(FakeOpener(bars = false), files, recent, scope = scope)
         app.open(Source(uri, "latin-standard14.pdf", writable = true))
