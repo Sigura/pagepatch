@@ -1,0 +1,202 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 3,
+ "pageLabels": [
+  "5",
+  "6",
+  "7"
+ ],
+ "outline": [
+  {
+   "title": "Contents",
+   "pageIndex": 0,
+   "url": null,
+   "items": []
+  },
+  {
+   "title": "Глава 2",
+   "pageIndex": 1,
+   "url": null,
+   "items": [
+    {
+     "title": "Website",
+     "pageIndex": null,
+     "url": "https://example.com/",
+     "items": []
+    }
+   ]
+  },
+  {
+   "title": "Chapter 3",
+   "pageIndex": 2,
+   "url": null,
+   "items": []
+  }
+ ],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [
+    {
+     "rect": [
+      72,
+      680,
+      300,
+      700
+     ],
+     "url": null,
+     "pageIndex": 2
+    },
+    {
+     "rect": [
+      72,
+      650,
+      300,
+      670
+     ],
+     "url": null,
+     "pageIndex": 1
+    },
+    {
+     "rect": [
+      72,
+      620,
+      300,
+      640
+     ],
+     "url": null,
+     "pageIndex": 2
+    },
+    {
+     "rect": [
+      100,
+      580,
+      300,
+      600
+     ],
+     "url": null,
+     "pageIndex": 1
+    },
+    {
+     "rect": [
+      72,
+      550,
+      300,
+      570
+     ],
+     "url": "https://example.com/a/c%20d?q=1%202#top",
+     "pageIndex": null
+    },
+    {
+     "rect": [
+      72,
+      520,
+      300,
+      540
+     ],
+     "url": "http://www.example.org/docs",
+     "pageIndex": null
+    },
+    {
+     "rect": [
+      72,
+      490,
+      300,
+      510
+     ],
+     "url": "mailto:someone@example.com",
+     "pageIndex": null
+    },
+    {
+     "rect": [
+      72,
+      460,
+      300,
+      480
+     ],
+     "url": null,
+     "pageIndex": null
+    },
+    {
+     "rect": [
+      72,
+      400,
+      300,
+      420
+     ],
+     "url": null,
+     "pageIndex": null
+    },
+    {
+     "rect": [
+      72,
+      370,
+      300,
+      390
+     ],
+     "url": null,
+     "pageIndex": null
+    }
+   ],
+   "text": [
+    {
+     "str": "Contents",
+     "dir": "ltr",
+     "transform": [
+      18,
+      0,
+      0,
+      18,
+      72,
+      720
+     ],
+     "width": 72.03600000000002,
+     "height": 18,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 1,
+   "links": [],
+   "text": [
+    {
+     "str": "Chapter 2",
+     "dir": "ltr",
+     "transform": [
+      18,
+      0,
+      0,
+      18,
+      72,
+      720
+     ],
+     "width": 79.038,
+     "height": 18,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 2,
+   "links": [],
+   "text": [
+    {
+     "str": "Chapter 3",
+     "dir": "ltr",
+     "transform": [
+      18,
+      0,
+      0,
+      18,
+      72,
+      720
+     ],
+     "width": 79.038,
+     "height": 18,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

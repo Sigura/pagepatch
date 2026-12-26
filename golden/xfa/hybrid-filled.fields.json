@@ -1,0 +1,308 @@
+{
+ "form1[0].page1[0].name[0]": [
+  {
+   "id": "12R",
+   "value": "Олена & Co",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "form1[0].page1[0].name[0]",
+   "rect": [
+    199.5,
+    759.5,
+    450.5,
+    782.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "form1[0].page1[0].notes[0]": [
+  {
+   "id": "15R",
+   "value": "Line one\nLine <two>",
+   "defaultValue": "",
+   "multiline": true,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "form1[0].page1[0].notes[0]",
+   "rect": [
+    199.5,
+    679.5,
+    450.5,
+    740.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "form1[0].page1[0].city[0]": [
+  {
+   "id": "18R",
+   "value": "Café",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "form1[0].page1[0].city[0]",
+   "rect": [
+    199.5,
+    639.5,
+    450.5,
+    662.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "form1[0].page1[0].email[0]": [
+  {
+   "id": "21R",
+   "value": "ada@example.com",
+   "defaultValue": "",
+   "multiline": false,
+   "password": false,
+   "charLimit": 0,
+   "comb": false,
+   "editable": true,
+   "hidden": false,
+   "name": "form1[0].page1[0].email[0]",
+   "rect": [
+    199.5,
+    599.5,
+    450.5,
+    622.5
+   ],
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "hasDatetimeHTML": false,
+   "type": "text"
+  }
+ ],
+ "form1[0].page1[0].agree[0]": [
+  {
+   "id": "24R",
+   "value": "Yes",
+   "defaultValue": "Off",
+   "exportValues": "Yes",
+   "editable": true,
+   "name": "form1[0].page1[0].agree[0]",
+   "rect": [
+    199.5,
+    559.5,
+    216.5,
+    576.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "checkbox"
+  }
+ ],
+ "form1[0].page1[0].size[0]": [
+  {
+   "id": "30R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "0",
+   "editable": true,
+   "name": "form1[0].page1[0].size[0]",
+   "rect": [
+    199.5,
+    519.5,
+    216.5,
+    536.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  },
+  {
+   "id": "35R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "1",
+   "editable": true,
+   "name": "form1[0].page1[0].size[0]",
+   "rect": [
+    249.5,
+    519.5,
+    266.5,
+    536.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  },
+  {
+   "id": "40R",
+   "value": "2",
+   "defaultValue": "Off",
+   "exportValues": "2",
+   "editable": true,
+   "name": "form1[0].page1[0].size[0]",
+   "rect": [
+    299.5,
+    519.5,
+    316.5,
+    536.5
+   ],
+   "hidden": false,
+   "actions": null,
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "radiobutton"
+  }
+ ],
+ "form1[0].page1[0].country[0]": [
+  {
+   "id": "46R",
+   "value": "Ukraine",
+   "defaultValue": null,
+   "editable": true,
+   "name": "form1[0].page1[0].country[0]",
+   "rect": [
+    199.5,
+    479.5,
+    450.5,
+    502.5
+   ],
+   "numItems": 1,
+   "multipleSelection": false,
+   "hidden": false,
+   "actions": null,
+   "items": [
+    {
+     "exportValue": "France",
+     "displayValue": "France"
+    },
+    {
+     "exportValue": "Germany",
+     "displayValue": "Germany"
+    },
+    {
+     "exportValue": "Ukraine",
+     "displayValue": "Ukraine"
+    }
+   ],
+   "page": 0,
+   "strokeColor": {
+    "0": 0,
+    "1": 0,
+    "2": 0
+   },
+   "fillColor": {
+    "0": 255,
+    "1": 255,
+    "2": 255
+   },
+   "rotation": 0,
+   "type": "combobox"
+  }
+ ]
+}

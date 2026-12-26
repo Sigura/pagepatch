@@ -1,0 +1,197 @@
+package com.pagepatch
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import com.pagepatch.core.json.Json
+import com.pagepatch.core.loadPdf
+import com.pagepatch.core.model.analyzeDocument
+import com.pagepatch.core.pdf.PdfDocument
+import com.pagepatch.core.viewer.DocumentText
+import com.pagepatch.document.Workspaces
+import com.pagepatch.recent.RecentFiles
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+import java.nio.file.Files
+
+/** The launcher and opening files, with recent files in real SharedPreferences and a fake renderer. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class AppStateTest {
+    private val files = FakeOpener()
+    private val granted = HashSet<String>()
+    private val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("recent-test", Context.MODE_PRIVATE)
+    private var now = 1_000L
+
+    private fun app() = testApp(files, FakeFiles(), RecentFiles(prefs, { granted.toSet() }), clock = { now++ })
+
+    private fun AppState.openFixture(name: String) {
+        granted.add("content://test/$name")
+        open(Source("content://test/$name", "$name.pdf"))
+    }
+
+    private val AppState.viewer get() = (screen as Screen.Viewer).state
+
+    @Test
+    fun theLauncherStartsEmpty() {
+        val app = app()
+        assertEquals(Screen.Launcher, app.screen)
+        assertTrue(app.recentFiles.isEmpty())
+    }
+
+    @Test
+    fun openedFilesAreListedNewestFirst() {
+        val app = app()
+        app.openFixture("labelled")
+        app.closeViewer()
+        app.openFixture("links")
+        app.closeViewer()
+        assertEquals(listOf("links.pdf", "labelled.pdf"), app.recentFiles.map { it.name })
+        assertTrue(app.recentFiles.all { it.available })
+    }
+
+    @Test
+    fun anEntryWhoseGrantLapsedIsMarkedAndCanBeRemoved() {
+        val app = app()
+        app.openFixture("labelled")
+        app.closeViewer()
+        granted.clear()
+        app.refreshRecent()
+        val entry = app.recentFiles.single()
+        assertFalse(entry.available)
+        app.removeRecent(entry)
+        assertTrue(app.recentFiles.isEmpty())
+    }
+
+    @Test
+    fun reopeningAFileReturnsToItsLastPageAndZoom() {
+        val app = app()
+        app.openFixture("merged-300")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.goToPage(40)
+        app.viewer.setZoom(1.5)
+        val page = app.viewer.currentPage
+        app.closeViewer()
+        assertEquals(page, app.recentFiles.single().lastPage)
+        app.openFixture("merged-300")
+        app.viewer.setViewport(1080.0, 2400.0)
+        assertEquals(page, app.viewer.currentPage)
+        assertEquals(1.5, app.viewer.zoom, 0.0)
+    }
+
+    @Test
+    fun aDamagedFileShowsAClearMessage() {
+        val app = app()
+        app.open(Source("content://test/broken", "broken.pdf"))
+        val s = app.screen as Screen.Damaged
+        assertEquals("broken.pdf", s.name)
+        assertTrue(s.reason, s.reason.contains("Not a PDF"))
+        app.closeViewer()
+        assertEquals(Screen.Launcher, app.screen)
+        app.open(Source("content://test/gone", "gone.pdf"))
+        assertEquals("No such file", (app.screen as Screen.Damaged).reason)
+        assertTrue("a file that failed to open is not listed", app.recentFiles.isEmpty())
+    }
+
+    @Test
+    fun anEncryptedFileAsksForItsPasswordUntilItIsRight() {
+        val app = app()
+        app.openFixture("encrypted/cyrillic-subset")
+        val ask = app.screen as Screen.Password
+        assertFalse(ask.wrong)
+        app.submitPassword("nope")
+        assertTrue((app.screen as Screen.Password).wrong)
+        app.submitPassword("secret")
+        val v = app.viewer
+        assertEquals(1, v.pageCount)
+        // The renderer got the decrypted copy, so it opened without the password.
+        assertEquals(1, files.renderers.single().pageCount)
+        assertTrue(v.document.text.page(0).text.contains("редактора"))
+        app.closeViewer()
+        assertEquals(Screen.Launcher, app.screen)
+    }
+
+    @Test
+    fun aProtectedFileIsEditedAndSavedWithoutItsPasswordAfterAWarning() {
+        val fake = FakeFiles()
+        val workspaces = Workspaces(Files.createTempDirectory("ws").toFile())
+        var askedFor: String? = null
+        val app = testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces, requestSaveAs = { askedFor = it })
+        app.open(Source("content://test/encrypted/cyrillic-subset", "secret.pdf"))
+        app.submitPassword("secret")
+        val box = analyzeDocument(app.viewer.document.doc)[0].model.textBoxes[0]
+        app.edit(Json.parse("""{"type":"replaceText","elementId":"${box.id}","text":"Новый текст"}"""))
+        assertEquals(R.string.edit_encrypted, app.notice)
+        assertTrue(app.unsaved)
+        // Glyphs the subset lacks are emulated, with the text in an invisible layer, so the words are read as the viewer reads them.
+        fun shown(doc: PdfDocument) = DocumentText(doc).page(0).text.filterNot { it.isWhitespace() }
+        assertTrue(shown(app.viewer.document.doc), "Новыйтекст" in shown(app.viewer.document.doc))
+
+        // Restored, it asks for the password again and comes back with the edit.
+        val again = testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces)
+        again.restore(app.workspaceId!!)
+        assertTrue(again.screen is Screen.Password)
+        again.submitPassword("secret")
+        assertTrue("Новыйтекст" in shown(again.viewer.document.doc))
+        assertEquals(1, again.ops.size)
+
+        app.save()
+        assertEquals("secret-edited.pdf", askedFor)
+        app.saveAs("content://test/out.pdf", "secret-edited.pdf")
+        assertFalse(app.unsaved)
+        val saved = loadPdf(fake.content.getValue("content://test/out.pdf"))
+        assertFalse("opens without a password", saved.decrypted)
+        assertTrue("Новыйтекст" in shown(saved.doc))
+    }
+
+    @Test
+    fun anOpenedFileGetsAThumbnailOfPage1AndItsPageCount() {
+        val thumbs = Files.createTempDirectory("thumbs").toFile()
+        val recent = RecentFiles(prefs, { granted.toSet() }, thumbDir = thumbs)
+        val app = testApp(files, FakeFiles(), recent)
+        granted.add("content://test/merged-300")
+        app.open(Source("content://test/merged-300", "merged-300.pdf"))
+        app.closeViewer()
+        val entry = app.recentFiles.single()
+        assertEquals(301, entry.pages)
+        val png = BitmapFactory.decodeFile(app.thumbnail(entry)!!.path)
+        assertEquals(AppState.THUMB_WIDTH, png.width)
+        assertTrue("cut at a 3:4 tile at most", png.height <= AppState.THUMB_WIDTH * 4 / 3)
+        app.removeRecent(entry)
+        assertTrue("the thumbnail goes with its entry", thumbs.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun editsLeftWhenTheAppWasSwipedAwayAreOfferedOnTheLauncher() {
+        val fake = FakeFiles()
+        val workspaces = Workspaces(Files.createTempDirectory("ws").toFile())
+        val app = testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces)
+        app.openFixture("latin-standard14")
+        val box = analyzeDocument(app.viewer.document.doc)[0].model.textBoxes[0]
+        app.edit(Json.parse("""{"type":"replaceText","elementId":"${box.id}","text":"Annual Report 2026"}"""))
+        app.release(finishing = true)
+
+        val next = testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces)
+        assertEquals(Screen.Launcher, next.screen)
+        val offered = next.recoverable.single()
+        assertEquals("latin-standard14.pdf", offered.name)
+        assertEquals(1, offered.ops.size)
+        next.restore(offered.id)
+        assertTrue(next.unsaved)
+        assertEquals("Annual Report 2026", analyzeDocument(next.viewer.document.doc)[0].model.textBoxes[0].text)
+        // Discarded, it is gone.
+        next.closeViewer()
+        next.confirmDiscard()
+        assertTrue(next.recoverable.isEmpty())
+
+        val clean = testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces)
+        clean.openFixture("labelled")
+        clean.release(finishing = true)
+        assertTrue("a document without edits is not offered", testApp(files, fake, RecentFiles(prefs, { granted.toSet() }), workspaces).recoverable.isEmpty())
+    }
+}

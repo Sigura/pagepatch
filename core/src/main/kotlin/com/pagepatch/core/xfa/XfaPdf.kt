@@ -1,0 +1,396 @@
+package com.pagepatch.core.xfa
+
+import com.pagepatch.core.edit.ImageDecoder
+import com.pagepatch.core.edit.num
+import com.pagepatch.core.forms.Images
+import com.pagepatch.core.forms.SignatureImage
+import com.pagepatch.core.forms.pdfText
+import com.pagepatch.core.loadPdf
+import com.pagepatch.core.pdf.ObjectCopier
+import com.pagepatch.core.pdf.PdfArray
+import com.pagepatch.core.pdf.PdfContentStream
+import com.pagepatch.core.pdf.PdfContext
+import com.pagepatch.core.pdf.PdfDict
+import com.pagepatch.core.pdf.PdfDocument
+import com.pagepatch.core.pdf.PdfName
+import com.pagepatch.core.pdf.PdfNumber
+import com.pagepatch.core.pdf.PdfObject
+import com.pagepatch.core.pdf.PdfRef
+import com.pagepatch.core.pdf.saveClassic
+import java.util.IdentityHashMap
+
+/**
+ * The in-memory form of a dynamic XFA document: its template laid out from its data (see [layoutXfa]) as static
+ * pages, with the draws, captions and borders in the page content and an AcroForm field per fillable XFA field,
+ * named as [acroName] names it and drawn with its current value. Null when the document isn't dynamic XFA. It is
+ * built again from the saved bytes after each fill, so a value that changes the layout lays the form out again.
+ * Not drawn: arcs, rounded corners, colours of borders, buttons, signature, image and barcode fields.
+ */
+fun xfaFormPdf(bytes: ByteArray, decoder: ImageDecoder? = null): ByteArray? {
+    val src = loadPdf(bytes).doc
+    if (!com.pagepatch.core.forms.readFields(src).xfaOnly) return null
+    val form = loadXfaForm(src) ?: return null
+    val finder = xfaFonts(src)
+    val layout = layoutXfa(form, finder)
+    return XfaPainter(src, finder).paint(layout, decoder)
+}
+
+private class XfaPainter(private val src: PdfDocument, private val finder: XfaFontFinder) {
+    private val out = com.pagepatch.core.createPdfDocument()
+    private val ctx: PdfContext = out.context
+    private val fontKeys = IdentityHashMap<PdfDict, String>()
+    private val fontsRef: PdfRef
+
+    init {
+        val srcFonts = ((src.catalog.lookup("AcroForm") as? PdfDict)?.lookup("DR") as? PdfDict)?.lookup("Font") as? PdfDict
+        val copier = ObjectCopier(src.context, ctx)
+        val fonts = PdfDict(ctx)
+        if (srcFonts != null) for (key in srcFonts.keys()) {
+            val d = srcFonts.lookup(key) as? PdfDict ?: continue
+            fontKeys[d] = key.decodeText()
+            fonts.set(key.decodeText(), copier.copy(srcFonts.get(key)!!))
+        }
+        fontsRef = ctx.register(fonts)
+    }
+
+    private fun resources(): PdfDict = ctx.dict("Font" to fontsRef)
+
+    fun paint(layout: XfaLayout, decoder: ImageDecoder?): ByteArray {
+        val pageImages = Images(ctx, decoder)
+        val fields = PdfArray(ctx)
+        val radios = LinkedHashMap<String, Pair<PdfDict, PdfRef>>()
+        for (lp in layout.pages) {
+            val page = out.addPage(lp.width.toDouble(), lp.height.toDouble())
+            val ops = ArrayList<String>()
+            val h = lp.height.toDouble()
+            val xobjects = PdfDict(ctx)
+            lp.html?.let { walk(it, lp.boxes, null, false, h, ops, pageImages, xobjects) }
+            val res = resources()
+            if (xobjects.keys().isNotEmpty()) res.set("XObject", xobjects)
+            page.node.set("Resources", res)
+            val stream = PdfContentStream(PdfDict(ctx), ops)
+            page.node.set("Contents", ctx.register(stream))
+            val annots = PdfArray(ctx)
+            for (item in lp.items) if (item.kind == "field") widget(item, page.ref, h, fields, radios)?.let { annots.push(it) }
+            if (annots.size() > 0) page.node.set("Annots", annots)
+        }
+        pageImages.flush()
+        val acro = ctx.dict("Fields" to fields, "DR" to resources())
+        out.catalog.set("AcroForm", ctx.register(acro))
+        return out.saveClassic()
+    }
+
+    // `owner`: the draw or field the element belongs to; `caption`: the element is inside the owner's caption.
+    private fun walk(e: H, boxes: Map<H, DoubleArray>, owner: XfaNode?, caption: Boolean, pageH: Double, ops: MutableList<String>, imgs: Images, xobjects: PdfDict) {
+        if (e.style["display"] == "none" || e.style["visibility"] == "hidden") return
+        val box = boxes[e] ?: return
+        var own = owner
+        var inCaption = caption
+        if ("xfaDraw" in e.cls || "xfaField" in e.cls) { own = e.attrs.node; inCaption = false }
+        if ("xfaCaption" in e.cls) inCaption = true
+        if ("xfaBorder" in e.cls) border(e, box, pageH, ops)
+        if (own != null) when {
+            "xfaRich" in e.cls -> {
+                val source = if (inCaption) own.child("caption") else own
+                if (source != null) text(source, e, box, pageH, ops)
+            }
+            e.name == "svg" -> shape(own, box, pageH, ops)
+            e.name == "img" -> image(own, box, pageH, ops, imgs, xobjects)
+        }
+        for (c in e.children) walk(c, boxes, own, inCaption, pageH, ops, imgs, xobjects)
+    }
+
+    private fun border(e: H, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+        val w = e.style["borderWidth"]?.trim()?.split(Regex("\\s+"))?.map { it.removeSuffix("px").toDoubleOrNull() ?: 0.0 } ?: return
+        val (t, r, bo, l) = when (w.size) { 1 -> listOf(w[0], w[0], w[0], w[0]); 2 -> listOf(w[0], w[1], w[0], w[1]); 3 -> listOf(w[0], w[1], w[2], w[1]); else -> w.take(4) }
+        val y = pageH - b[1] - b[3]
+        ops.add("0 g")
+        if (t > 0) ops.add(rect(b[0], y + b[3] - t, b[2], t) + " f")
+        if (bo > 0) ops.add(rect(b[0], y, b[2], bo) + " f")
+        if (l > 0) ops.add(rect(b[0], y, l, b[3]) + " f")
+        if (r > 0) ops.add(rect(b[0] + b[2] - r, y, r, b[3]) + " f")
+    }
+
+    /** A draw's or caption's text in its rich-text box, wrapped as TextMeasure wraps it, aligned by its para. */
+    private fun text(n: XfaNode, e: H, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+        val value = n.child("value") ?: return
+        val pad = padding(e.style)
+        val left = b[0] + pad[3]
+        val top = b[1] + pad[0]
+        val width = b[2] - pad[1] - pad[3]
+        val height = b[3] - pad[0] - pad[2]
+        val lines = measure(n, value, width) ?: return
+        val para = n.child("para")
+        val total = lines.sumOf { it.height }
+        var y = top + when (option(para?.attr("vAlign"), "top", "bottom", "middle")) { "middle" -> (height - total) / 2; "bottom" -> height - total; else -> 0.0 }
+        val align = option(para?.attr("hAlign"), "left", "center", "justify", "justifyAll", "radix", "right")
+        for (line in lines) {
+            drawLine(line, left, y, width, align, pageH, ops)
+            y += line.height
+        }
+    }
+
+    // html_utils.js layoutNode's measure: the node's font (or an ancestor's), its para's line height and margins.
+    private fun measure(n: XfaNode, value: XfaNode, width: Double): List<TextLine>? {
+        var font = n.child("font")
+        var p = n.parent
+        while (font == null && p != null) { font = p.child("font"); p = p.parent }
+        var lineHeight: Double? = null
+        var margin: ParaMargin? = null
+        n.child("para")?.let { para ->
+            fun opt(a: String) = para.attr(a).takeUnless { it.isNullOrEmpty() }?.let { measurement(it, "0pt") }
+            lineHeight = opt("lineHeight")
+            margin = ParaMargin(opt("spaceAbove") ?: 0.0, opt("spaceBelow") ?: 0.0, opt("marginLeft") ?: 0.0, opt("marginRight") ?: 0.0)
+        }
+        val m = TextMeasure(font?.let { fontSpec(it) }, margin, lineHeight, finder)
+        val body = value.child("exData")?.takeIf { it.attr("contentType") == "text/html" }?.children?.firstOrNull { it.ns == XfaNs.XHTML }
+        if (body != null) pushGlyphs(body, m) else m.addString(valueText(value)?.takeIf { it.isNotEmpty() } ?: return null)
+        val lines = ArrayList<TextLine>()
+        // pdf.js sized an auto box 2 % wider than the text, so the box's width gives its lines.
+        m.compute(width + 0.01, lines)
+        return lines
+    }
+
+    private fun drawLine(line: TextLine, left: Double, top: Double, width: Double, align: String, pageH: Double, ops: MutableList<String>) {
+        val shown = line.glyphs.dropLastWhile { it.char == " " }
+        if (shown.none { it.font != null }) return
+        val w = shown.sumOf { it.width }
+        var x = left + when (align) { "center" -> (width - w) / 2; "right" -> width - w; else -> 0.0 }
+        val first = shown.first { it.font != null }
+        val f = first.font!!
+        val ascent = (f.ascent ?: 0.8) * first.size
+        val lineBox = (f.lineHeight ?: 1.2) * first.size
+        val baseline = pageH - (top + (line.height - lineBox) / 2 + ascent)
+        ops.add("BT")
+        var current: Pair<XfaPdfFont, Double>? = null
+        for (g in shown) {
+            val font = g.font
+            val code = font?.codeOf(g.char)
+            if (font != null && code != null) {
+                if (current?.first !== font || current.second != g.size) {
+                    current = font to g.size
+                    ops.add("/${fontKeys[font.font.dict]} ${num(g.size)} Tf")
+                }
+                ops.add("1 0 0 1 ${num(x)} ${num(baseline)} Tm <${"%02X".format(code)}> Tj")
+            }
+            x += g.width
+        }
+        ops.add("ET")
+    }
+
+    /** A draw's line or rectangle, as pdf.js's svg draws it: edge thickness, a horizontal or vertical line when thin. */
+    private fun shape(draw: XfaNode, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+        val content = draw.child("value")?.children?.firstOrNull { it.name == "line" || it.name == "rectangle" } ?: return
+        val edge = content.child("edge")
+        val thickness = if (edge != null && option(edge.attr("presence"), "visible", "hidden", "inactive", "invisible") != "visible") 0.0
+            else measurement(edge?.attr("thickness"), "0.5pt")
+        if (thickness <= 0) return
+        val x0 = b[0]
+        val y1 = pageH - b[1]
+        val y0 = y1 - b[3]
+        ops.add("q ${num(thickness)} w ${color(edge?.child("color"), "RG")}")
+        if (content.name == "line") {
+            val w = draw.attr("w")?.let { measurement(it) } ?: b[2]
+            val h = draw.attr("h")?.let { measurement(it) } ?: b[3]
+            when {
+                w <= thickness -> ops.add("${num(x0 + b[2] / 2)} ${num(y0)} m ${num(x0 + b[2] / 2)} ${num(y1)} l S")
+                h <= thickness -> ops.add("${num(x0)} ${num(y1 - thickness / 2)} m ${num(x0 + b[2])} ${num(y1 - thickness / 2)} l S")
+                content.attr("slope") == "\\" -> ops.add("${num(x0)} ${num(y1)} m ${num(x0 + b[2])} ${num(y0)} l S")
+                else -> ops.add("${num(x0)} ${num(y0)} m ${num(x0 + b[2])} ${num(y1)} l S")
+            }
+        } else {
+            val fill = content.child("fill")?.child("color")
+            val r = rect(x0 + thickness / 2, y0 + thickness / 2, b[2] - thickness, b[3] - thickness)
+            ops.add(if (fill != null) "${color(fill, "rg")} $r B" else "$r S")
+        }
+        ops.add("Q")
+    }
+
+    /** A draw's embedded image (base64 PNG, JPEG or GIF) fitted in its box, keeping its shape unless aspect is "fill". */
+    private fun image(draw: XfaNode, b: DoubleArray, pageH: Double, ops: MutableList<String>, imgs: Images, xobjects: PdfDict) {
+        val node = draw.child("value")?.child("image") ?: return
+        val format = when (node.attr("contentType")?.trim()?.lowercase()) { "image/png" -> "png"; "image/jpeg", "image/jpg" -> "jpeg"; "image/gif" -> "gif"; else -> return }
+        val data = try { java.util.Base64.getMimeDecoder().decode(node.text().trim()) } catch (e: IllegalArgumentException) { return }
+        val img = try { imgs.embed(SignatureImage(format, data)) } catch (e: com.pagepatch.core.PdfError) { return }
+        val key = "Im${xobjects.keys().size}"
+        xobjects.set(key, img.ref)
+        var w = b[2]
+        var h = b[3]
+        if (node.attr("aspect")?.trim() != "fill" && img.width > 0 && img.height > 0) {
+            val s = minOf(b[2] / img.width, b[3] / img.height)
+            w = img.width * s
+            h = img.height * s
+        }
+        ops.add("q ${num(w)} 0 0 ${num(h)} ${num(b[0])} ${num(pageH - b[1] - h)} cm /$key Do Q")
+    }
+
+    /** The AcroForm field (or radio button kid) of a laid-out XFA field, with its value drawn; null when it isn't fillable here. */
+    private fun widget(item: XfaLayoutItem, page: PdfRef, pageH: Double, fields: PdfArray, radios: MutableMap<String, Pair<PdfDict, PdfRef>>): PdfRef? {
+        val field = item.node
+        val ui = item.ui ?: return null
+        val name = acroName(field, item.path) ?: return null
+        val kind = uiKind(field)
+        if (kind in setOf("button", "signature", "imageEdit", "barcode")) return null
+        val rect = ctx.array(PdfNumber(ui[0]), PdfNumber(pageH - ui[1] - ui[3]), PdfNumber(ui[0] + ui[2]), PdfNumber(pageH - ui[1]))
+        val w = ctx.dict("Type" to PdfName.of("Annot"), "Subtype" to PdfName.of("Widget"), "Rect" to rect, "P" to page, "F" to PdfNumber(4.0))
+        val readOnly = field.attr("access")?.trim() in setOf("readOnly", "protected", "nonInteractive")
+        val ref = ctx.register(w)
+        if (kind == "checkButton") {
+            val on = checkValues(field).first
+            val group = exclGroupOf(field)
+            val checked = item.value == on
+            val round = group != null || field.child("ui")?.child("checkButton")?.attr("shape")?.trim() == "round"
+            w.set("AP", ctx.dict("N" to ctx.dict(on to check(ui[2], ui[3], true, round), "Off" to check(ui[2], ui[3], false, round))))
+            w.set("AS", PdfName.of(if (checked) on else "Off"))
+            if (group == null) {
+                w.set("FT", PdfName.of("Btn"))
+                w.set("T", pdfText(name))
+                w.set("V", PdfName.of(if (checked) on else "Off"))
+                if (readOnly) w.set("Ff", PdfNumber(1.0))
+                fields.push(ref)
+            } else {
+                val (parent, parentRef) = radios.getOrPut(name) {
+                    val d = ctx.dict("FT" to PdfName.of("Btn"), "T" to pdfText(name), "Ff" to PdfNumber((FLAG_RADIO or FLAG_NO_TOGGLE).toDouble()), "Kids" to PdfArray(ctx), "V" to PdfName.of("Off"))
+                    d to ctx.register(d).also { fields.push(it) }
+                }
+                w.set("Parent", parentRef)
+                (parent.lookup("Kids") as PdfArray).push(ref)
+                if (checked) parent.set("V", PdfName.of(on))
+            }
+            return ref
+        }
+        val font = fieldFont(field)
+        val size = font?.second ?: 10.0
+        val key = font?.first?.let { fontKeys[it.font.dict] }
+        w.set("T", pdfText(name))
+        if (key != null) w.set("DA", pdfText("/$key ${num(size)} Tf 0 g"))
+        var flags = if (readOnly) 1 else 0
+        val shown: String
+        var multi = false
+        if (kind == "choiceList") {
+            val options = choiceOptions(field)
+            w.set("FT", PdfName.of("Ch"))
+            flags = flags or FLAG_COMBO
+            w.set("Opt", ctx.array(*options.map { (save, display) -> ctx.array(pdfText(save), pdfText(display)) }.toTypedArray()))
+            w.set("V", pdfText(item.value.orEmpty()))
+            shown = options.firstOrNull { it.first == item.value }?.second.orEmpty()
+        } else {
+            w.set("FT", PdfName.of("Tx"))
+            val edit = field.child("ui")?.child("textEdit")
+            multi = edit?.attr("multiLine")?.trim() == "1"
+            if (multi) flags = flags or FLAG_MULTILINE
+            field.child("value")?.child("text")?.attr("maxChars")?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { w.set("MaxLen", PdfNumber(it.toDouble())) }
+            w.set("V", pdfText(item.value.orEmpty()))
+            shown = item.value.orEmpty()
+        }
+        if (flags != 0) w.set("Ff", PdfNumber(flags.toDouble()))
+        w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, ui[2], ui[3], multi))))
+        fields.push(ref)
+        return ref
+    }
+
+    private fun fieldFont(field: XfaNode): Pair<XfaPdfFont, Double>? {
+        var font = field.child("font")
+        var p = field.parent
+        while (font == null && p != null) { font = p.child("font"); p = p.parent }
+        val m = TextMeasure(font?.let { fontSpec(it) }, null, null, finder)
+        m.addString("x")
+        val lines = ArrayList<TextLine>()
+        m.compute(Double.MAX_VALUE, lines)
+        val g = lines.firstOrNull()?.glyphs?.firstOrNull() ?: return null
+        return g.font?.let { it to g.size }
+    }
+
+    private fun valueAppearance(field: XfaNode, text: String, w: Double, h: Double, multi: Boolean): PdfContentStream {
+        val ops = ArrayList<String>()
+        if (text.isNotEmpty()) {
+            var font = field.child("font")
+            var p = field.parent
+            while (font == null && p != null) { font = p.child("font"); p = p.parent }
+            val m = TextMeasure(font?.let { fontSpec(it) }, null, null, finder)
+            m.addString(if (multi) text else text.replace(Regex("[\r\n]+"), " "))
+            val lines = ArrayList<TextLine>()
+            m.compute(if (multi) w - 2 * PAD else Double.MAX_VALUE, lines)
+            val total = lines.sumOf { it.height }
+            var y = if (multi) PAD else (h - total) / 2
+            val align = option(field.child("para")?.attr("hAlign"), "left", "center", "justify", "justifyAll", "radix", "right")
+            ops.add("/Tx BMC q ${rect(0.0, 0.0, w, h)} W n")
+            for (line in lines) { drawLine(line, PAD, y, w - 2 * PAD, align, h, ops); y += line.height }
+            ops.add("Q EMC")
+        }
+        return form(ops, w, h)
+    }
+
+    private fun check(w: Double, h: Double, on: Boolean, round: Boolean): PdfRef {
+        val s = minOf(w, h)
+        val x = (w - s) / 2
+        val y = (h - s) / 2
+        val ops = arrayListOf("q 0 G 0.75 w")
+        if (round) ops.add(circle(x + s / 2, y + s / 2, s / 2 - 0.5) + " S") else ops.add(rect(x + 0.5, y + 0.5, s - 1, s - 1) + " S")
+        if (on) {
+            if (round) ops.add("0 g " + circle(x + s / 2, y + s / 2, s / 4) + " f")
+            else ops.add("${num(1.5)} w ${num(x + s * 0.2)} ${num(y + s * 0.5)} m ${num(x + s * 0.42)} ${num(y + s * 0.25)} l ${num(x + s * 0.8)} ${num(y + s * 0.78)} l S")
+        }
+        ops.add("Q")
+        return ctx.register(form(ops, w, h))
+    }
+
+    private fun form(ops: List<String>, w: Double, h: Double): PdfContentStream {
+        val d = ctx.dict(
+            "Type" to PdfName.of("XObject"), "Subtype" to PdfName.of("Form"),
+            "BBox" to ctx.array(PdfNumber(0.0), PdfNumber(0.0), PdfNumber(w), PdfNumber(h)), "Resources" to resources(),
+        )
+        return PdfContentStream(d, ops.toMutableList())
+    }
+}
+
+private const val PAD = 1.0
+private const val FLAG_MULTILINE = 1 shl 12
+private const val FLAG_NO_TOGGLE = 1 shl 14
+private const val FLAG_RADIO = 1 shl 15
+private const val FLAG_COMBO = 1 shl 17
+
+/** A choice list's options as ChoiceList.$toHTML lists them: saved value (or the shown one) and shown text. */
+internal fun choiceOptions(field: XfaNode): List<Pair<String, String>> {
+    val lists = field.children("items")
+    if (lists.isEmpty()) return emptyList()
+    var shown = 0
+    var save = 0
+    if (lists.size == 2) {
+        shown = lists[0].attr("save")?.trim()?.toIntOrNull()?.takeIf { it == 1 } ?: 0
+        save = 1 - shown
+    }
+    val displayed = itemTexts(lists[shown])
+    val values = itemTexts(lists[save])
+    return displayed.indices.map { i -> (values.getOrNull(i).takeUnless { it.isNullOrEmpty() } ?: displayed[i].orEmpty()) to displayed[i].orEmpty() }
+}
+
+private fun rect(x: Double, y: Double, w: Double, h: Double) = "${num(x)} ${num(y)} ${num(w)} ${num(h)} re"
+
+private fun circle(cx: Double, cy: Double, r: Double): String {
+    val k = 0.5523 * r
+    return "${num(cx + r)} ${num(cy)} m " +
+        "${num(cx + r)} ${num(cy + k)} ${num(cx + k)} ${num(cy + r)} ${num(cx)} ${num(cy + r)} c " +
+        "${num(cx - k)} ${num(cy + r)} ${num(cx - r)} ${num(cy + k)} ${num(cx - r)} ${num(cy)} c " +
+        "${num(cx - r)} ${num(cy - k)} ${num(cx - k)} ${num(cy - r)} ${num(cx)} ${num(cy - r)} c " +
+        "${num(cx + k)} ${num(cy - r)} ${num(cx + r)} ${num(cy - k)} ${num(cx + r)} ${num(cy)} c h"
+}
+
+/** An XFA color element's "r,g,b" value as a colour operator; black without one. */
+private fun color(c: XfaNode?, op: String): String {
+    val v = c?.attr("value")?.split(',')?.mapNotNull { it.trim().toDoubleOrNull() }?.takeIf { it.size == 3 } ?: listOf(0.0, 0.0, 0.0)
+    return v.joinToString(" ") { num(it.coerceIn(0.0, 255.0) / 255) } + " $op"
+}
+
+private fun padding(style: Map<String, String>): DoubleArray {
+    fun px(s: String?) = s?.trim()?.removeSuffix("px")?.toDoubleOrNull() ?: 0.0
+    val p = DoubleArray(4)
+    style["padding"]?.trim()?.split(Regex("\\s+"))?.map { px(it) }?.let { v ->
+        when (v.size) { 1 -> p.fill(v[0]); 2 -> { p[0] = v[0]; p[2] = v[0]; p[1] = v[1]; p[3] = v[1] }; 3 -> { p[0] = v[0]; p[1] = v[1]; p[3] = v[1]; p[2] = v[2] }; else -> for (i in 0..3) p[i] = v[i] }
+    }
+    style["paddingTop"]?.let { p[0] = px(it) }
+    style["paddingRight"]?.let { p[1] = px(it) }
+    style["paddingBottom"]?.let { p[2] = px(it) }
+    style["paddingLeft"]?.let { p[3] = px(it) }
+    return p
+}

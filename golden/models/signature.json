@@ -1,0 +1,194 @@
+{
+ "pageCount": 1,
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o6",
+     "runs": [
+      {
+       "id": "p0-page0-o6",
+       "pageIndex": 0,
+       "text": "Agreement",
+       "bbox": {
+        "x0": 72,
+        "y0": 756.274,
+        "x1": 160.038,
+        "y1": 772.924
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 18,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        72,
+        760
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 72,
+      "y0": 756.274,
+      "x1": 160.038,
+      "y1": 772.924
+     },
+     "lineHeight": 21.599999999999998,
+     "align": "left",
+     "text": "Agreement"
+    },
+    {
+     "id": "b-p0-page0-o16",
+     "runs": [
+      {
+       "id": "p0-page0-o16",
+       "pageIndex": 0,
+       "text": "Signed by the tenant:",
+       "bbox": {
+        "x0": 72,
+        "y0": 397.723,
+        "x1": 175.961,
+        "y1": 407.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        72,
+        400
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 16,
+        "opEnd": 17
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 72,
+      "y0": 397.723,
+      "x1": 175.961,
+      "y1": 407.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Signed by the tenant:"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [
+    {
+     "bbox": {
+      "x0": 200,
+      "y0": 300,
+      "x1": 440,
+      "y1": 380
+     },
+     "color": {
+      "space": "rgb",
+      "values": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "rulings": [
+    {
+     "dir": "v",
+     "pos": 200,
+     "a": 300,
+     "b": 380,
+     "width": 0.5
+    },
+    {
+     "dir": "h",
+     "pos": 380,
+     "a": 200,
+     "b": 440,
+     "width": 0.5
+    },
+    {
+     "dir": "v",
+     "pos": 440,
+     "a": 300,
+     "b": 380,
+     "width": 0.5
+    },
+    {
+     "dir": "h",
+     "pos": 300,
+     "a": 200,
+     "b": 440,
+     "width": 0.5
+    }
+   ],
+   "junctions": [
+    {
+     "x": 200,
+     "y": 380
+    },
+    {
+     "x": 440,
+     "y": 380
+    },
+    {
+     "x": 200,
+     "y": 300
+    },
+    {
+     "x": 440,
+     "y": 300
+    }
+   ],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

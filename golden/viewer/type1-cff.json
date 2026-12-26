@@ -1,0 +1,59 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 1,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Aa es",
+     "dir": "ltr",
+     "transform": [
+      24,
+      0,
+      0,
+      24,
+      60,
+      760
+     ],
+     "width": 56.879999999999995,
+     "height": 24,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      60,
+      700
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Serif text in a bare CFF font",
+     "dir": "ltr",
+     "transform": [
+      16,
+      0,
+      0,
+      16,
+      60,
+      700
+     ],
+     "width": 180.43200000000002,
+     "height": 16,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

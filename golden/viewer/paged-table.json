@@ -1,0 +1,1100 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 2,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Quarterly report",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      60,
+      800
+     ],
+     "width": 70.02000000000001,
+     "height": 10,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      280,
+      30
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Page 1",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      280,
+      30
+     ],
+     "width": 31.689999999999976,
+     "height": 10,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      740
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 1 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      740
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      725
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 2 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      725
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      710
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 3 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      710
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      695
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 4 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      695
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      680
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 5 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      680
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      665
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 6 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      665
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      650
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 7 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      650
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      635
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 8 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      635
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      214
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Item",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      214
+     ],
+     "width": 22.616,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      88.61599999999999,
+      214
+     ],
+     "width": 137.38400000000001,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Qty",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      226,
+      214
+     ],
+     "width": 18.337,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      244.337,
+      214
+     ],
+     "width": 101.66300000000001,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Price",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      346,
+      214
+     ],
+     "width": 26.906,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      372.90599999999995,
+      214
+     ],
+     "width": 93.09400000000005,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "Total",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      466,
+      214
+     ],
+     "width": 26.278999999999996,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      190
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Apples",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      190
+     ],
+     "width": 33.626999999999995,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      99.627,
+      190
+     ],
+     "width": 126.373,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      226,
+      190
+     ],
+     "width": 12.232,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      238.23199999999997,
+      190
+     ],
+     "width": 107.76800000000003,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "1.20",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      346,
+      190
+     ],
+     "width": 21.406,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      367.40599999999995,
+      190
+     ],
+     "width": 98.59400000000005,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "12.00",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      466,
+      190
+     ],
+     "width": 27.522,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      166
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Pears",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      166
+     ],
+     "width": 28.732,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      94.732,
+      166
+     ],
+     "width": 131.268,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "4",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      226,
+      166
+     ],
+     "width": 6.116,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      232.11599999999999,
+      166
+     ],
+     "width": 113.88400000000001,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "2.50",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      346,
+      166
+     ],
+     "width": 21.406,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      367.40599999999995,
+      166
+     ],
+     "width": 98.59400000000005,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "10.00",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      466,
+      166
+     ],
+     "width": 27.522,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      142
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Cherries",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      66,
+      142
+     ],
+     "width": 41.558,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      107.55799999999998,
+      142
+     ],
+     "width": 118.44200000000002,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "200",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      226,
+      142
+     ],
+     "width": 18.348,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      244.34799999999996,
+      142
+     ],
+     "width": 101.65200000000004,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "0.10",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      346,
+      142
+     ],
+     "width": 21.406,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": " ",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      367.40599999999995,
+      142
+     ],
+     "width": 98.59400000000005,
+     "height": 0,
+     "hasEOL": false
+    },
+    {
+     "str": "20.00",
+     "dir": "ltr",
+     "transform": [
+      11,
+      0,
+      0,
+      11,
+      466,
+      142
+     ],
+     "width": 27.522,
+     "height": 11,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      100
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Line under the table.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      100
+     ],
+     "width": 109.40399999999998,
+     "height": 12,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 1,
+   "links": [],
+   "text": [
+    {
+     "str": "Quarterly report",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      60,
+      800
+     ],
+     "width": 70.02000000000001,
+     "height": 10,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      280,
+      30
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Page 2",
+     "dir": "ltr",
+     "transform": [
+      10,
+      0,
+      0,
+      10,
+      280,
+      30
+     ],
+     "width": 31.689999999999976,
+     "height": 10,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      740
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 1 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      740
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      725
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 2 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      725
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      710
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 3 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      710
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      695
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 4 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      695
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      680
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 5 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      680
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      665
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 6 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      665
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      650
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 7 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      650
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      635
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Body paragraph line 8 of the page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      635
+     ],
+     "width": 184.11600000000004,
+     "height": 12,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

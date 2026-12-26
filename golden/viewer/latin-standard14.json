@@ -1,0 +1,230 @@
+{
+ "pdfjs": "5.4.624",
+ "numPages": 2,
+ "pageLabels": null,
+ "outline": [],
+ "pages": [
+  {
+   "pageIndex": 0,
+   "links": [],
+   "text": [
+    {
+     "str": "Quarterly Report",
+     "dir": "ltr",
+     "transform": [
+      24,
+      0,
+      0,
+      24,
+      60,
+      770
+     ],
+     "width": 190.70399999999995,
+     "height": 24,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      720
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "The quick brown fox jumps over the lazy dog.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      720
+     ],
+     "width": 240.76800000000006,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      705
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Sales grew by 12% compared to last year.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      705
+     ],
+     "width": 224.76000000000008,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      690
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "All figures are in thousands of euros.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      690
+     ],
+     "width": 194.76000000000005,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      640
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Times Roman paragraph: café, naïve, résumé.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      640
+     ],
+     "width": 220.60800000000006,
+     "height": 12,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      625
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Second line of the serif paragraph.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      625
+     ],
+     "width": 165.288,
+     "height": 12,
+     "hasEOL": false
+    }
+   ]
+  },
+  {
+   "pageIndex": 1,
+   "links": [],
+   "text": [
+    {
+     "str": "Page two heading",
+     "dir": "ltr",
+     "transform": [
+      18,
+      0,
+      0,
+      18,
+      60,
+      770
+     ],
+     "width": 153.03599999999997,
+     "height": 18,
+     "hasEOL": false
+    },
+    {
+     "str": "",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      730
+     ],
+     "width": 0,
+     "height": 0,
+     "hasEOL": true
+    },
+    {
+     "str": "Text on the second page.",
+     "dir": "ltr",
+     "transform": [
+      12,
+      0,
+      0,
+      12,
+      60,
+      730
+     ],
+     "width": 135.42,
+     "height": 12,
+     "hasEOL": false
+    }
+   ]
+  }
+ ]
+}

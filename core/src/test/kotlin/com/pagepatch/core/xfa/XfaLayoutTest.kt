@@ -1,0 +1,50 @@
+package com.pagepatch.core.xfa
+
+import com.pagepatch.core.Goldens
+import com.pagepatch.core.json.Json
+import com.pagepatch.core.loadPdf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** M13 step 3.1: the layout gives the pages, and every field's and draw's box, UI box and value, that pdf.js gives. */
+class XfaLayoutTest {
+    private val fixtures = Json.parse(File(Goldens.root, "scripts/golden-cases.json").readText()).obj.getValue("xfaLayout").obj.getValue("fixtures").arr.map { it.str }
+
+    private fun boxDiffers(a: DoubleArray, b: List<Json>) = a.indices.any { Math.abs(a[it] - b[it].num) > 0.5 }
+
+    private fun fmt(a: DoubleArray) = a.joinToString(", ", "[", "]") { "%.2f".format(it) }
+
+    @Test fun pagesAndBoxesAreWithinHalfAPointOfPdfJs() {
+        val failures = ArrayList<String>()
+        for (f in fixtures) {
+            val name = f.removeSuffix(".pdf")
+            val golden = Json.parse(File(Goldens.root, "golden/xfa-layout/$name.json").readText()).obj.getValue("pages").arr
+            val layout = layoutXfa(loadPdf(Goldens.fixture(name).readBytes()).doc)!!
+            assertEquals("$name warnings", emptyList<String>(), layout.warnings)
+            assertEquals("$name pages", golden.size, layout.pages.size)
+            for ((i, gp) in golden.withIndex()) {
+                val page = layout.pages[i]
+                assertEquals("$name page $i width", gp.obj.getValue("width").num.toInt(), page.width)
+                assertEquals("$name page $i height", gp.obj.getValue("height").num.toInt(), page.height)
+                val items = gp.obj.getValue("items").arr
+                assertEquals("$name page $i items: ${page.items.map { it.path }}", items.size, page.items.size)
+                for ((k, gi) in items.withIndex()) {
+                    val o = gi.obj
+                    val it = page.items[k]
+                    val where = "$name page $i item $k ${o["path"]}"
+                    assertEquals(where, o.getValue("kind").str, it.kind)
+                    assertEquals(where, (o["path"] as? Json.Str)?.value, it.path)
+                    if (boxDiffers(it.box, o.getValue("box").arr)) failures.add("$where box ${fmt(it.box)} != ${o.getValue("box").arr.map { b -> b.num }}")
+                    val ui = o["ui"]
+                    assertEquals("$where has a UI box", ui != null, it.ui != null)
+                    if (ui != null && boxDiffers(it.ui!!, ui.arr)) failures.add("$where ui ${fmt(it.ui!!)} != ${ui.arr.map { b -> b.num }}")
+                    assertEquals(where, (o["value"] as? Json.Str)?.value, it.value)
+                    assertEquals(where, (o["text"] as? Json.Str)?.value, it.text)
+                }
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+}

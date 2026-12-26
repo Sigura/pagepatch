@@ -1,0 +1,555 @@
+{
+ "pageCount": 1,
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o6",
+     "runs": [
+      {
+       "id": "p0-page0-o6",
+       "pageIndex": 0,
+       "text": "Name",
+       "bbox": {
+        "x0": 60,
+        "y0": 763.723,
+        "x1": 89.337,
+        "y1": 773.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        766
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 763.723,
+      "x1": 89.337,
+      "y1": 773.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Name"
+    },
+    {
+     "id": "b-p0-page0-o16",
+     "runs": [
+      {
+       "id": "p0-page0-o16",
+       "pageIndex": 0,
+       "text": "Notes",
+       "bbox": {
+        "x0": 60,
+        "y0": 683.723,
+        "x1": 88.732,
+        "y1": 693.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        686
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 16,
+        "opEnd": 17
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 683.723,
+      "x1": 88.732,
+      "y1": 693.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Notes"
+    },
+    {
+     "id": "b-p0-page0-o26",
+     "runs": [
+      {
+       "id": "p0-page0-o26",
+       "pageIndex": 0,
+       "text": "City",
+       "bbox": {
+        "x0": 60,
+        "y0": 643.723,
+        "x1": 78.94200000000001,
+        "y1": 653.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        646
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 26,
+        "opEnd": 27
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 643.723,
+      "x1": 78.94200000000001,
+      "y1": 653.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "City"
+    },
+    {
+     "id": "b-p0-page0-o36",
+     "runs": [
+      {
+       "id": "p0-page0-o36",
+       "pageIndex": 0,
+       "text": "Email",
+       "bbox": {
+        "x0": 60,
+        "y0": 603.723,
+        "x1": 87.5,
+        "y1": 613.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        606
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 36,
+        "opEnd": 37
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 603.723,
+      "x1": 87.5,
+      "y1": 613.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Email"
+    },
+    {
+     "id": "b-p0-page0-o46",
+     "runs": [
+      {
+       "id": "p0-page0-o46",
+       "pageIndex": 0,
+       "text": "I agree",
+       "bbox": {
+        "x0": 60,
+        "y0": 563.723,
+        "x1": 94.243,
+        "y1": 573.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        566
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 46,
+        "opEnd": 47
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 563.723,
+      "x1": 94.243,
+      "y1": 573.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "I agree"
+    },
+    {
+     "id": "b-p0-page0-o56",
+     "runs": [
+      {
+       "id": "p0-page0-o56",
+       "pageIndex": 0,
+       "text": "Size",
+       "bbox": {
+        "x0": 60,
+        "y0": 523.723,
+        "x1": 81.395,
+        "y1": 533.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        526
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 56,
+        "opEnd": 57
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 523.723,
+      "x1": 81.395,
+      "y1": 533.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Size"
+    },
+    {
+     "id": "b-p0-page0-o66",
+     "runs": [
+      {
+       "id": "p0-page0-o66",
+       "pageIndex": 0,
+       "text": "S",
+       "bbox": {
+        "x0": 220,
+        "y0": 520.723,
+        "x1": 227.337,
+        "y1": 530.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        220,
+        523
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 66,
+        "opEnd": 67
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 220,
+      "y0": 520.723,
+      "x1": 227.337,
+      "y1": 530.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "S"
+    },
+    {
+     "id": "b-p0-page0-o76",
+     "runs": [
+      {
+       "id": "p0-page0-o76",
+       "pageIndex": 0,
+       "text": "M",
+       "bbox": {
+        "x0": 270,
+        "y0": 520.723,
+        "x1": 279.163,
+        "y1": 530.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        270,
+        523
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 76,
+        "opEnd": 77
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 270,
+      "y0": 520.723,
+      "x1": 279.163,
+      "y1": 530.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "M"
+    },
+    {
+     "id": "b-p0-page0-o86",
+     "runs": [
+      {
+       "id": "p0-page0-o86",
+       "pageIndex": 0,
+       "text": "L",
+       "bbox": {
+        "x0": 320,
+        "y0": 520.723,
+        "x1": 326.116,
+        "y1": 530.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        320,
+        523
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 86,
+        "opEnd": 87
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 320,
+      "y0": 520.723,
+      "x1": 326.116,
+      "y1": 530.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "L"
+    },
+    {
+     "id": "b-p0-page0-o96",
+     "runs": [
+      {
+       "id": "p0-page0-o96",
+       "pageIndex": 0,
+       "text": "Country",
+       "bbox": {
+        "x0": 60,
+        "y0": 483.723,
+        "x1": 98.511,
+        "y1": 493.898
+       },
+       "fontRef": "3 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 11,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        486
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 96,
+        "opEnd": 97
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 483.723,
+      "x1": 98.511,
+      "y1": 493.898
+     },
+     "lineHeight": 13.2,
+     "align": "left",
+     "text": "Country"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "xfa-hybrid.pdf": {
+  "isPureXfa": false,
+  "IsAcroFormPresent": true,
+  "IsXFAPresent": true,
+  "fields": 7
+ },
+ "xfa-dynamic.pdf": {
+  "isPureXfa": true,
+  "IsAcroFormPresent": false,
+  "IsXFAPresent": true,
+  "fields": 0
+ }
+}

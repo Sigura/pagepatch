@@ -1,0 +1,1544 @@
+{
+ "inputs": [
+  {
+   "file": "latin-standard14.pdf"
+  },
+  {
+   "file": "table.pdf"
+  },
+  {
+   "file": "labelled.pdf",
+   "pages": "2-3"
+  }
+ ],
+ "pageCount": 5,
+ "pages": [
+  {
+   "pageIndex": 0,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p0-page0-o6",
+     "runs": [
+      {
+       "id": "p0-page0-o6",
+       "pageIndex": 0,
+       "text": "Quarterly Report",
+       "bbox": {
+        "x0": 60,
+        "y0": 765.032,
+        "x1": 250.70399999999998,
+        "y1": 787.232
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica-Bold",
+       "fontSize": 24,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        770
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 765.032,
+      "x1": 250.70399999999998,
+      "y1": 787.232
+     },
+     "lineHeight": 28.799999999999997,
+     "align": "left",
+     "text": "Quarterly Report"
+    },
+    {
+     "id": "b-p0-page0-o16",
+     "runs": [
+      {
+       "id": "p0-page0-o16",
+       "pageIndex": 0,
+       "text": "The quick brown fox jumps over the lazy dog.",
+       "bbox": {
+        "x0": 60,
+        "y0": 717.516,
+        "x1": 300.76800000000003,
+        "y1": 728.616
+       },
+       "fontRef": "5 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        720
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 16,
+        "opEnd": 17
+       }
+      },
+      {
+       "id": "p0-page0-o26",
+       "pageIndex": 0,
+       "text": "Sales grew by 12% compared to last year.",
+       "bbox": {
+        "x0": 60,
+        "y0": 702.516,
+        "x1": 284.76000000000005,
+        "y1": 713.616
+       },
+       "fontRef": "5 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        705
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 26,
+        "opEnd": 27
+       }
+      },
+      {
+       "id": "p0-page0-o36",
+       "pageIndex": 0,
+       "text": "All figures are in thousands of euros.",
+       "bbox": {
+        "x0": 60,
+        "y0": 687.516,
+        "x1": 254.76000000000002,
+        "y1": 698.616
+       },
+       "fontRef": "5 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        690
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 36,
+        "opEnd": 37
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 687.516,
+      "x1": 300.76800000000003,
+      "y1": 728.616
+     },
+     "lineHeight": 15,
+     "align": "left",
+     "text": "The quick brown fox jumps over the lazy dog.\nSales grew by 12% compared to last year.\nAll figures are in thousands of euros."
+    },
+    {
+     "id": "b-p0-page0-o46",
+     "runs": [
+      {
+       "id": "p0-page0-o46",
+       "pageIndex": 0,
+       "text": "Times Roman paragraph: café, naïve, résumé.",
+       "bbox": {
+        "x0": 60,
+        "y0": 637.396,
+        "x1": 280.60800000000006,
+        "y1": 648.196
+       },
+       "fontRef": "6 0 R",
+       "fontName": "Times-Roman",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        640
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 46,
+        "opEnd": 47
+       }
+      },
+      {
+       "id": "p0-page0-o56",
+       "pageIndex": 0,
+       "text": "Second line of the serif paragraph.",
+       "bbox": {
+        "x0": 60,
+        "y0": 622.396,
+        "x1": 225.288,
+        "y1": 633.196
+       },
+       "fontRef": "6 0 R",
+       "fontName": "Times-Roman",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        625
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:0",
+        "opStart": 56,
+        "opEnd": 57
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 622.396,
+      "x1": 280.60800000000006,
+      "y1": 648.196
+     },
+     "lineHeight": 15,
+     "align": "left",
+     "text": "Times Roman paragraph: café, naïve, résumé.\nSecond line of the serif paragraph."
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 1,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p1-page1-o6",
+     "runs": [
+      {
+       "id": "p1-page1-o6",
+       "pageIndex": 1,
+       "text": "Page two heading",
+       "bbox": {
+        "x0": 60,
+        "y0": 766.274,
+        "x1": 213.036,
+        "y1": 782.924
+       },
+       "fontRef": "4 0 R",
+       "fontName": "Helvetica-Bold",
+       "fontSize": 18,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        770
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:1",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 766.274,
+      "x1": 213.036,
+      "y1": 782.924
+     },
+     "lineHeight": 21.599999999999998,
+     "align": "left",
+     "text": "Page two heading"
+    },
+    {
+     "id": "b-p1-page1-o16",
+     "runs": [
+      {
+       "id": "p1-page1-o16",
+       "pageIndex": 1,
+       "text": "Text on the second page.",
+       "bbox": {
+        "x0": 60,
+        "y0": 727.516,
+        "x1": 195.42,
+        "y1": 738.616
+       },
+       "fontRef": "5 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        730
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:1",
+        "opStart": 16,
+        "opEnd": 17
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 727.516,
+      "x1": 195.42,
+      "y1": 738.616
+     },
+     "lineHeight": 14.399999999999999,
+     "align": "left",
+     "text": "Text on the second page."
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 2,
+   "width": 595,
+   "height": 842,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 595,
+    "y1": 842
+   },
+   "textBoxes": [
+    {
+     "id": "b-p2-page2-o6",
+     "runs": [
+      {
+       "id": "p2-page2-o6",
+       "pageIndex": 2,
+       "text": "Inventory",
+       "bbox": {
+        "x0": 60,
+        "y0": 775.86,
+        "x1": 150.02,
+        "y1": 794.36
+       },
+       "fontRef": "11 0 R",
+       "fontName": "Helvetica-Bold",
+       "fontSize": 20,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        780
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:2",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 775.86,
+      "x1": 150.02,
+      "y1": 794.36
+     },
+     "lineHeight": 24,
+     "align": "left",
+     "text": "Inventory"
+    },
+    {
+     "id": "b-p2-page2-o280",
+     "runs": [
+      {
+       "id": "p2-page2-o280",
+       "pageIndex": 2,
+       "text": "Text below the table moves when rows are added or removed.",
+       "bbox": {
+        "x0": 60,
+        "y0": 597.516,
+        "x1": 391.4760000000001,
+        "y1": 608.616
+       },
+       "fontRef": "12 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        600
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:2",
+        "opStart": 280,
+        "opEnd": 281
+       }
+      },
+      {
+       "id": "p2-page2-o290",
+       "pageIndex": 2,
+       "text": "A second line under the table.",
+       "bbox": {
+        "x0": 60,
+        "y0": 582.516,
+        "x1": 218.76,
+        "y1": 593.616
+       },
+       "fontRef": "12 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 12,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0.1,
+         0.1,
+         0.1
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        60,
+        585
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:2",
+        "opStart": 290,
+        "opEnd": 291
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 60,
+      "y0": 582.516,
+      "x1": 391.4760000000001,
+      "y1": 608.616
+     },
+     "lineHeight": 15,
+     "align": "left",
+     "text": "Text below the table moves when rows are added or removed.\nA second line under the table."
+    }
+   ],
+   "tables": [
+    {
+     "id": "t-p2-0",
+     "pageIndex": 2,
+     "bbox": {
+      "x0": 60,
+      "y0": 654,
+      "x1": 540,
+      "y1": 750
+     },
+     "rows": [
+      {
+       "index": 0,
+       "y0": 726,
+       "y1": 750
+      },
+      {
+       "index": 1,
+       "y0": 702,
+       "y1": 726
+      },
+      {
+       "index": 2,
+       "y0": 678,
+       "y1": 702
+      },
+      {
+       "index": 3,
+       "y0": 654,
+       "y1": 678
+      }
+     ],
+     "cols": [
+      {
+       "index": 0,
+       "x0": 60,
+       "x1": 220
+      },
+      {
+       "index": 1,
+       "x0": 220,
+       "x1": 340
+      },
+      {
+       "index": 2,
+       "x0": 340,
+       "x1": 460
+      },
+      {
+       "index": 3,
+       "x0": 460,
+       "x1": 540
+      }
+     ],
+     "cells": [
+      {
+       "row": 0,
+       "col": 0,
+       "bbox": {
+        "x0": 60,
+        "y0": 726,
+        "x1": 220,
+        "y1": 750
+       },
+       "text": "Item",
+       "runIds": [
+        "p2-page2-o30"
+       ],
+       "fill": {
+        "space": "rgb",
+        "values": [
+         0.85,
+         0.9,
+         0.97
+        ]
+       },
+       "runBoxes": [
+        {
+         "x0": 66,
+         "y0": 731.723,
+         "x1": 88.616,
+         "y1": 741.898
+        }
+       ]
+      },
+      {
+       "row": 0,
+       "col": 1,
+       "bbox": {
+        "x0": 220,
+        "y0": 726,
+        "x1": 340,
+        "y1": 750
+       },
+       "text": "Qty",
+       "runIds": [
+        "p2-page2-o40"
+       ],
+       "fill": {
+        "space": "rgb",
+        "values": [
+         0.85,
+         0.9,
+         0.97
+        ]
+       },
+       "runBoxes": [
+        {
+         "x0": 226,
+         "y0": 731.723,
+         "x1": 244.337,
+         "y1": 741.898
+        }
+       ]
+      },
+      {
+       "row": 0,
+       "col": 2,
+       "bbox": {
+        "x0": 340,
+        "y0": 726,
+        "x1": 460,
+        "y1": 750
+       },
+       "text": "Price",
+       "runIds": [
+        "p2-page2-o50"
+       ],
+       "fill": {
+        "space": "rgb",
+        "values": [
+         0.85,
+         0.9,
+         0.97
+        ]
+       },
+       "runBoxes": [
+        {
+         "x0": 346,
+         "y0": 731.723,
+         "x1": 372.906,
+         "y1": 741.898
+        }
+       ]
+      },
+      {
+       "row": 0,
+       "col": 3,
+       "bbox": {
+        "x0": 460,
+        "y0": 726,
+        "x1": 540,
+        "y1": 750
+       },
+       "text": "Total",
+       "runIds": [
+        "p2-page2-o60"
+       ],
+       "fill": {
+        "space": "rgb",
+        "values": [
+         0.85,
+         0.9,
+         0.97
+        ]
+       },
+       "runBoxes": [
+        {
+         "x0": 466,
+         "y0": 731.723,
+         "x1": 492.279,
+         "y1": 741.898
+        }
+       ]
+      },
+      {
+       "row": 1,
+       "col": 0,
+       "bbox": {
+        "x0": 60,
+        "y0": 702,
+        "x1": 220,
+        "y1": 726
+       },
+       "text": "Apples",
+       "runIds": [
+        "p2-page2-o70"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 66,
+         "y0": 707.723,
+         "x1": 99.62700000000001,
+         "y1": 717.898
+        }
+       ]
+      },
+      {
+       "row": 1,
+       "col": 1,
+       "bbox": {
+        "x0": 220,
+        "y0": 702,
+        "x1": 340,
+        "y1": 726
+       },
+       "text": "10",
+       "runIds": [
+        "p2-page2-o80"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 226,
+         "y0": 707.723,
+         "x1": 238.232,
+         "y1": 717.898
+        }
+       ]
+      },
+      {
+       "row": 1,
+       "col": 2,
+       "bbox": {
+        "x0": 340,
+        "y0": 702,
+        "x1": 460,
+        "y1": 726
+       },
+       "text": "1.20",
+       "runIds": [
+        "p2-page2-o90"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 346,
+         "y0": 707.723,
+         "x1": 367.406,
+         "y1": 717.898
+        }
+       ]
+      },
+      {
+       "row": 1,
+       "col": 3,
+       "bbox": {
+        "x0": 460,
+        "y0": 702,
+        "x1": 540,
+        "y1": 726
+       },
+       "text": "12.00",
+       "runIds": [
+        "p2-page2-o100"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 466,
+         "y0": 707.723,
+         "x1": 493.522,
+         "y1": 717.898
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "col": 0,
+       "bbox": {
+        "x0": 60,
+        "y0": 678,
+        "x1": 220,
+        "y1": 702
+       },
+       "text": "Pears",
+       "runIds": [
+        "p2-page2-o110"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 66,
+         "y0": 683.723,
+         "x1": 94.732,
+         "y1": 693.898
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "col": 1,
+       "bbox": {
+        "x0": 220,
+        "y0": 678,
+        "x1": 340,
+        "y1": 702
+       },
+       "text": "4",
+       "runIds": [
+        "p2-page2-o120"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 226,
+         "y0": 683.723,
+         "x1": 232.116,
+         "y1": 693.898
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "col": 2,
+       "bbox": {
+        "x0": 340,
+        "y0": 678,
+        "x1": 460,
+        "y1": 702
+       },
+       "text": "2.50",
+       "runIds": [
+        "p2-page2-o130"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 346,
+         "y0": 683.723,
+         "x1": 367.406,
+         "y1": 693.898
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "col": 3,
+       "bbox": {
+        "x0": 460,
+        "y0": 678,
+        "x1": 540,
+        "y1": 702
+       },
+       "text": "10.00",
+       "runIds": [
+        "p2-page2-o140"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 466,
+         "y0": 683.723,
+         "x1": 493.522,
+         "y1": 693.898
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "col": 0,
+       "bbox": {
+        "x0": 60,
+        "y0": 654,
+        "x1": 220,
+        "y1": 678
+       },
+       "text": "Cherries",
+       "runIds": [
+        "p2-page2-o150"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 66,
+         "y0": 659.723,
+         "x1": 107.55799999999999,
+         "y1": 669.898
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "col": 1,
+       "bbox": {
+        "x0": 220,
+        "y0": 654,
+        "x1": 340,
+        "y1": 678
+       },
+       "text": "200",
+       "runIds": [
+        "p2-page2-o160"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 226,
+         "y0": 659.723,
+         "x1": 244.348,
+         "y1": 669.898
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "col": 2,
+       "bbox": {
+        "x0": 340,
+        "y0": 654,
+        "x1": 460,
+        "y1": 678
+       },
+       "text": "0.10",
+       "runIds": [
+        "p2-page2-o170"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 346,
+         "y0": 659.723,
+         "x1": 367.406,
+         "y1": 669.898
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "col": 3,
+       "bbox": {
+        "x0": 460,
+        "y0": 654,
+        "x1": 540,
+        "y1": 678
+       },
+       "text": "20.00",
+       "runIds": [
+        "p2-page2-o180"
+       ],
+       "fill": null,
+       "runBoxes": [
+        {
+         "x0": 466,
+         "y0": 659.723,
+         "x1": 493.522,
+         "y1": 669.898
+        }
+       ]
+      }
+     ],
+     "borderStyle": {
+      "width": 0.8,
+      "color": {
+       "space": "rgb",
+       "values": [
+        0.3,
+        0.3,
+        0.3
+       ]
+      }
+     },
+     "bordered": true,
+     "confidence": 1,
+     "pattern": {
+      "edges": {
+       "outerTop": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "headerSeparator": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "bodyRow": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "outerBottom": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "outerLeft": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "innerVertical": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ],
+       "outerRight": [
+        {
+         "offset": 0,
+         "width": 0.8,
+         "color": {
+          "space": "rgb",
+          "values": [
+           0.3,
+           0.3,
+           0.3
+          ]
+         }
+        }
+       ]
+      },
+      "junctions": {
+       "cornerTL": {
+        "flagged": false
+       },
+       "teeTop": {
+        "flagged": false
+       },
+       "cornerTR": {
+        "flagged": false
+       },
+       "teeLeft": {
+        "flagged": false
+       },
+       "cross": {
+        "flagged": false
+       },
+       "teeRight": {
+        "flagged": false
+       },
+       "cornerBL": {
+        "flagged": false
+       },
+       "teeBottom": {
+        "flagged": false
+       },
+       "cornerBR": {
+        "flagged": false
+       }
+      },
+      "zebra": [
+       [
+        null,
+        null,
+        null,
+        null
+       ]
+      ]
+     }
+    }
+   ],
+   "backgrounds": [
+    {
+     "bbox": {
+      "x0": 60,
+      "y0": 726,
+      "x1": 540,
+      "y1": 750
+     },
+     "color": {
+      "space": "rgb",
+      "values": [
+       0.85,
+       0.9,
+       0.97
+      ]
+     }
+    }
+   ],
+   "rulings": [
+    {
+     "dir": "h",
+     "pos": 750,
+     "a": 60,
+     "b": 540,
+     "width": 0.8
+    },
+    {
+     "dir": "h",
+     "pos": 726,
+     "a": 60,
+     "b": 540,
+     "width": 0.8
+    },
+    {
+     "dir": "h",
+     "pos": 702,
+     "a": 60,
+     "b": 540,
+     "width": 0.8
+    },
+    {
+     "dir": "h",
+     "pos": 678,
+     "a": 60,
+     "b": 540,
+     "width": 0.8
+    },
+    {
+     "dir": "h",
+     "pos": 654,
+     "a": 60,
+     "b": 540,
+     "width": 0.8
+    },
+    {
+     "dir": "v",
+     "pos": 60,
+     "a": 654,
+     "b": 750,
+     "width": 0.8
+    },
+    {
+     "dir": "v",
+     "pos": 220,
+     "a": 654,
+     "b": 750,
+     "width": 0.8
+    },
+    {
+     "dir": "v",
+     "pos": 340,
+     "a": 654,
+     "b": 750,
+     "width": 0.8
+    },
+    {
+     "dir": "v",
+     "pos": 460,
+     "a": 654,
+     "b": 750,
+     "width": 0.8
+    },
+    {
+     "dir": "v",
+     "pos": 540,
+     "a": 654,
+     "b": 750,
+     "width": 0.8
+    }
+   ],
+   "junctions": [
+    {
+     "x": 60,
+     "y": 750
+    },
+    {
+     "x": 220,
+     "y": 750
+    },
+    {
+     "x": 340,
+     "y": 750
+    },
+    {
+     "x": 460,
+     "y": 750
+    },
+    {
+     "x": 540,
+     "y": 750
+    },
+    {
+     "x": 60,
+     "y": 726
+    },
+    {
+     "x": 220,
+     "y": 726
+    },
+    {
+     "x": 340,
+     "y": 726
+    },
+    {
+     "x": 460,
+     "y": 726
+    },
+    {
+     "x": 540,
+     "y": 726
+    },
+    {
+     "x": 60,
+     "y": 702
+    },
+    {
+     "x": 220,
+     "y": 702
+    },
+    {
+     "x": 340,
+     "y": 702
+    },
+    {
+     "x": 460,
+     "y": 702
+    },
+    {
+     "x": 540,
+     "y": 702
+    },
+    {
+     "x": 60,
+     "y": 678
+    },
+    {
+     "x": 220,
+     "y": 678
+    },
+    {
+     "x": 340,
+     "y": 678
+    },
+    {
+     "x": 460,
+     "y": 678
+    },
+    {
+     "x": 540,
+     "y": 678
+    },
+    {
+     "x": 60,
+     "y": 654
+    },
+    {
+     "x": 220,
+     "y": 654
+    },
+    {
+     "x": 340,
+     "y": 654
+    },
+    {
+     "x": 460,
+     "y": 654
+    },
+    {
+     "x": 540,
+     "y": 654
+    }
+   ],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 3,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p3-page3-o6",
+     "runs": [
+      {
+       "id": "p3-page3-o6",
+       "pageIndex": 3,
+       "text": "Page labelled ii",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 134.93400000000003,
+        "y1": 260.052
+       },
+       "fontRef": "15 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:3",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 134.93400000000003,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled ii"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  },
+  {
+   "pageIndex": 4,
+   "width": 400,
+   "height": 300,
+   "rotate": 0,
+   "view": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 400,
+    "y1": 300
+   },
+   "textBoxes": [
+    {
+     "id": "b-p4-page4-o6",
+     "runs": [
+      {
+       "id": "p4-page4-o6",
+       "pageIndex": 4,
+       "text": "Page labelled A-1",
+       "bbox": {
+        "x0": 40,
+        "y0": 247.102,
+        "x1": 150.502,
+        "y1": 260.052
+       },
+       "fontRef": "15 0 R",
+       "fontName": "Helvetica",
+       "fontSize": 14,
+       "color": {
+        "space": "rgb",
+        "values": [
+         0,
+         0,
+         0
+        ]
+       },
+       "matrix": [
+        1,
+        0,
+        0,
+        1,
+        40,
+        250
+       ],
+       "charSpacing": 0,
+       "wordSpacing": 0,
+       "horizontalScale": 100,
+       "decodable": true,
+       "contentStreamRef": {
+        "streamId": "page:4",
+        "opStart": 6,
+        "opEnd": 7
+       }
+      }
+     ],
+     "bbox": {
+      "x0": 40,
+      "y0": 247.102,
+      "x1": 150.502,
+      "y1": 260.052
+     },
+     "lineHeight": 16.8,
+     "align": "left",
+     "text": "Page labelled A-1"
+    }
+   ],
+   "tables": [],
+   "backgrounds": [],
+   "rulings": [],
+   "junctions": [],
+   "editable": true,
+   "warnings": []
+  }
+ ]
+}
