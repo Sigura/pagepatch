@@ -78,6 +78,12 @@ class FormCalcTest {
     }
 
     @Test
+    fun aFunctionThatCallsItselfStopsWithAnError() {
+        val e = assertThrows(FormCalcError::class.java) { run("func f(n) do f(n + 1) endfunc f(1)") }
+        assertTrue(e.message, e.message!!.contains("calls"))
+    }
+
+    @Test
     fun noIoFunctionsAndClearErrors() {
         for (src in listOf("Get(\"http://example.com\")", "Post(\"a\", \"b\")", "Put(\"a\", \"b\")")) {
             val e = assertThrows(FormCalcError::class.java) { run(src) }

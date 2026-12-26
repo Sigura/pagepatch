@@ -296,17 +296,22 @@ private class Scope(val parent: Scope?) {
     fun find(n: String): Scope? = if (n in vars) this else parent?.find(n)
 }
 
+private const val CALL_DEPTH = 200
+
 /**
- * Runs FormCalc scripts against [host]. A script stops with a [FormCalcError] after [stepLimit] steps, on a
- * function it doesn't know, or on anything with side effects outside the form (the I/O functions aren't there).
+ * Runs FormCalc scripts against [host]. A script stops with a [FormCalcError] after [stepLimit] steps, past
+ * [CALL_DEPTH] nested calls of its own functions, on a function it doesn't know, or on anything with side effects
+ * outside the form (the I/O functions aren't there).
  */
 class FormCalc(private val host: FcHost, private val stepLimit: Int = 100_000) {
     private var steps = 0
+    private var depth = 0
     private val funcs = HashMap<String, Func>()
 
     /** The value of the script: its last expression's, or null. */
     fun run(src: String): Fc {
         steps = 0
+        depth = 0
         funcs.clear()
         val body = Parser(src).script()
         return try { list(body, Scope(null)) } catch (_: BreakSignal) { Fc.Null } catch (_: ContinueSignal) { Fc.Null }
@@ -404,7 +409,9 @@ class FormCalc(private val host: FcHost, private val stepLimit: Int = 100_000) {
             if (f.params.size != c.args.size) throw FormCalcError("${f.name} takes ${f.params.size} arguments")
             val inner = Scope(null)
             for ((i, p) in f.params.withIndex()) inner.vars[p] = eval(c.args[i], s)
-            return try { list(f.body, inner) } catch (_: BreakSignal) { Fc.Null } catch (_: ContinueSignal) { Fc.Null }
+            // The step limit comes too late for recursion: the JVM stack runs out first.
+            if (++depth > CALL_DEPTH) throw FormCalcError("${f.name} calls itself more than $CALL_DEPTH times deep")
+            return try { list(f.body, inner) } catch (_: BreakSignal) { Fc.Null } catch (_: ContinueSignal) { Fc.Null } finally { depth-- }
         }
         val name = c.name.lowercase()
         if (name == "exists") {
