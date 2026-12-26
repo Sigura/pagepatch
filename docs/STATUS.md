@@ -238,7 +238,7 @@ Taken from Media Viewer (`data/CrashHandler.kt`, `ui/CrashActivity.kt`) and fitt
 
 ## Open items for the owner
 
-- `~/pagepatch` is not a git repository yet. The owner will set up git later (2026-12-26).
+- Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).
 
 ## M7: pages, gate met
 
@@ -333,7 +333,7 @@ Scope and gate are in the brief (owner's OK, 2026-12-26: the in-memory PDF appro
 - Not drawn: arcs, rounded corners, border and font colours other than black, buttons, signature, image and barcode fields. Text positions come from TextMeasure and the font's hhea metrics, not from a browser: how close the drawn pages are to pdf.js's is "verify on a device" (no renderer here). Checked with pdf.js on the four fixtures: every draw's text falls inside its golden box, and each page has a widget for every golden field.
 - Tests: `XfaFillTest` (the 2 fill cases, through the in-memory form's fields and `applyEdits`, give byte-identical golden datasets as an incremental update with no warnings; the in-memory form has every laid-out page and fillable field; a fill is laid out again). `FormsUiTest`: `xfa-dynamic` now opens as its form with only its field to fill (it used to say it can't be filled; `form_xfa_only` is left for a form whose in-memory form can't be built), and `xfa-position`'s script notice now comes on its own.
 - Step 3.3, UI tests, done. `FormsUiTest` fills both `xfaLayout` fill cases by touch at 360×800 and 1280×800 dp, saves them and compares the saved datasets with `golden/xfa-layout/<case>.datasets.xml`, which they match exactly. The original is a byte-identical prefix of the saved file. `xfa-flow` has no choice list, so the cases split the work (owner's OK, 2026-12-26): `xfa-flow` takes a text field, a check button and two numeric fields on later pages, and `xfa-position` takes text, multi-line text, a check button, the drop-down and list choice lists, and an exclGroup button. Roborazzi screenshots: `forms-xfa-flow-*` and `forms-xfa-position-*` at both widths. A probe run with a wrong value failed the flow test.
-- Next step: the device checklist.
+- Next step: device checks, later (owner, 2026-12-26).
 
 ## Owner's decisions, 2026-12-26
 
