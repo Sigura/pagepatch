@@ -37,7 +37,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** M9: the checks in AccessibilityChecks.kt on the launcher, licences, viewer and edit mode at 360 and 1280 dp. */
+/** M9: the checks in AccessibilityChecks.kt on the launcher, licences, viewer, edit mode with its shortcuts and Merge & Pages at 360 and 1280 dp. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h800dp-xxhdpi")
@@ -122,6 +122,21 @@ class AccessibilityTest {
         rule.onNodeWithTag("tool-inspector").performScrollTo().performClick()
         rule.waitForIdle()
         assertAccessible(rule, "edit mode inspector $size")
+        rule.onNodeWithTag("edit-more").performClick()
+        rule.onNodeWithTag("edit-shortcuts").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("shortcuts").fetchSemanticsNodes().isNotEmpty() }
+        assertAccessible(rule, "shortcuts $size")
+    }
+
+    private fun merge(size: String) {
+        val names = listOf("latin-standard14", "table", "labelled")
+        val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-a11y-merge", Context.MODE_PRIVATE), { emptySet() })
+        val app = testApp(FakeOpener(), FakeFiles(), recent, scope = scope)
+        app.openMerge(names.map { Source("content://test/$it", "$it.pdf") }, 0)
+        rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
+        rule.waitUntil(5_000) { (app.screen as? Screen.Merge)?.state?.let { !it.busy && it.sources.size == names.size } == true }
+        rule.waitForIdle()
+        assertAccessible(rule, "merge $size")
     }
 
     @Test
@@ -144,4 +159,11 @@ class AccessibilityTest {
     @Test
     @Config(qualifiers = "w1280dp-h800dp-xhdpi")
     fun editModeExpanded() = editMode("1280×800")
+
+    @Test
+    fun mergeCompact() = merge("360×800")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-xhdpi")
+    fun mergeExpanded() = merge("1280×800")
 }

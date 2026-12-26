@@ -821,8 +821,9 @@ fun ShortcutsDialog(editor: EditorState) {
             // The dialog is a window of its own: it takes the keys, and Esc or ? closes it as on the web.
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
+            val title = stringResource(R.string.shortcuts)
             Column(
-                Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+                Modifier.focusRequester(focus).focusable().semantics { contentDescription = title }.onPreviewKeyEvent { e ->
                     val close = e.type == KeyEventType.KeyDown && (e.key == Key.Escape || e.utf16CodePoint == '?'.code)
                     if (close) editor.help = false
                     close
