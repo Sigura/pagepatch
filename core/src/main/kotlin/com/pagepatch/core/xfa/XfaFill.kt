@@ -104,9 +104,10 @@ private fun dumpData(n: XfaNode, out: StringBuilder) {
 /**
  * Saves fills of a dynamic XFA form's in-memory form (see [xfaFormPdf]) into the document's XFA datasets, as pdf.js's
  * saveDocument does for a pure XFA file: the form bound to the original data, the values set, the datasets stream
- * replaced (or added after the preamble). The file stays dynamic XFA.
+ * replaced (or added after the preamble). The file stays dynamic XFA. The form's initialize scripts run first only
+ * when [initialize]: not on a file this app saved, whose data already holds their values and the user's.
  */
-fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: MutableList<String>) {
+fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: MutableList<String>, initialize: Boolean = true) {
     if (fills.isEmpty()) return
     val acro = doc.catalog.lookup("AcroForm") as? PdfDict ?: return
     val xfa = acro.lookup("XFA") as? PdfArray ?: run { warnings.add("The XFA form is a single stream; its values can't be saved"); return }
@@ -114,7 +115,7 @@ fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: M
     val values = xfaFillValues(form, fills, warnings)
     val storage = storageOf(values, warnings)
     val names = xfaFieldNames(form)
-    val run = runXfaScripts(form, values.associateTo(IdentityHashMap()) { it.node to it.value }, initialize = true) { names[it] }
+    val run = runXfaScripts(form, values.associateTo(IdentityHashMap()) { it.node to it.value }, initialize) { names[it] }
     warnings.addAll(run.warnings)
     for ((node, v) in run.values) node.data?.let { storage[it] = v }
     val xml = serializeDatasets(form.doc, storage)

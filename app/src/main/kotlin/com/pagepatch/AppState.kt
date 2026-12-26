@@ -178,6 +178,8 @@ class AppState(
         var encrypted = false
         var warned = false
         var session: EditSession? = null
+        /** Whether a dynamic XFA form's initialize scripts run: not on a file this app saved. */
+        var xfaInitialize = true
         var result: ApplyResult? = null
         var redo: List<List<Json>> = emptyList()
         val bytes: ByteArray get() = result?.bytes ?: base ?: source
@@ -190,12 +192,13 @@ class AppState(
 
     /**
      * The bytes shown and filled: the in-memory form of a dynamic XFA document, laid out again after each edit; else
-     * the bytes. Its initialize scripts run on the file as opened; after an edit their values are in the saved data.
+     * the bytes. Its initialize scripts run on the file as opened, unless this app saved it; after an edit their values
+     * are in the saved data.
      */
     private fun shown(d: Doc): ByteArray {
         val b = d.bytes
         if (d.viewOf !== b) {
-            val view = com.pagepatch.core.xfa.xfaFormView(b, imageDecoder, initialize = d.result == null)
+            val view = com.pagepatch.core.xfa.xfaFormView(b, imageDecoder, initialize = d.xfaInitialize && d.result == null)
             d.view = view?.bytes
             d.invalid = view?.invalid.orEmpty()
             d.viewOf = b
@@ -369,8 +372,9 @@ class AppState(
             }
             d.encrypted = loaded.decrypted
             d.base = if (loaded.decrypted) loaded.doc.saveClassic() else d.source
+            d.xfaInitialize = !recent.wasSavedHere(d.source)
         }
-        val session = d.session ?: EditSession(d.base!!, fonts, imageDecoder).also { d.session = it }
+        val session = d.session ?: EditSession(d.base!!, fonts, imageDecoder, d.xfaInitialize).also { d.session = it }
         if (d.result == null && d.state.ops.isNotEmpty()) d.result = session.apply(d.state.ops.map { EditOp.parse(it) })
         return null
     }
@@ -710,12 +714,13 @@ class AppState(
 
     private suspend fun saved(d: Doc, uri: String, name: String, writable: Boolean, bytes: ByteArray) {
         val arranged = bytes !== d.bytes
-        withContext(io) { workspaces.delete(d.state.id) }
+        withContext(io) { workspaces.delete(d.state.id); recent.savedHere(bytes) }
         d.source = bytes
         d.base = bytes
         d.encrypted = false
         d.result = null
-        d.session = EditSession(bytes, fonts, imageDecoder)
+        d.xfaInitialize = false
+        d.session = EditSession(bytes, fonts, imageDecoder, xfaInitialize = false)
         d.state = d.state.copy(uri = uri, name = name, writable = writable, ops = emptyList(), changedAt = clock())
         d.redo = emptyList()
         unsaved = false

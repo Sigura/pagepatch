@@ -365,6 +365,32 @@ class FormsUiTest {
         rule.onNodeWithText("The value of “Age” isn't valid.").assertDoesNotExist()
     }
 
+    @Test fun anXfaFormSavedHereKeepsItsTypedValuesWhenOpenedAgain() {
+        val uri = "content://test/xfa-position"
+        val address = "form1[0].page1[0].address[0]"
+        fun AppState.address() = fields.first { it.name == address }.value
+        val app = editingXfa("xfa-position")
+        // The address's initialize event sets it on the file as exported.
+        assertEquals("Not given yet", app.address())
+        typeInto(app, address, "12 Main St", 1)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        assertEquals("12 Main St", app.address())
+
+        app.open(Source(uri, "xfa-position.pdf", writable = true))
+        rule.waitUntil(5_000) { app.screen is Screen.Viewer }
+        rule.onNodeWithTag("edit").performClick()
+        rule.waitUntil(5_000) { app.xfaForm && app.fields.isNotEmpty() }
+        assertEquals("12 Main St", app.address())
+        if (app.xfaScripts > 0) rule.onNodeWithText("OK").performClick()
+        typeInto(app, "form1[0].page1[0].fullName[0]", "Grace Hopper", 1)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        val saved = datasets(files.content.getValue(uri))
+        assertTrue(saved, saved.contains("<address>12 Main St</address>"))
+        assertTrue(saved, saved.contains("<fullName>Grace Hopper</fullName>"))
+    }
+
     @Test fun anAgeUnder18ShowsItsValidateMessage() = aBadAgeIsMarked("forms-xfa-invalid-360x800")
 
     @Test

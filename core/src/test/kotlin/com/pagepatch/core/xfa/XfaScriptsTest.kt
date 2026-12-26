@@ -76,6 +76,11 @@ class XfaScriptsTest {
         val other = applyEdits(original, listOf(op("form1[0].page1[0].fullName[0]", "Grace Hopper")), TestFonts)
         assertEquals("Not given yet", savedAddress(other.bytes))
         assertEquals("Not given yet", viewFields(other.bytes, initialize = false).getValue(address).value)
+
+        // A file this app saved is edited without its initialize events: the typed address stays.
+        val again = listOf(op("form1[0].page1[0].fullName[0]", "Grace Hopper"))
+        assertEquals("12 Main St", savedAddress(applyEdits(typed.bytes, again, TestFonts, xfaInitialize = false).bytes))
+        assertEquals("Not given yet", savedAddress(applyEdits(typed.bytes, again, TestFonts).bytes))
     }
 
     @Test fun anAgeUnder18FailsItsValidateScript() {
