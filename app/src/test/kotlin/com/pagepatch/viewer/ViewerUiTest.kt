@@ -38,6 +38,8 @@ import com.pagepatch.Source
 import com.pagepatch.testApp
 import com.pagepatch.recent.RecentFiles
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import java.nio.file.Files
 import com.pagepatch.document.Workspaces
 import com.pagepatch.core.model.analyzeDocument
@@ -261,14 +263,21 @@ class ViewerUiTest {
         rule.setContent { AppTheme { App(app(emptySet()), onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
         rule.onNodeWithTag("licences").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("licence:Arimo").fetchSemanticsNodes().isNotEmpty() }
-        for (family in listOf("Arimo", "Caladea", "Carlito", "Cousine", "Gelasio", "Noto Sans", "Noto Serif", "Tinos")) rule.onNodeWithTag("licence:$family").assertExists()
-        rule.onNodeWithTag("licence:pdf-lib 1.17.1").performScrollTo().assertExists()
+        val families = listOf(
+            "Arimo", "Caladea", "Carlito", "Cousine", "Fira Sans", "Gelasio", "IBM Plex Sans", "Inter", "JetBrains Mono", "Lora", "Montserrat",
+            "Noto Sans", "Noto Serif", "Open Sans", "PT Sans", "PT Serif", "Playfair Display", "Raleway", "Rubik", "Source Sans 3", "Source Serif 4", "Tinos",
+        )
+        val list = rule.onNodeWithTag("licences-list")
+        for (family in families) list.performScrollToNode(hasTestTag("licence:$family"))
+        list.performScrollToNode(hasTestTag("licence:pdf-lib 1.17.1"))
+        list.performScrollToIndex(0)
         capture("licences-360x800")
-        rule.onNodeWithTag("licence:Arimo").performScrollTo().performClick()
+        rule.onNodeWithTag("licence:Arimo").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("SIL Open Font License", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("licence-text").assert(hasText("The Arimo Project Authors", substring = true))
         rule.onNodeWithTag("licences-back").performClick()
-        rule.onNodeWithTag("licence:PDF.js 5.4.624, Mozilla Foundation").performScrollTo().performClick()
+        rule.onNodeWithTag("licences-list").performScrollToNode(hasTestTag("licence:PDF.js 5.4.624, Mozilla Foundation"))
+        rule.onNodeWithTag("licence:PDF.js 5.4.624, Mozilla Foundation").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Apache License", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("licences-back").performClick()
         rule.onNodeWithTag("licences-back").performClick()

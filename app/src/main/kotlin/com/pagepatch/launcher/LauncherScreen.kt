@@ -243,7 +243,10 @@ private fun notices(context: Context): List<Notice> {
     // As in AppFonts: a device lists the top-level folders, Robolectric every path.
     val dirs = assets.list("").orEmpty().map { it.substringBefore('/') }.distinct()
     val fonts = dirs.filter { "LICENSE_FONT" in assets.list(it).orEmpty() }.sorted().map { dir ->
-        Notice(dir.split('-').joinToString(" ") { w -> w.replaceFirstChar(Char::uppercaseChar) }, context.getString(R.string.licence_ofl)) { c ->
+        // The family as the font names itself ("IBM Plex Sans"), which the folder name can't spell.
+        val file = assets.list(dir).orEmpty().sorted().first { it.endsWith(".ttf") }
+        val family = com.pagepatch.core.fonts.describeFile(assets.open("$dir/$file").use { it.readBytes() }, file, "bundled").first().family
+        Notice(family, context.getString(R.string.licence_ofl)) { c ->
             c.assets.open("$dir/LICENSE_FONT").bufferedReader().use { it.readText() }
         }
     }
@@ -282,7 +285,7 @@ private fun LicencesDialog(onClose: () -> Unit) {
                         modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("licence-text"),
                     )
                 } else {
-                    LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                    LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("licences-list")) {
                         items(list.orEmpty(), key = { it.name }) { n ->
                             Column(Modifier.fillMaxWidth().clickable { open = n }.padding(16.dp, 12.dp).testTag("licence:${n.name}")) {
                                 Text(n.name, style = MaterialTheme.typography.titleSmall)
