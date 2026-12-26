@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "pagepatch"
 include(":core", ":app")
+include(":desktop")

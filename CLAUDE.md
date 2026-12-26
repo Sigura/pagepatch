@@ -14,6 +14,7 @@ scripts/export-goldens.sh                 # regenerate fixtures/ and golden/ fro
 ./gradlew :app:testDebugUnitTest          # Robolectric, Compose UI and Roborazzi tests
 ./gradlew :app:assembleDebug              # debug APK
 scripts/build-apk.sh                      # checks JDK and SDK, builds the APK into release/pagepatch-<variant>.apk (--variant release, --install, --lint)
+scripts/build-deb.sh                      # checks JDK and packaging tools, builds the desktop .deb into release/ (--variant release, --smoke-test, --install)
 ```
 
 One test class: `./gradlew :core:test --tests '*ModelGoldenTest'`.

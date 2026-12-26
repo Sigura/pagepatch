@@ -273,6 +273,13 @@ Seven items, in order, each with tests, `scripts/check.sh` and a note here. Also
 
 Verify on a device: the shortcuts on a long press of the app icon, the haptic tick, the screen staying on, and the share sheet with the PNG.
 
+### Linux .deb, first step (owner, 2026-12-26), done
+
+`desktop`: a Compose Multiplatform 1.8.2 module (the owner approved `org.jetbrains.compose` and its `compose.desktop.currentOs` and `compose.material3`) that uses `core` and builds a .deb with `scripts/build-deb.sh` (copied unchanged from ~/media_viewer). One window: the file from the first argument, read with `loadPdf` and `analyzeDocument` on `Dispatchers.Default`, its page count and page 1's text boxes as text. Parsing and analysis use no `FontSource` or `ImageDecoder`, so the module has neither yet. No page rendering. The app module is unchanged.
+- Checks (2026-12-26): `scripts/check.sh` passes. `xvfb-run -a ./gradlew :desktop:run --args="fixtures/latin-standard14.pdf"` prints "has 2 pages" (golden: 2). `scripts/build-deb.sh --variant release --smoke-test` builds `release/pagepatch_0.1.0-1_amd64.deb` (35 MB, 109 MB installed), and the packaged release app reads latin-standard14, forms and cyrillic-subset with the golden page counts, so ProGuard needs no rules yet. Skiko logs "Cannot create Linux GL context" under Xvfb and falls back to software drawing.
+- The container needs the full `openjdk-17-jdk` (the headless JDK has no `libawt_xawt.so`, and jpackage would bundle that runtime), plus `fakeroot`, and `xvfb` for the run without a display.
+- Open: `debMaintainer` has no e-mail, so the package says "Unknown <Artur Dudnik>".
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).
