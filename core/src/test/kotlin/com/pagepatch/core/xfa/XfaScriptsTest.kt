@@ -16,6 +16,7 @@ import org.junit.Test
 class XfaScriptsTest {
     private val total = "order[0].total[0]"
     private val age = "form1[0].page1[0].age[0]"
+    private val address = "form1[0].page1[0].address[0]"
 
     private fun op(name: String, value: String) = EditOp.parse(Json.obj("type" to Json.Str("fillField"), "name" to Json.Str(name), "value" to Json.Str(value)))
 
@@ -52,6 +53,31 @@ class XfaScriptsTest {
         assertEquals(sum.toString(), fields(r.bytes).getValue(total).value)
     }
 
+    private fun savedAddress(bytes: ByteArray): String? {
+        val data = loadXfaForm(loadPdf(bytes).doc)!!.doc.data
+        return data.children.single { it.name == "form1" }.child("page1")!!.child("address")!!.dataValueText()
+    }
+
+    private fun viewFields(bytes: ByteArray, initialize: Boolean) =
+        readFields(loadPdf(xfaFormView(bytes, initialize = initialize)!!.bytes).doc).fields.associateBy { it.name }
+
+    @Test fun theInitializeEventSetsTheAddressOnOpeningButNotAfterAFill() {
+        val original = Goldens.fixture("xfa-position").readBytes()
+        assertTrue(savedAddress(original).isNullOrEmpty())
+        assertEquals("Not given yet", viewFields(original, initialize = true).getValue(address).value)
+
+        // After an edit the app shows the saved data without running the initialize events again.
+        val typed = applyEdits(original, listOf(op(address, "12 Main St")), TestFonts)
+        assertEquals(emptyList<String>(), typed.warnings)
+        assertEquals("12 Main St", savedAddress(typed.bytes))
+        assertEquals("12 Main St", viewFields(typed.bytes, initialize = false).getValue(address).value)
+
+        // A fill of another field saves the address the initialize event set.
+        val other = applyEdits(original, listOf(op("form1[0].page1[0].fullName[0]", "Grace Hopper")), TestFonts)
+        assertEquals("Not given yet", savedAddress(other.bytes))
+        assertEquals("Not given yet", viewFields(other.bytes, initialize = false).getValue(address).value)
+    }
+
     @Test fun anAgeUnder18FailsItsValidateScript() {
         val original = Goldens.fixture("xfa-position").readBytes()
         assertEquals(emptyList<String>(), xfaFormView(original)!!.invalid.map { it.name })
@@ -73,6 +99,6 @@ class XfaScriptsTest {
             xfaScripts(parseXfa(xfaPackets(loadPdf(Goldens.fixture(f).readBytes()).doc)!!)!!).map { "${it.language} ${it.trigger} ${it.runsHere(true)}" }
         }
         assertEquals(listOf("FormCalc calculate true"), runs["xfa-flow"])
-        assertEquals(listOf("FormCalc validate true", "JavaScript click false"), runs["xfa-position"])
+        assertEquals(listOf("FormCalc validate true", "FormCalc initialize true", "JavaScript click false"), runs["xfa-position"])
     }
 }

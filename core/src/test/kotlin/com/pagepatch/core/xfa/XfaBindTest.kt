@@ -32,7 +32,7 @@ class XfaBindTest {
     @Test fun theScriptsOfTheTemplateAreListedByLanguageAndTrigger() {
         fun scripts(name: String) = xfaScripts(parseXfa(xfaPackets(loadPdf(Goldens.fixture(name).readBytes()).doc)!!)!!).map { "${it.language} ${it.trigger} ${it.owner}" }
         assertEquals(listOf("FormCalc calculate total"), scripts("xfa-flow"))
-        assertEquals(listOf("FormCalc validate age", "JavaScript click send"), scripts("xfa-position"))
+        assertEquals(listOf("FormCalc validate age", "FormCalc initialize address", "JavaScript click send"), scripts("xfa-position"))
         for (f in listOf("xfa-table", "xfa-rich", "xfa-dynamic", "xfa-hybrid")) assertEquals(f, emptyList<String>(), scripts(f))
     }
 

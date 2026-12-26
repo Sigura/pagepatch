@@ -528,8 +528,9 @@ function xfaFont(size: number, weight = 'normal', typeface = 'Arimo'): string {
 }
 
 // Every field type and draw kind in a positioned page: captions left and top, borders and fills, a line, a
-// rectangle, the signature PNG as an image, and values from the data. Two scripts, which pdf.js doesn't run: a
-// FormCalc validate on the age and a JavaScript click event on the button.
+// rectangle, the signature PNG as an image, and values from the data. Three scripts, which pdf.js doesn't run: a
+// FormCalc validate on the age, a FormCalc initialize event that sets the address and a JavaScript click event on
+// the button.
 function xfaPositionTemplate(png: string): string {
   const caption = (text: string, placement = 'left', reserve = '25mm') =>
     `<caption placement="${placement}" reserve="${reserve}">${xfaFont(9)}<value><text>${text}</text></value><para vAlign="middle"/></caption>`;
@@ -545,7 +546,7 @@ function xfaPositionTemplate(png: string): string {
 ${field('fullName', '5mm', '20mm', '110mm', '9mm', `<textEdit>${box}</textEdit>`, caption('Full name'))}
 ${field('age', '120mm', '20mm', '55mm', '9mm', `<numericEdit>${box}</numericEdit>`, caption('Age', 'left', '12mm'), '<validate scriptTest="error"><script>$ &gt;= 18</script></validate>')}
 ${field('birthday', '5mm', '32mm', '80mm', '9mm', `<dateTimeEdit>${box}</dateTimeEdit>`, caption('Born'))}
-${field('address', '5mm', '44mm', '170mm', '24mm', `<textEdit multiLine="1">${box}</textEdit>`, caption('Address', 'top', '5mm'))}
+${field('address', '5mm', '44mm', '170mm', '24mm', `<textEdit multiLine="1">${box}</textEdit>`, caption('Address', 'top', '5mm'), '<event activity="initialize" name="event__initialize"><script contentType="application/x-formcalc">$ = "Not given yet"</script></event>')}
 ${field('member', '5mm', '72mm', '60mm', '7mm', '<checkButton shape="square" size="4mm"/>', caption('Existing member', 'right', '45mm'), '<items><integer>1</integer><integer>0</integer></items>')}
 ${field('plan', '5mm', '82mm', '90mm', '9mm', `<choiceList open="onEntry">${box}</choiceList>`, caption('Plan'), '<items><text>Basic</text><text>Family</text><text>Student</text></items>')}
 ${field('topics', '100mm', '82mm', '75mm', '24mm', `<choiceList open="always" commitOn="exit">${box}</choiceList>`, caption('Topics', 'top', '5mm'), '<items><text>History</text><text>Science</text><text>Music</text></items>')}
