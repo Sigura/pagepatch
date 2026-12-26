@@ -244,7 +244,7 @@ The owner asked to compare with `~/media_viewer`'s crash screen and its crash-fi
 - The PDF parser stops at 500 nested arrays or dictionaries; deeper input overflowed the stack.
 - Form dropdown options are no longer keyed by export value, which a PDF may repeat.
 - Smaller: a document opened after the user left during a slow open is closed; the name and type queries after a lapsed grant no longer throw; a failed write of the copy to share says so; Merge & Pages export reports a provider that refuses the write.
-- Not done: an "Open with" that arrives while the crash screen shows is still lost. Passing its grant through the crash screen's process needs a device to check.
+- An "Open with" or share that starts the app while a crash is pending goes to the crash screen with its data and grant flags (`CrashActivity.passOn`). The screen's Close then reads "Close and open the file", and both it and Restart send the file to `MainActivity` the same way (owner, 2026-12-26: the crash screen must be closed before the app goes on). A file that arrives after the screen has opened starts `MainActivity` on top of it, as before. Test: `CrashTest.aFileSentWhileACrashIsPendingGoesThroughTheCrashScreenAndOpensOnClose`. Verify on a device that the grant survives the hand-over, both ways.
 - Tests: `CrashTest` (3 new: listed and forgotten, a kill or Java crash blames nothing, suspects), `AppStateTest.aFileThatCrashedTheRendererIsntShownAgainUntilTryAgain`, `ViewerStateTest.aPageTheRendererCantDrawIsMarkedAndNotRenderedAgain`, `ViewerUiTest.aPageThatCantBeRenderedSaysSo`, `LoadSaveTest.deeplyNestedObjectsDontOverflowTheStack`. The duplicate-key fix has no test: no fixture has a list with repeated export values.
 
 ## Open items for the owner

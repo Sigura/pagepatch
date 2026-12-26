@@ -143,9 +143,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A crash the screen couldn't show (the app was in the background) is shown now.
+        // A crash the screen couldn't show (the app was in the background) is shown now. A file sent with it goes
+        // along, and the crash screen opens it when it's closed.
         if (CrashHandler.hasPending(this)) {
-            startActivity(Intent(this, CrashActivity::class.java))
+            startActivity(CrashActivity.passOn(intent, this, CrashActivity::class.java))
             finish()
             return
         }
