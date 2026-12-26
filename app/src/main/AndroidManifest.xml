@@ -27,6 +27,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
             <!-- View and edit a PDF; the type decides, or a .pdf path when the type is missing or octet-stream. -->
             <intent-filter>

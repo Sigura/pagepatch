@@ -60,6 +60,23 @@ class DocumentTextTest {
     }
 
     @Test
+    fun matchesAreCountedAndEachHitHasItsNumber() {
+        val t = text()
+        val all = ArrayList<SearchHit>()
+        t.findAll(query) { p, hits -> hits.forEach { all.add(SearchHit(p, it)) } }
+        val count = t.countMatches(query)
+        assertEquals(all.size, count.total)
+        assertTrue("the fixture has several matches", count.total > 1)
+        val first = t.findNext(query, fromPage = 0)!!
+        assertEquals(1, count.numberOf(first))
+        val second = t.findNext(query, first.pageIndex, first.range.start)!!
+        assertEquals(2, count.numberOf(second))
+        val last = t.findNext(query, fromPage = 0, afterOffset = 0, backward = true)!!
+        assertEquals(count.total, count.numberOf(last))
+        assertEquals(0, t.countMatches("no such text anywhere").total)
+    }
+
+    @Test
     fun cancellingStopsTheSearch() {
         val t = text()
         var calls = 0

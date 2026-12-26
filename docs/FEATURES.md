@@ -2,11 +2,13 @@
 
 ## Viewer
 
-- Opens PDFs from "Open with", Share, the file picker, drag and drop, Ctrl+V and the recent list.
+- Opens PDFs from "Open with", Share, the file picker, drag and drop, Ctrl+V, the recent list (which can be cleared) and the app icon's shortcuts (Open file, Merge & Pages, the last two files).
 - Pinch, double-tap and Ctrl + wheel zoom; a scroll handle with the page number; go to page, outline and thumbnails.
-- Find, text selection and copy, links.
+- Find with a match count ("3 of 12" in files up to 32 pages), text selection and copy (a haptic tick on a long press), links.
 - Night reading: text inverted, photos keep their colours.
-- Print (Ctrl+P) and Share.
+- Print (Ctrl+P), Share, and Share page as image (PNG).
+- Page bookmarks, kept per file; two pages side by side on windows from 840 dp.
+- The screen stays on while a file is open.
 - Encrypted files open with their password.
 
 ## Edit mode

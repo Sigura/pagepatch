@@ -8,7 +8,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** A recently opened file and where the reader left it. `available` is false once its URI grant has lapsed; `pages` is 0 when not known. */
-data class RecentFile(val uri: String, val name: String, val lastPage: Int, val zoom: Double, val openedAt: Long, val available: Boolean = true, val pages: Int = 0)
+data class RecentFile(val uri: String, val name: String, val lastPage: Int, val zoom: Double, val openedAt: Long, val available: Boolean = true, val pages: Int = 0, val bookmarks: List<Int> = emptyList())
 
 /**
  * The launcher's list, newest first, kept in SharedPreferences. `grantedUris` gives the URIs the app still
@@ -29,7 +29,7 @@ class RecentFiles(
 
     fun opened(uri: String, name: String, now: Long, pages: Int = 0) {
         val old = read().firstOrNull { it.uri == uri }
-        write(listOf(RecentFile(uri, name, old?.lastPage ?: 0, old?.zoom ?: 1.0, now, pages = if (pages > 0) pages else old?.pages ?: 0)) + read().filter { it.uri != uri })
+        write(listOf(RecentFile(uri, name, old?.lastPage ?: 0, old?.zoom ?: 1.0, now, pages = if (pages > 0) pages else old?.pages ?: 0, bookmarks = old?.bookmarks.orEmpty())) + read().filter { it.uri != uri })
     }
 
     /** The entry's thumbnail, if one was saved. */
@@ -59,6 +59,13 @@ class RecentFiles(
 
     fun remove(uri: String) = write(read().filter { it.uri != uri })
 
+    /** The pages the reader bookmarked in a listed file, by page index. */
+    fun setBookmarks(uri: String, pages: List<Int>) {
+        write(read().map { if (it.uri == uri) it.copy(bookmarks = pages.distinct().sorted()) else it })
+    }
+
+    fun clear() = write(emptyList())
+
     /** Notes a file this app saved, by the SHA-256 of its bytes; the newest [maxSaved] are kept. Call off the main thread. */
     fun savedHere(bytes: ByteArray) {
         val hash = sha256(bytes)
@@ -80,7 +87,11 @@ class RecentFiles(
         val arr = JSONArray(prefs.getString(KEY, "[]"))
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
-            RecentFile(o.getString("uri"), o.getString("name"), o.getInt("page"), o.getDouble("zoom"), o.getLong("at"), pages = o.optInt("pages", 0))
+            val marks = o.optJSONArray("marks")
+            RecentFile(
+                o.getString("uri"), o.getString("name"), o.getInt("page"), o.getDouble("zoom"), o.getLong("at"), pages = o.optInt("pages", 0),
+                bookmarks = if (marks == null) emptyList() else (0 until marks.length()).map { i -> marks.getInt(i) },
+            )
         }
     }
 
@@ -88,7 +99,7 @@ class RecentFiles(
         val arr = JSONArray()
         val kept = items.take(max)
         for (r in kept) {
-            arr.put(JSONObject().put("uri", r.uri).put("name", r.name).put("page", r.lastPage).put("zoom", r.zoom).put("at", r.openedAt).put("pages", r.pages))
+            arr.put(JSONObject().put("uri", r.uri).put("name", r.name).put("page", r.lastPage).put("zoom", r.zoom).put("at", r.openedAt).put("pages", r.pages).put("marks", JSONArray(r.bookmarks)))
         }
         val dropped = read().map { it.uri }.toSet() - kept.map { it.uri }.toSet()
         prefs.edit().putString(KEY, arr.toString()).apply()

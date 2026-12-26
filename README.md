@@ -4,6 +4,16 @@ An offline PDF viewer and editor for Android. It opens as a viewer; editing is a
 
 Runs on Android 8.0 (API 26) and up: phones, tablets, foldables, Chromebooks, DeX and desktop windows.
 
+## Table editing
+
+Set up a table on the page, then edit its cells, rows and columns, scanned tables included.
+
+| Setting up a table (1280 × 800) | Editing a cell (360 × 800) |
+|---|---|
+| ![The table setup step with the cell grid drawn over a table](docs/images/table-setup-mesh-1280x800.png) | ![The cell editor open on a phone-sized window](docs/images/table-cell-editor-360x800.png) |
+
+The screenshots come from the Roborazzi tests (`app/build/outputs/roborazzi/`).
+
 ## Quick start
 
 ```bash

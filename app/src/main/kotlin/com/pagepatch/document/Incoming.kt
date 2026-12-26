@@ -11,7 +11,13 @@ sealed interface Incoming {
     class Open(val uri: Uri, val mode: Mode, val writable: Boolean) : Incoming
     /** Merge & Pages with the PDFs in the order received; `skipped` other files were left out. */
     class Merge(val uris: List<Uri>, val skipped: Int) : Incoming
+    /** The app icon's shortcuts: the file picker, or the picker for Merge & Pages. */
+    data object PickFile : Incoming
+    data object PickForMerge : Incoming
 }
+
+const val ACTION_OPEN_FILE = "com.pagepatch.action.OPEN_FILE"
+const val ACTION_MERGE = "com.pagepatch.action.MERGE"
 
 private const val PDF = "application/pdf"
 
@@ -56,6 +62,8 @@ fun parseIntent(intent: Intent, typeOf: (Uri) -> String?): Incoming? {
             val pdfs = all.filter { isPdf(if (intent.type?.lowercase() == PDF) PDF else typeOf(it), it) }
             if (pdfs.isEmpty()) null else Incoming.Merge(pdfs, all.size - pdfs.size)
         }
+        ACTION_OPEN_FILE -> Incoming.PickFile
+        ACTION_MERGE -> Incoming.PickForMerge
         else -> null
     }
 }

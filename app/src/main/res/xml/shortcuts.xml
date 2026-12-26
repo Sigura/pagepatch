@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's long-press menu; MainActivity adds the last two files after these. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open-file"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_open"
+        android:shortcutShortLabel="@string/shortcut_open_file">
+        <intent
+            android:action="com.pagepatch.action.OPEN_FILE"
+            android:targetPackage="com.pagepatch"
+            android:targetClass="com.pagepatch.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="merge"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_merge"
+        android:shortcutShortLabel="@string/merge_title">
+        <intent
+            android:action="com.pagepatch.action.MERGE"
+            android:targetPackage="com.pagepatch"
+            android:targetClass="com.pagepatch.MainActivity" />
+    </shortcut>
+</shortcuts>

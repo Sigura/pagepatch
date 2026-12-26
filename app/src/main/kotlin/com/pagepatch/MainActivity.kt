@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
             // Providers label fonts inconsistently, often as octet-stream; the file itself is checked when it's added.
             requestFontFile = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/font-sfnt", "application/octet-stream")) },
             addFont = fonts::add,
+            onRecentChanged = ::recentShortcuts,
         )
         val restore = savedInstanceState?.getString(KEY_WORKSPACE)
         if (restore != null) app.restore(restore) else handle(intent)
@@ -254,7 +255,24 @@ class MainActivity : ComponentActivity() {
                 named(listOf(incoming.uri)) { app.open(Source(incoming.uri.toString(), it[0], incoming.mode)) }
             }
             is Incoming.Merge -> named(incoming.uris) { names -> app.openMerge(incoming.uris.mapIndexed { i, u -> Source(u.toString(), names[i]) }, incoming.skipped) }
+            Incoming.PickFile -> picker.launch(arrayOf("application/pdf"))
+            Incoming.PickForMerge -> {
+                addingToMerge = false
+                mergePicker.launch(arrayOf("application/pdf"))
+            }
         }
+    }
+
+    /** The app icon's long-press menu lists the last two files that can still be opened, after Open file and Merge & Pages. */
+    private fun recentShortcuts(recent: List<com.pagepatch.recent.RecentFile>) {
+        val shortcuts = recent.filter { it.available }.take(2).mapIndexed { i, r ->
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "recent-$i")
+                .setShortLabel(r.name)
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.drawable.ic_shortcut_file))
+                .setIntent(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.uri), "application/pdf").setClass(this, MainActivity::class.java))
+                .build()
+        }
+        androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
     }
 
     /** PDFs dragged onto the window from another app (DeX, desktop windowing, split screen). */
@@ -341,7 +359,7 @@ class MainActivity : ComponentActivity() {
 
     private fun shareFile(file: File, name: String) {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val send = Intent(Intent.ACTION_SEND).setType(if (file.extension == "png") "image/png" else "application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, getString(R.string.share_with)))
     }
 

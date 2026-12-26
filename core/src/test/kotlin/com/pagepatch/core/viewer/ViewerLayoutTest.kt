@@ -132,6 +132,39 @@ class ViewerLayoutTest {
     }
 
     @Test
+    fun twoColumnsPutPagesInRowsOfTwo() {
+        val pages = PageGeometry.of(com.pagepatch.core.blankPages(listOf(612.0 to 792.0, 612.0 to 792.0, 792.0 to 612.0, 612.0 to 792.0, 612.0 to 792.0)))
+        val one = ContinuousLayout(pages, 2000.0, 1000.0)
+        val two = ContinuousLayout(pages, 2000.0, 1000.0, columns = 2)
+        val g = two.gap
+        // Zoom 1 fits two of the widest page (792 pt) and three gaps.
+        assertEquals((2000.0 - 3 * g) / (2 * 792.0), two.scale, 1e-9)
+        assertEquals(2000.0, two.contentWidth, 1e-9)
+        assertEquals(two.top(0), two.top(1), 1e-9)
+        assertTrue("page 1 is right of page 0", two.left(1) > two.left(0) + two.width(0))
+        assertEquals(two.top(2), two.top(3), 1e-9)
+        assertEquals(two.top(0) + two.height(0) + g, two.top(2), 1e-9)
+        // The landscape page 2 fills its column; page 3 is centred in its own.
+        assertEquals(g, two.left(2), 1e-9)
+        assertEquals(g + two.width(2) + g + (two.width(2) - two.width(3)) / 2, two.left(3), 1e-9)
+        // The odd last page starts a row on the left.
+        assertTrue(two.top(4) > two.top(3))
+        assertEquals(two.left(0), two.left(4), 1e-9)
+        assertTrue(two.totalHeight < one.totalHeight)
+        assertEquals("the first row fills the viewport", listOf(0, 1), two.visiblePages(0.0))
+        assertEquals("a row starts with its left page", listOf(2, 3), two.visiblePages(two.scrollFor(2)).take(2))
+        // A point on the right page of a row is in that page.
+        val mid = two.pageToDocument(1, 306.0, 396.0)
+        val p = two.documentToPage(mid[0], mid[1])!!
+        assertEquals(1, p.pageIndex)
+        assertEquals(306.0, p.x, 1e-6)
+        assertNull("the gap between the columns", two.documentToPage(two.left(0) + two.width(0) + 1, mid[1]))
+        // Fit page with two columns: the page fits the height, below zoom 1.
+        val z = fitPageZoom(pages, 0, 2000.0, 1000.0, columns = 2)
+        assertEquals(1000.0 - 2 * g, ContinuousLayout(pages, 2000.0, 1000.0, z, columns = 2).height(0), 1e-6)
+    }
+
+    @Test
     fun propertiesReadTheVersionAndInfoEntries() {
         val doc = com.pagepatch.core.blankPages(listOf(612.0 to 792.0))
         val info = com.pagepatch.core.pdf.PdfDict(doc.context)

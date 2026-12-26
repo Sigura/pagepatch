@@ -6,12 +6,15 @@
     <string name="recent_page_opened">Page %1$d · opened %2$s</string>
     <string name="recent_unavailable">No longer accessible. Open it again from the app it came from.</string>
     <string name="remove_from_list">Remove from list</string>
+    <string name="clear_recent">Clear recent files</string>
+    <string name="clear_recent_question">Clear the recent list? The files themselves are not deleted.</string>
     <string name="opening">Opening %1$s…</string>
     <string name="password_title">Password required</string>
     <string name="password_text">%1$s is protected with a password.</string>
     <string name="password_hint">Password</string>
     <string name="password_wrong">The password is incorrect.</string>
     <string name="open">Open</string>
+    <string name="shortcut_open_file">Open file</string>
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>
     <string name="damaged_title">This file can\'t be opened</string>
@@ -22,6 +25,7 @@
     <string name="find_previous">Previous match</string>
     <string name="find_not_found">No matches</string>
     <string name="find_searching">Searching…</string>
+    <string name="find_count">%1$d of %2$d</string>
     <string name="select_match">Select</string>
     <string name="close">Close</string>
     <string name="copy">Copy</string>
@@ -29,6 +33,10 @@
     <string name="more">More</string>
     <string name="outline">Outline</string>
     <string name="thumbnails">Pages</string>
+    <string name="bookmark_add">Bookmark this page</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmark_page_label">Page %1$d (%2$s)</string>
     <string name="night_reading">Night reading</string>
     <string name="go_to_page">Go to page</string>
     <string name="crashed_title">This file closed the app</string>
@@ -45,6 +53,8 @@
     <string name="copying">Copying %1$s…</string>
     <string name="save">Save</string>
     <string name="share">Share</string>
+    <string name="share_page">Share page as image</string>
+    <string name="share_page_failed">The page couldn\'t be made into an image.</string>
     <string name="saved_as">Saved %1$s</string>
     <string name="error_unreadable">The file could not be read.</string>
     <string name="error_inaccessible">The file is no longer accessible.</string>
@@ -55,6 +65,8 @@
     <string name="merge_password_required">password required</string>
     <string name="fit_width">Fit width</string>
     <string name="fit_page">Fit page</string>
+    <string name="two_pages">Two pages side by side</string>
+    <string name="one_page">One page at a time</string>
     <string name="properties">Properties</string>
     <string name="properties_file">File</string>
     <string name="properties_size">Size</string>

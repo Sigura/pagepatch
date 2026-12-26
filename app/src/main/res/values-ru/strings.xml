@@ -6,12 +6,15 @@
     <string name="recent_page_opened">Стр. %1$d · открыт %2$s</string>
     <string name="recent_unavailable">Файл больше недоступен. Откройте его снова из приложения, откуда он пришёл.</string>
     <string name="remove_from_list">Убрать из списка</string>
+    <string name="clear_recent">Очистить недавние</string>
+    <string name="clear_recent_question">Очистить список недавних? Сами файлы не удаляются.</string>
     <string name="opening">Открывается %1$s…</string>
     <string name="password_title">Нужен пароль</string>
     <string name="password_text">%1$s защищён паролем.</string>
     <string name="password_hint">Пароль</string>
     <string name="password_wrong">Неверный пароль.</string>
     <string name="open">Открыть</string>
+    <string name="shortcut_open_file">Открыть файл</string>
     <string name="cancel">Отмена</string>
     <string name="back">Назад</string>
     <string name="damaged_title">Этот файл не открывается</string>
@@ -22,6 +25,7 @@
     <string name="find_previous">Предыдущее совпадение</string>
     <string name="find_not_found">Совпадений нет</string>
     <string name="find_searching">Поиск…</string>
+    <string name="find_count">%1$d из %2$d</string>
     <string name="select_match">Выделить</string>
     <string name="close">Закрыть</string>
     <string name="copy">Копировать</string>
@@ -29,6 +33,10 @@
     <string name="more">Ещё</string>
     <string name="outline">Оглавление</string>
     <string name="thumbnails">Страницы</string>
+    <string name="bookmark_add">Добавить закладку</string>
+    <string name="bookmark_remove">Удалить закладку</string>
+    <string name="bookmarks">Закладки</string>
+    <string name="bookmark_page_label">Страница %1$d (%2$s)</string>
     <string name="night_reading">Ночное чтение</string>
     <string name="go_to_page">Перейти к странице</string>
     <string name="crashed_title">Этот файл закрыл приложение</string>
@@ -45,6 +53,8 @@
     <string name="copying">Копируется %1$s…</string>
     <string name="save">Сохранить</string>
     <string name="share">Поделиться</string>
+    <string name="share_page">Поделиться страницей как изображением</string>
+    <string name="share_page_failed">Не удалось сделать изображение страницы.</string>
     <string name="saved_as">Сохранено: %1$s</string>
     <string name="error_unreadable">Файл не удалось прочитать.</string>
     <string name="error_inaccessible">Файл больше недоступен.</string>
@@ -55,6 +65,8 @@
     <string name="merge_password_required">нужен пароль</string>
     <string name="fit_width">По ширине</string>
     <string name="fit_page">Страница целиком</string>
+    <string name="two_pages">Две страницы рядом</string>
+    <string name="one_page">По одной странице</string>
     <string name="properties">Свойства</string>
     <string name="properties_file">Файл</string>
     <string name="properties_size">Размер</string>

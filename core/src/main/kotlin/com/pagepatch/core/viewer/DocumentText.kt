@@ -6,6 +6,18 @@ import com.pagepatch.core.pdf.PdfDocument
 /** A find result: the page and the matched range of its text. */
 class SearchHit(val pageIndex: Int, val range: TextRange)
 
+/** Where each match of a query starts, page by page: numbers a hit as "3 of 12". */
+class MatchCount(private val starts: List<IntArray>) {
+    val total: Int = starts.sumOf { it.size }
+
+    /** The hit's number among all matches, from 1; 0 when it isn't one of them. */
+    fun numberOf(hit: SearchHit): Int {
+        val i = starts.getOrNull(hit.pageIndex)?.indexOf(hit.range.start) ?: return 0
+        if (i < 0) return 0
+        return (0 until hit.pageIndex).sumOf { starts[it].size } + i + 1
+    }
+}
+
 /**
  * Page texts of a document, extracted only when asked for and kept in a small cache, so that opening a large
  * file or stepping through find results does not analyse every page. Safe to call from several threads.
@@ -75,5 +87,12 @@ class DocumentText(private val doc: PdfDocument, private val maxCached: Int = 32
             checkCancel()
             onPage(p, page(p, checkCancel).find(query, matchCase, matchDiacritics))
         }
+    }
+
+    /** Every match of `query`, counted; extracts every page, so callers run it after the first hit is shown. */
+    fun countMatches(query: String, matchCase: Boolean = false, matchDiacritics: Boolean = false, checkCancel: () -> Unit = {}): MatchCount {
+        val starts = ArrayList<IntArray>(pageCount)
+        findAll(query, matchCase, matchDiacritics, checkCancel) { _, hits -> starts.add(IntArray(hits.size) { hits[it].start }) }
+        return MatchCount(starts)
     }
 }

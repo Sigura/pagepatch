@@ -59,6 +59,45 @@ class AppStateTest {
     }
 
     @Test
+    fun bookmarksAreKeptForTheFileAndComeBackWhenItReopens() {
+        val app = app()
+        app.openFixture("labelled")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.toggleBookmark(2)
+        app.viewer.toggleBookmark(0)
+        assertEquals(listOf(0, 2), app.viewer.bookmarks)
+        app.closeViewer()
+        assertEquals(listOf(0, 2), app.recentFiles.single().bookmarks)
+        app.openFixture("labelled")
+        assertEquals(listOf(0, 2), app.viewer.bookmarks)
+        app.viewer.toggleBookmark(0)
+        assertEquals(listOf(2), app.viewer.bookmarks)
+        app.closeViewer()
+        app.openFixture("links")
+        assertTrue("another file has its own", app.viewer.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun thePageOnScreenIsSharedAsAPng() {
+        val shared = ArrayList<java.io.File>()
+        val app = testApp(files, FakeFiles(), RecentFiles(prefs, { granted.toSet() }), share = { f, _ -> shared.add(f) },
+            shareDir = java.nio.file.Files.createTempDirectory("share").toFile())
+        app.openFixture("labelled")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.goToPage(2)
+        app.sharePage()
+        val file = shared.single()
+        assertEquals("labelled-p3.png", file.name)
+        assertEquals(2, files.renderers.last().rendered.last())
+        val png = android.graphics.BitmapFactory.decodeFile(file.path)
+        val g = app.viewer.document.geometry[2]
+        val scale = 2048 / maxOf(g.width, g.height)
+        assertEquals("the longer side is 2048 px", 2048, maxOf(png.width, png.height))
+        assertEquals(Math.round(g.width * scale).toInt(), png.width)
+        assertFalse(app.writing)
+    }
+
+    @Test
     fun anEntryWhoseGrantLapsedIsMarkedAndCanBeRemoved() {
         val app = app()
         app.openFixture("labelled")

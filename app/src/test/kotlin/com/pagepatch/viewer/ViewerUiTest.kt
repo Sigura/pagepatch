@@ -17,6 +17,7 @@ import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -51,6 +52,9 @@ import com.pagepatch.core.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -112,8 +116,10 @@ class ViewerUiTest {
         rule.onNodeWithTag("viewer-more").performClick()
         rule.onNodeWithTag("menu-properties").performClick()
         rule.onNodeWithTag("properties").assertExists()
-        rule.onNodeWithText("cyrillic-subset").assertExists()
-        rule.onNodeWithText("PDF version").assertExists()
+        // The name is in the top bar too: look in the dialog.
+        // The file's /Title is its name too.
+        assertEquals(2, rule.onAllNodes(hasText("cyrillic-subset") and hasAnyAncestor(hasTestTag("properties"))).fetchSemanticsNodes().size)
+        rule.onNode(hasText("PDF version") and hasAnyAncestor(hasTestTag("properties"))).assertExists()
         capture("viewer-properties-1280x800")
     }
 
@@ -175,11 +181,80 @@ class ViewerUiTest {
         rule.onNodeWithTag("find-field").performTextInput("редактора")
         rule.onNodeWithTag("find-field").performImeAction()
         assertNotNull(v.hit)
+        rule.waitUntil(5_000) { v.matchCount != null }
+        rule.onNodeWithTag("find-count", useUnmergedTree = true).assertTextContains("1 of ${v.matchCount!!.total}")
         rule.onNodeWithText("Select").performClick()
         rule.onNodeWithTag("selection-start").assertExists()
         rule.onNodeWithTag("selection-end").assertExists()
         assertEquals("редактора", v.selectedText)
         capture("viewer-selection-360x800")
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun twoPagesSideBySideOnAWideWindow() {
+        val v = show("merged-300")
+        v.goToPage(10)
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-two-pages").performClick()
+        rule.waitForIdle()
+        assertTrue(v.twoPages)
+        assertEquals(2, v.layout.columns)
+        assertEquals("pages 10 and 11 share a row", v.layout.top(10), v.layout.top(11), 1e-9)
+        assertEquals("page 10's row is at the top", v.layout.scrollFor(10), v.scrollY, 1e-6)
+        capture("viewer-two-pages-1280x800")
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithText("One page at a time").performClick()
+        rule.waitForIdle()
+        assertEquals(1, v.layout.columns)
+    }
+
+    @Test
+    fun aBookmarkedPageIsListedAndGoneTo() {
+        val v = show("merged-300")
+        v.goToPage(41)
+        rule.waitForIdle()
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-bookmarks").assertDoesNotExist()
+        rule.onNodeWithText("Bookmark this page").performClick()
+        assertEquals(listOf(41), v.bookmarks)
+        v.goToPage(0)
+        rule.waitForIdle()
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-bookmarks").performClick()
+        rule.onNodeWithTag("bookmarks").assertExists()
+        capture("viewer-bookmarks-360x800")
+        rule.onNodeWithTag("bookmark:41").performClick()
+        rule.waitForIdle()
+        assertEquals(41, v.currentPage)
+        // On a phone the panel covers the pages, so it closes once a bookmark is chosen.
+        rule.onNodeWithTag("bookmarks").assertDoesNotExist()
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithText("Remove bookmark").performClick()
+        assertTrue(v.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun aPhoneHasNoTwoPageView() {
+        show("merged-300")
+        rule.onNodeWithTag("viewer-more").performClick()
+        rule.onNodeWithTag("menu-two-pages").assertDoesNotExist()
+    }
+
+    @Test
+    fun theScreenStaysOnWhileAFileIsShown() {
+        val v = ViewerState(files.open("cyrillic-subset"), scope, Dispatchers.Unconfined, Dispatchers.Unconfined)
+        var view: android.view.View? = null
+        var shown by mutableStateOf(true)
+        rule.setContent {
+            view = androidx.compose.ui.platform.LocalView.current
+            AppTheme { if (shown) ViewerScreen(v, onClose = {}, onOpenUrl = {}, onCopy = {}) }
+        }
+        rule.waitForIdle()
+        assertTrue(view!!.keepScreenOn)
+        shown = false
+        rule.waitForIdle()
+        assertFalse("the launcher lets the screen sleep", view!!.keepScreenOn)
     }
 
     @Test
@@ -281,6 +356,30 @@ class ViewerUiTest {
         capture("launcher-360x800")
         rule.onNodeWithTag("remove:labelled.pdf").performClick()
         rule.onNodeWithText("labelled.pdf").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearRecentFilesAsksFirstAndEmptiesTheList() {
+        val app = app(emptySet())
+        val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-ui", Context.MODE_PRIVATE), { emptySet() })
+        recent.opened("content://test/links", "links.pdf", 1)
+        recent.opened("content://test/labelled", "labelled.pdf", 2)
+        app.refreshRecent()
+        rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
+        rule.onNodeWithTag("launcher-more").performClick()
+        rule.onNodeWithTag("clear-recent").performClick()
+        rule.onNodeWithTag("clear-recent-dialog").assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("links.pdf").assertExists()
+        rule.onNodeWithTag("launcher-more").performClick()
+        rule.onNodeWithTag("clear-recent").performClick()
+        rule.onNodeWithTag("clear-recent-confirm").performClick()
+        rule.onNodeWithText("links.pdf").assertDoesNotExist()
+        rule.onNodeWithText("labelled.pdf").assertDoesNotExist()
+        assertTrue(recent.list().isEmpty())
+        // Nothing left to clear: the menu leaves it out.
+        rule.onNodeWithTag("launcher-more").performClick()
+        rule.onNodeWithTag("clear-recent").assertDoesNotExist()
     }
 
     @Test

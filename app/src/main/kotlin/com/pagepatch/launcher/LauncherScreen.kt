@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,9 +82,20 @@ fun LauncherScreen(
     onRestore: (WorkspaceState) -> Unit = {},
     onDiscard: (WorkspaceState) -> Unit = {},
     onMerge: () -> Unit = {},
+    onClearRecent: () -> Unit = {},
 ) {
     var licences by remember { mutableStateOf(false) }
     if (licences) LicencesDialog { licences = false }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) {
+        AlertDialog(
+            onDismissRequest = { clearing = false },
+            modifier = Modifier.testTag("clear-recent-dialog"),
+            text = { Text(stringResource(R.string.clear_recent_question)) },
+            confirmButton = { TextButton(onClick = { clearing = false; onClearRecent() }, modifier = Modifier.testTag("clear-recent-confirm")) { Text(stringResource(R.string.clear_recent)) } },
+            dismissButton = { TextButton(onClick = { clearing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -91,9 +105,14 @@ fun LauncherScreen(
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("launcher-more")) {
-                            Icon(androidx.compose.material.icons.Icons.Default.MoreVert, stringResource(R.string.more))
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.more))
                         }
                         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (recent.isNotEmpty()) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.clear_recent)) },
+                                onClick = { menu = false; clearing = true },
+                                modifier = Modifier.testTag("clear-recent"),
+                            )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(stringResource(R.string.about_licences)) },
                                 onClick = { menu = false; licences = true },
@@ -197,7 +216,7 @@ private fun RecentRow(entry: RecentFile, thumbnail: (RecentFile) -> File?, onOpe
             )
         }
         IconButton(onClick = { onRemove(entry) }, modifier = Modifier.testTag("remove:${entry.name}")) {
-            Icon(androidx.compose.material.icons.Icons.Default.Close, stringResource(R.string.remove_from_list))
+            Icon(Icons.Default.Close, stringResource(R.string.remove_from_list))
         }
     }
 }
@@ -216,7 +235,6 @@ fun PasswordDialog(name: String, wrong: Boolean, onSubmit: (String) -> Unit, onC
     var password by remember { mutableStateOf("") }
     var shown by remember { mutableStateOf(false) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancel,
         modifier = Modifier.testTag("password-dialog"),
@@ -244,6 +262,8 @@ fun PasswordDialog(name: String, wrong: Boolean, onSubmit: (String) -> Unit, onC
                     },
                     modifier = Modifier.padding(top = 8.dp).focusRequester(focus).testTag("password-field"),
                 )
+                // Here, not beside `remember`: the dialog's content composes in its own window, after the caller's effects run.
+                androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
             }
         },
         confirmButton = { TextButton(onClick = { onSubmit(password) }) { Text(stringResource(R.string.open)) } },
