@@ -1,5 +1,6 @@
 package com.pagepatch.crash
 
+import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,6 +51,29 @@ class CrashTest {
         rule.onNodeWithText("java.lang.IllegalStateException: boom in the editor").assertExists()
         rule.onNodeWithTag("crash-report").assertExists()
         assertFalse("seen once, a normal start opens the app again", CrashHandler.hasPending(context))
+    }
+
+    @Test
+    fun aFileSentWhileACrashIsPendingGoesThroughTheCrashScreenAndOpensOnClose() {
+        File(context.filesDir, "crash_pending.txt").writeText("PagePatch\n\njava.lang.IllegalStateException: boom")
+        val uri = android.net.Uri.parse("content://files.example/doc.pdf")
+        val sent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val main = Robolectric.buildActivity(MainActivity::class.java, sent).setup().get()
+        assertTrue(main.isFinishing)
+        val toCrash = shadowOf(main).nextStartedActivity
+        assertEquals(CrashActivity::class.java.name, toCrash.component!!.className)
+        assertEquals(uri, toCrash.data)
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, toCrash.flags)
+
+        Robolectric.buildActivity(CrashActivity::class.java, toCrash).setup()
+        rule.onNodeWithText("Close and open the file").assertExists()
+        val back = CrashActivity.passOn(toCrash, context, MainActivity::class.java)
+        assertEquals(MainActivity::class.java.name, back.component!!.className)
+        assertEquals(Intent.ACTION_VIEW, back.action)
+        assertEquals(uri, back.data)
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, back.flags)
+        // A launcher start carries nothing on.
+        assertEquals(null, CrashActivity.passOn(Intent(Intent.ACTION_MAIN), context, MainActivity::class.java).data)
     }
 
     private fun marker(dir: File, n: Int, key: String) = File(dir, "pdf_guard/$n-1.open").apply { parentFile!!.mkdirs(); writeText(key) }

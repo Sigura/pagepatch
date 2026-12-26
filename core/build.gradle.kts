@@ -22,5 +22,7 @@ dependencies {
 
 tasks.test {
     systemProperty("pagepatch.root", rootDir.absolutePath)
+    // An optional folder of PDFs for CorpusTest: ./gradlew :core:test -Dpagepatch.corpus=/path/to/pdfs
+    providers.systemProperty("pagepatch.corpus").orNull?.let { systemProperty("pagepatch.corpus", it) }
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

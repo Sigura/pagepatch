@@ -82,6 +82,7 @@ class AccessibilityTest {
     private fun launcherAndLicences(size: String) {
         launcher()
         assertAccessible(rule, "launcher $size")
+        rule.onNodeWithTag("launcher-more").performClick()
         rule.onNodeWithTag("licences").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("licence:Arimo").fetchSemanticsNodes().isNotEmpty() }
         assertAccessible(rule, "licences $size")
@@ -102,7 +103,7 @@ class AccessibilityTest {
 
     private fun editMode(size: String) {
         val uri = "content://test/latin-standard14"
-        val files = FakeFiles().apply { writable.add(uri) }
+        val files = FakeFiles()
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-a11y-edit", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(FakeOpener(bars = false), files, recent, scope = scope)
         app.open(Source(uri, "latin-standard14.pdf", writable = true))

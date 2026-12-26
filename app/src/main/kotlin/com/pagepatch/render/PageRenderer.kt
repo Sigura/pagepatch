@@ -26,6 +26,9 @@ inline fun <T> renderOrNull(what: String, block: () -> T): T? = try {
 interface PageRenderer : Closeable {
     val pageCount: Int
 
+    /** Width and height of a page in points, rotated and cropped as [render] draws it. */
+    fun pageSize(pageIndex: Int): Pair<Double, Double>
+
     /**
      * The whole page in a new `width`×`height` ARGB bitmap, white under the page. The page is scaled to fill the
      * bitmap, rotated by its /Rotate and cropped to its crop box, the frame of core's `pageToPixels`.
@@ -57,6 +60,10 @@ class PdfPageRenderer(file: File) : PageRenderer {
     }
 
     override val pageCount: Int get() = renderer.pageCount
+
+    @Synchronized
+    override fun pageSize(pageIndex: Int): Pair<Double, Double> =
+        renderer.openPage(pageIndex).use { it.width.toDouble() to it.height.toDouble() }
 
     @Synchronized
     override fun render(pageIndex: Int, width: Int, height: Int): Bitmap {

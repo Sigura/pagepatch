@@ -151,6 +151,22 @@ class IntentTest {
         waitUntil("the added file") { (a.app.screen as? Screen.Merge)?.state?.let { !it.busy && it.sources.size == 3 } == true }
     }
 
+    @Test fun theIconShortcutsOpenThePickersAndListTheLastFiles() {
+        val open = start(Intent(com.pagepatch.document.ACTION_OPEN_FILE))
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, shadowOf(open).nextStartedActivityForResult.intent.action)
+        val merge = start(Intent(com.pagepatch.document.ACTION_MERGE))
+        val picked = shadowOf(merge).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, picked.action)
+        assertTrue("several files", picked.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+
+        val shortcuts = context.getSystemService(android.content.pm.ShortcutManager::class.java)
+        val file = uri("docs/labelled.pdf")
+        context.contentResolver.takePersistableUriPermission(file, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        viewerOf(start(Intent(Intent.ACTION_VIEW).setDataAndType(file, "application/pdf")))
+        waitUntil("the file's shortcut") { shortcuts.dynamicShortcuts.any { it.intent?.data == file } }
+        assertEquals("labelled.pdf", shortcuts.dynamicShortcuts.first { it.intent?.data == file }.shortLabel)
+    }
+
     @Test fun theLauncherIntentShowsTheLauncher() {
         val a = start(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
         assertEquals(Screen.Launcher, a.app.screen)

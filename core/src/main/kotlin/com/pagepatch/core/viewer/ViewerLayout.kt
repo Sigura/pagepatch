@@ -19,13 +19,25 @@ class PageGeometry(val view: Rect, val rotate: Int) {
     }
 }
 
+/**
+ * The zoom of [ContinuousLayout] at which page `pageIndex` fits the viewport whole, gaps included. Zoom 1 fits the
+ * widest page's width (`columns` of them side by side), so a page taller than the viewport fits below 1.
+ */
+fun fitPageZoom(pages: List<PageGeometry>, pageIndex: Int, viewportWidth: Double, viewportHeight: Double, gap: Double = 8.0, columns: Int = 1): Double {
+    val page = pages[pageIndex]
+    val room = viewportWidth - (columns + 1) * gap
+    val scale = minOf(room / (columns * page.width), (viewportHeight - 2 * gap) / page.height)
+    return scale * columns * pages.maxOf { it.width } / room
+}
+
 /** A point in a page's user space. */
 class PagePoint(val pageIndex: Int, val x: Double, val y: Double)
 
 /**
  * Pages stacked vertically for continuous scrolling, in pixels: one scale for all pages, `zoom` 1 fitting the
  * widest page to `viewportWidth`, and `gap` pixels between pages and around them. `order` lists the page
- * indices top to bottom (edit mode's display order); a page left out is not shown.
+ * indices top to bottom (edit mode's display order); a page left out is not shown. With `columns` 2, pages go
+ * in rows of two, left to right, each centred in a column as wide as the widest page; zoom 1 fits a row.
  */
 class ContinuousLayout(
     private val pages: List<PageGeometry>,
@@ -34,18 +46,27 @@ class ContinuousLayout(
     zoom: Double = 1.0,
     val gap: Double = 8.0,
     order: List<Int>? = null,
+    val columns: Int = 1,
 ) {
-    val scale: Double = zoom * (viewportWidth - 2 * gap) / (pages.maxOfOrNull { it.width } ?: 1.0)
+    val scale: Double = zoom * (viewportWidth - (columns + 1) * gap) / (columns * (pages.maxOfOrNull { it.width } ?: 1.0))
     private val shown: IntArray = order?.filter { it in pages.indices }?.distinct()?.toIntArray() ?: IntArray(pages.size) { it }
     private val slots = IntArray(pages.size) { -1 }.also { s -> shown.forEachIndexed { pos, k -> s[k] = pos } }
     private val tops = DoubleArray(pages.size)
+    private val lefts = DoubleArray(pages.size)
+    private val columnWidth = (pages.maxOfOrNull { it.width } ?: 0.0) * scale
     val totalHeight: Double
 
     init {
         var y = gap
-        for (k in shown) {
-            tops[k] = y
-            y += pages[k].height * scale + gap
+        for (row in shown.indices step columns) {
+            var rowHeight = 0.0
+            for (slot in row until minOf(row + columns, shown.size)) {
+                val k = shown[slot]
+                tops[k] = y
+                lefts[k] = gap + (slot - row) * (columnWidth + gap) + (columnWidth - width(k)) / 2
+                rowHeight = maxOf(rowHeight, height(k))
+            }
+            y += rowHeight + gap
         }
         totalHeight = y
         // Pages that are not shown sit below the end, so scrolling to one stops at the bottom.
@@ -95,10 +116,10 @@ class ContinuousLayout(
 
     fun scrollForHandle(fraction: Double): Double = fraction.coerceIn(0.0, 1.0) * maxScroll
 
-    /** Width of the document at this zoom: the widest page and a gap on each side. Narrower pages are centred. */
-    val contentWidth: Double = (pages.maxOfOrNull { it.width } ?: 0.0) * scale + 2 * gap
+    /** Width of the document at this zoom: a column per page of a row, each as wide as the widest page, and the gaps. */
+    val contentWidth: Double = columns * columnWidth + (columns + 1) * gap
 
-    fun left(pageIndex: Int): Double = (contentWidth - width(pageIndex)) / 2
+    fun left(pageIndex: Int): Double = lefts[pageIndex]
 
     /** User space of a page to the page's bitmap pixels at this layout's scale. */
     fun pageMatrix(pageIndex: Int) = pageToPixels(pages[pageIndex].view, pages[pageIndex].rotate.toDouble(), scale)
@@ -112,8 +133,9 @@ class ContinuousLayout(
     /** The page under a point in document pixels and the point in its user space; null in the gaps. */
     fun documentToPage(x: Double, y: Double): PagePoint? {
         if (shown.isEmpty()) return null
-        val i = shown[slotAt(y)]
-        if (x < left(i) || x > left(i) + width(i) || y < tops[i] || y > tops[i] + height(i)) return null
+        val row = slotAt(y)
+        val i = (row until minOf(row + columns, shown.size)).map { shown[it] }
+            .firstOrNull { x >= left(it) && x <= left(it) + width(it) && y >= tops[it] && y <= tops[it] + height(it) } ?: return null
         return documentToPage(x, y, i)
     }
 
@@ -174,15 +196,18 @@ class ContinuousLayout(
     /** The scroll handle is offered for 2 pages or more. */
     val hasScrollHandle: Boolean get() = shown.size >= 2
 
+    /** The first slot of the row at `y`. */
     private fun slotAt(y: Double): Int {
+        val rows = (shown.size + columns - 1) / columns
         var lo = 0
-        var hi = shown.size - 1
+        var hi = rows - 1
         while (lo < hi) {
             val mid = (lo + hi + 1) / 2
-            if (tops[shown[mid]] <= y) lo = mid else hi = mid - 1
+            if (tops[shown[mid * columns]] <= y) lo = mid else hi = mid - 1
         }
-        // In the gap below a page, the next page is the first one shown.
-        return if (lo + 1 < shown.size && y >= tops[shown[lo]] + height(shown[lo])) lo + 1 else lo
+        // In the gap below a row, the next row is the first one shown.
+        val rowHeight = (lo * columns until minOf(lo * columns + columns, shown.size)).maxOf { height(shown[it]) }
+        return (if (lo + 1 < rows && y >= tops[shown[lo * columns]] + rowHeight) lo + 1 else lo) * columns
     }
 }
 

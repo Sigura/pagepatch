@@ -64,7 +64,6 @@ class FormsUiTest {
 
     private fun editing(fixture: String = "forms", hasFields: Boolean = true): AppState {
         val uri = "content://test/$fixture"
-        files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-forms", Context.MODE_PRIVATE), { setOf(uri) })
         val app = testApp(FakeOpener(bars = false), files, recent, scope = CoroutineScope(Dispatchers.Unconfined))
         app.open(Source(uri, "$fixture.pdf", writable = true))

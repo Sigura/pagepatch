@@ -11,11 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,16 +82,44 @@ fun LauncherScreen(
     onRestore: (WorkspaceState) -> Unit = {},
     onDiscard: (WorkspaceState) -> Unit = {},
     onMerge: () -> Unit = {},
+    onClearRecent: () -> Unit = {},
 ) {
     var licences by remember { mutableStateOf(false) }
     if (licences) LicencesDialog { licences = false }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) {
+        AlertDialog(
+            onDismissRequest = { clearing = false },
+            modifier = Modifier.testTag("clear-recent-dialog"),
+            text = { Text(stringResource(R.string.clear_recent_question)) },
+            confirmButton = { TextButton(onClick = { clearing = false; onClearRecent() }, modifier = Modifier.testTag("clear-recent-confirm")) { Text(stringResource(R.string.clear_recent)) } },
+            dismissButton = { TextButton(onClick = { clearing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     TextButton(onClick = onMerge, modifier = Modifier.testTag("merge-pdfs")) { Text(stringResource(R.string.merge_title)) }
-                    TextButton(onClick = { licences = true }, modifier = Modifier.testTag("licences")) { Text(stringResource(R.string.licences)) }
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.testTag("launcher-more")) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.more))
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (recent.isNotEmpty()) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.clear_recent)) },
+                                onClick = { menu = false; clearing = true },
+                                modifier = Modifier.testTag("clear-recent"),
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.about_licences)) },
+                                onClick = { menu = false; licences = true },
+                                modifier = Modifier.testTag("licences"),
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -174,13 +208,16 @@ private fun RecentRow(entry: RecentFile, thumbnail: (RecentFile) -> File?, onOpe
         Column(Modifier.weight(1f)) {
             val color = if (entry.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             Text(entry.name, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val opened = remember(entry.openedAt) { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(entry.openedAt)) }
             Text(
-                if (entry.available) stringResource(R.string.recent_page, entry.lastPage + 1) else stringResource(R.string.recent_unavailable),
+                if (entry.available) stringResource(R.string.recent_page_opened, entry.lastPage + 1, opened) else stringResource(R.string.recent_unavailable),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (!entry.available) TextButton(onClick = { onRemove(entry) }) { Text(stringResource(R.string.remove)) }
+        IconButton(onClick = { onRemove(entry) }, modifier = Modifier.testTag("remove:${entry.name}")) {
+            Icon(Icons.Default.Close, stringResource(R.string.remove_from_list))
+        }
     }
 }
 
@@ -196,6 +233,8 @@ fun OpeningScreen(name: String, progress: Float?, onCancel: () -> Unit) {
 @Composable
 fun PasswordDialog(name: String, wrong: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
     var password by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     AlertDialog(
         onDismissRequest = onCancel,
         modifier = Modifier.testTag("password-dialog"),
@@ -210,10 +249,21 @@ fun PasswordDialog(name: String, wrong: Boolean, onSubmit: (String) -> Unit, onC
                     singleLine = true,
                     isError = wrong,
                     supportingText = if (wrong) ({ Text(stringResource(R.string.password_wrong)) }) else null,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.padding(top = 8.dp).testTag("password-field"),
+                    visualTransformation = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onSubmit(password) }),
+                    trailingIcon = {
+                        IconButton(onClick = { shown = !shown }, modifier = Modifier.testTag("password-show")) {
+                            Icon(
+                                androidx.compose.ui.res.painterResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                                stringResource(if (shown) R.string.password_hide else R.string.password_show),
+                            )
+                        }
+                    },
+                    modifier = Modifier.padding(top = 8.dp).focusRequester(focus).testTag("password-field"),
                 )
+                // Here, not beside `remember`: the dialog's content composes in its own window, after the caller's effects run.
+                androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
             }
         },
         confirmButton = { TextButton(onClick = { onSubmit(password) }) { Text(stringResource(R.string.open)) } },
@@ -283,7 +333,7 @@ private fun LicencesDialog(onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize().testTag("licences-screen")) {
             Column {
                 TopAppBar(
-                    title = { Text(open?.name ?: stringResource(R.string.licences)) },
+                    title = { Text(open?.name ?: stringResource(R.string.about_licences)) },
                     navigationIcon = {
                         TextButton(onClick = { if (open != null) open = null else onClose() }, modifier = Modifier.testTag("licences-back")) { Text(stringResource(R.string.back)) }
                     },
@@ -297,6 +347,10 @@ private fun LicencesDialog(onClose: () -> Unit) {
                     )
                 } else {
                     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("licences-list")) {
+                        item(key = "version") {
+                            val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+                            Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp).testTag("about-version"))
+                        }
                         items(list.orEmpty(), key = { it.name }) { n ->
                             Column(Modifier.fillMaxWidth().clickable { open = n }.padding(16.dp, 12.dp).testTag("licence:${n.name}")) {
                                 Text(n.name, style = MaterialTheme.typography.titleSmall)

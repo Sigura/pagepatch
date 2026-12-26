@@ -67,7 +67,7 @@ class Selection(val text: PageText, val anchor: Int, val focus: Int) {
     val range: TextRange by lazy { text.range(start, end) }
 }
 
-enum class Panel { NONE, OUTLINE, THUMBNAILS }
+enum class Panel { NONE, OUTLINE, THUMBNAILS, BOOKMARKS }
 
 enum class FindStatus { IDLE, SEARCHING, FOUND, NOT_FOUND }
 
@@ -82,7 +82,20 @@ class ViewerState(
     private val render: CoroutineDispatcher,
     private val initialPage: Int = 0,
     initialZoom: Double = 1.0,
+    bookmarks: List<Int> = emptyList(),
+    /** Stores the bookmarks after each change (the recent list, in the app). */
+    private val onBookmarks: (List<Int>) -> Unit = {},
 ) {
+    /** Bookmarked pages, by page index, in page order. */
+    var bookmarks by mutableStateOf(bookmarks.filter { it in 0 until document.pageCount }.distinct().sorted())
+        private set
+
+    fun toggleBookmark(pageIndex: Int = currentPage) {
+        bookmarks = if (pageIndex in bookmarks) bookmarks - pageIndex else (bookmarks + pageIndex).sorted()
+        onBookmarks(bookmarks)
+        if (bookmarks.isEmpty() && panel == Panel.BOOKMARKS) openPanel(Panel.NONE)
+    }
+
     /** The shown bytes; an edit replaces them and keeps the position, the zoom and the old bitmaps until new ones render. */
     var document by mutableStateOf(document)
         private set
@@ -101,8 +114,22 @@ class ViewerState(
     var displayOrder by mutableStateOf<List<Int>?>(null)
         private set
 
+    /** Two pages side by side (the viewer's menu, on windows from 840 dp); edit mode shows one column. */
+    var twoPages by mutableStateOf(false)
+        private set
+
     val layout: ContinuousLayout by derivedStateOf {
-        ContinuousLayout(document.geometry, max(viewportWidth, 1.0), max(viewportHeight, 1.0), zoom, order = displayOrder)
+        ContinuousLayout(document.geometry, max(viewportWidth, 1.0), max(viewportHeight, 1.0), zoom, order = displayOrder, columns = if (twoPages) 2 else 1)
+    }
+
+    /** Switches between one and two columns, keeping the page on screen and the zoom that fits a row. */
+    fun showTwoPages(on: Boolean) {
+        if (on == twoPages) return
+        val page = currentPage
+        twoPages = on
+        zoom = MIN_ZOOM
+        scrollX = 0.0
+        goToPage(page)
     }
     val currentPage: Int by derivedStateOf { layout.currentPage(scrollY) }
     val pageCount: Int get() = document.pageCount
@@ -144,6 +171,13 @@ class ViewerState(
     var message by mutableStateOf<Int?>(null)
         private set
 
+    fun say(message: Int) {
+        this.message = message
+    }
+
+    /** Only the renderer could read the file: there is no text to find or select. */
+    val viewOnly: Boolean get() = document.viewOnly != null
+
     var findOpen by mutableStateOf(false)
         private set
     var query by mutableStateOf("")
@@ -153,6 +187,10 @@ class ViewerState(
     var findStatus by mutableStateOf(FindStatus.IDLE)
         private set
     private var findJob: Job? = null
+    /** All matches of `query`, counted after its first hit; null until then. */
+    var matchCount by mutableStateOf<com.pagepatch.core.viewer.MatchCount?>(null)
+        private set
+    private var countJob: Job? = null
 
     var selection by mutableStateOf<Selection?>(null)
         private set
@@ -240,8 +278,13 @@ class ViewerState(
     /** Zooms by `factor` around a viewport point, which stays over the same spot of the page. */
     fun zoomBy(factor: Double, focusX: Double, focusY: Double) = setZoom(zoom * factor, focusX, focusY)
 
+    /** Zoom 1 fits the width; a page taller than the window can be zoomed out to fit it whole (Fit page). */
+    private val minZoom: Double
+        get() = if (viewportWidth <= 0.0 || pageCount == 0) MIN_ZOOM
+        else minOf(MIN_ZOOM, com.pagepatch.core.viewer.fitPageZoom(document.geometry, currentPage, viewportWidth, viewportHeight, columns = layout.columns))
+
     fun setZoom(value: Double, focusX: Double = viewportWidth / 2, focusY: Double = viewportHeight / 2) {
-        val z = value.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val z = value.coerceIn(minZoom, MAX_ZOOM)
         if (z == zoom) return
         val docX = scrollX + focusX
         val docY = scrollY + focusY
@@ -356,6 +399,39 @@ class ViewerState(
         }
     }
 
+    fun fitWidth() {
+        val page = currentPage
+        setZoom(MIN_ZOOM)
+        goToPage(page)
+    }
+
+    fun fitPage() {
+        if (viewportWidth <= 0.0 || pageCount == 0) return
+        val page = currentPage
+        setZoom(com.pagepatch.core.viewer.fitPageZoom(document.geometry, page, viewportWidth, viewportHeight, columns = layout.columns))
+        goToPage(page)
+    }
+
+    /** The open file's properties, read on the core thread; null while the dialog is closed. */
+    var properties by mutableStateOf<Properties?>(null)
+        private set
+
+    class Properties(val name: String, val pages: Int, val bytes: Long?, val widthPt: Double, val heightPt: Double, val pdf: com.pagepatch.core.viewer.DocumentProperties?)
+
+    fun showProperties() {
+        val d = document
+        val page = currentPage
+        scope.launch {
+            val pdf = if (d.viewOnly != null) null else withContext(core) { com.pagepatch.core.viewer.documentProperties(d.doc) }
+            val g = d.geometry[page]
+            properties = Properties(d.name, d.pageCount, d.fileSize, g.width, g.height, pdf)
+        }
+    }
+
+    fun closeProperties() {
+        properties = null
+    }
+
     fun showGoToPage(open: Boolean) {
         goToPageOpen = open
     }
@@ -386,6 +462,7 @@ class ViewerState(
     }
 
     fun openFind() {
+        if (viewOnly) return
         findOpen = true
         barsHidden = false
         barsRevealed = false
@@ -393,14 +470,15 @@ class ViewerState(
 
     fun closeFind() {
         findOpen = false
-        findJob?.cancel()
-        hit = null
-        findStatus = FindStatus.IDLE
+        updateQuery(query)
     }
 
     fun updateQuery(q: String) {
         query = q
         findJob?.cancel()
+        countJob?.cancel()
+        countJob = null
+        matchCount = null
         hit = null
         findStatus = FindStatus.IDLE
     }
@@ -419,6 +497,11 @@ class ViewerState(
             hit = found
             findStatus = if (found == null) FindStatus.NOT_FOUND else FindStatus.FOUND
             if (found != null) reveal(found.pageIndex, found.range.quads)
+            // Counting reads every page; past the text cache's size it would evict the pages find and selection use.
+            if (found != null && countJob == null && pageCount <= COUNT_MAX_PAGES) countJob = scope.launch {
+                val counting = coroutineContext.job
+                matchCount = withContext(core) { document.text.countMatches(q) { if (!counting.isActive) throw CancellationException() } }
+            }
         }
     }
 
@@ -446,13 +529,17 @@ class ViewerState(
         contextMenu = null
     }
 
-    fun longPress(x: Double, y: Double) {
+    /** `onSelected` runs once a word is selected: the screen's haptic tick. */
+    fun longPress(x: Double, y: Double, onSelected: () -> Unit = {}) {
+        if (viewOnly) return
         val p = layout.documentToPage(scrollX + x, scrollY + y) ?: return
         scope.launch {
             val text = withContext(core) { document.text.page(p.pageIndex) }
             val offset = text.offsetAt(p.x, p.y) ?: return@launch
             val word = text.wordAt(offset)
-            if (!word.isEmpty()) selection = Selection(text, word.first, word.last + 1)
+            if (word.isEmpty()) return@launch
+            selection = Selection(text, word.first, word.last + 1)
+            onSelected()
         }
     }
 
@@ -672,6 +759,8 @@ class ViewerState(
 
     companion object {
         const val MIN_ZOOM = 1.0
+        /** Find says "3 of 12" in documents up to this many pages (DocumentText's cache). */
+        const val COUNT_MAX_PAGES = 32
         const val MAX_ZOOM = 8.0
         /** About 64 MB of ARGB pixels per page bitmap. */
         const val MAX_PIXELS = 16_000_000.0

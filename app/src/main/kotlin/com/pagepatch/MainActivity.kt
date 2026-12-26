@@ -78,17 +78,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private val createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null) keepGrant(uri, write = true)
-        app.saveAs(uri?.toString(), uri?.let(::displayName))
+        if (uri == null) app.saveAs(null, null) else {
+            keepGrant(uri, write = true)
+            named(listOf(uri)) { app.saveAs(uri.toString(), it[0]) }
+        }
     }
 
     private val exportPdf = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null) keepGrant(uri, write = true)
-        app.exportTo(uri?.toString(), uri?.let(::displayName))
+        if (uri == null) app.exportTo(null, null) else {
+            keepGrant(uri, write = true)
+            named(listOf(uri)) { app.exportTo(uri.toString(), it[0]) }
+        }
     }
 
     private val exportZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        app.exportTo(uri?.toString(), uri?.let(::displayName))
+        if (uri == null) app.exportTo(null, null) else named(listOf(uri)) { app.exportTo(uri.toString(), it[0]) }
     }
 
     /** A PNG, GIF or JPEG signature for the Sign tool, read whole (they are small) off the main thread. */
@@ -137,15 +141,19 @@ class MainActivity : ComponentActivity() {
     private val mergePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
         uris.forEach { keepGrant(it, write = false) }
-        val sources = uris.map { Source(it.toString(), displayName(it)) }
-        if (addingToMerge) app.addToMerge(sources) else app.openMerge(sources, 0)
+        val adding = addingToMerge
+        named(uris) { names ->
+            val sources = uris.mapIndexed { i, u -> Source(u.toString(), names[i]) }
+            if (adding) app.addToMerge(sources) else app.openMerge(sources, 0)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A crash the screen couldn't show (the app was in the background) is shown now.
+        // A crash the screen couldn't show (the app was in the background) is shown now. A file sent with it goes
+        // along, and the crash screen opens it when it's closed.
         if (CrashHandler.hasPending(this)) {
-            startActivity(Intent(this, CrashActivity::class.java))
+            startActivity(CrashActivity.passOn(intent, this, CrashActivity::class.java))
             finish()
             return
         }
@@ -174,6 +182,7 @@ class MainActivity : ComponentActivity() {
             // Providers label fonts inconsistently, often as octet-stream; the file itself is checked when it's added.
             requestFontFile = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/font-sfnt", "application/octet-stream")) },
             addFont = fonts::add,
+            onRecentChanged = ::recentShortcuts,
         )
         val restore = savedInstanceState?.getString(KEY_WORKSPACE)
         if (restore != null) app.restore(restore) else handle(intent)
@@ -243,10 +252,27 @@ class MainActivity : ComponentActivity() {
             null -> {}
             is Incoming.Open -> {
                 keepGrant(incoming.uri, incoming.writable)
-                app.open(Source(incoming.uri.toString(), displayName(incoming.uri), incoming.mode, incoming.writable))
+                named(listOf(incoming.uri)) { app.open(Source(incoming.uri.toString(), it[0], incoming.mode)) }
             }
-            is Incoming.Merge -> app.openMerge(incoming.uris.map { Source(it.toString(), displayName(it)) }, incoming.skipped)
+            is Incoming.Merge -> named(incoming.uris) { names -> app.openMerge(incoming.uris.mapIndexed { i, u -> Source(u.toString(), names[i]) }, incoming.skipped) }
+            Incoming.PickFile -> picker.launch(arrayOf("application/pdf"))
+            Incoming.PickForMerge -> {
+                addingToMerge = false
+                mergePicker.launch(arrayOf("application/pdf"))
+            }
         }
+    }
+
+    /** The app icon's long-press menu lists the last two files that can still be opened, after Open file and Merge & Pages. */
+    private fun recentShortcuts(recent: List<com.pagepatch.recent.RecentFile>) {
+        val shortcuts = recent.filter { it.available }.take(2).mapIndexed { i, r ->
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "recent-$i")
+                .setShortLabel(r.name)
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.drawable.ic_shortcut_file))
+                .setIntent(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.uri), "application/pdf").setClass(this, MainActivity::class.java))
+                .build()
+        }
+        androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
     }
 
     /** PDFs dragged onto the window from another app (DeX, desktop windowing, split screen). */
@@ -269,13 +295,18 @@ class MainActivity : ComponentActivity() {
         // The clip's own types (often text/uri-list) only count when they say PDF; otherwise the path decides.
         val pdfs = uris.filter { isPdf(typeOf(it) ?: described.firstOrNull { d -> d == "application/pdf" }, it) }
         if (pdfs.isEmpty()) return false
-        app.receive(pdfs.map { Source(it.toString(), displayName(it)) })
+        named(pdfs) { names -> app.receive(pdfs.mapIndexed { i, u -> Source(u.toString(), names[i]) }) }
         return true
     }
 
     private fun openPicked(uri: Uri) {
         keepGrant(uri, write = true)
-        app.open(Source(uri.toString(), displayName(uri)))
+        named(listOf(uri)) { app.open(Source(uri.toString(), it[0])) }
+    }
+
+    /** The files' names, asked of their providers off the main thread (each is a query), then `then` on it. */
+    private fun named(uris: List<Uri>, then: (List<String>) -> Unit) {
+        scope.launch { then(withContext(Dispatchers.IO) { uris.map(::displayName) }) }
     }
 
     /** Keeps the grant across restarts when the provider allows it; otherwise the file opens now and its recent entry lapses. */
@@ -324,18 +355,11 @@ class MainActivity : ComponentActivity() {
         override fun openInput(uri: String) = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("The provider returned no data")
 
         override fun openOutput(uri: String) = contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: throw IOException("The provider gave nothing to write to")
-
-        override fun canWrite(uri: String): Boolean {
-            val u = Uri.parse(uri)
-            if (u.scheme == "file") return u.path?.let { File(it).canWrite() } == true
-            // A temporary grant comes with the intent's flags (Source.writable); a lasting one is persisted.
-            return contentResolver.persistedUriPermissions.any { it.uri == u && it.isWritePermission }
-        }
     }
 
     private fun shareFile(file: File, name: String) {
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val send = Intent(Intent.ACTION_SEND).setType(if (file.extension == "png") "image/png" else "application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, getString(R.string.share_with)))
     }
 
@@ -367,7 +391,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Light or dark as the system is, in the wallpaper's colours on Android 12 and later. */
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(), content = content)
+    val dark = isSystemInDarkTheme()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val colors = when {
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
+            if (dark) androidx.compose.material3.dynamicDarkColorScheme(context) else androidx.compose.material3.dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }

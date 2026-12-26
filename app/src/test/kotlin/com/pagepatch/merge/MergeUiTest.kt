@@ -77,7 +77,7 @@ class MergeUiTest {
     private fun export(app: AppState, uri: String): ByteArray {
         app.exportTo(uri, uri.substringAfterLast('/'))
         rule.waitUntil(10_000) { !app.merge.busy }
-        assertEquals(emptyList<String>(), app.merge.errors.toList())
+        assertEquals(emptyList<String>(), app.merge.errors.map { it.text(RuntimeEnvironment.getApplication()) })
         return files.content.getValue(uri)
     }
 

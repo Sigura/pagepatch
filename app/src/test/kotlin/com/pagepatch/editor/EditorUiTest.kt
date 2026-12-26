@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * The M5 gate: edit mode driven by touch at 360×800 dp on latin-standard14, saved over a writable URI, with the
+ * The M5 gate: edit mode driven by touch at 360×800 dp on latin-standard14, saved over a file the app wrote, with the
  * saved bytes compared to the golden edit the same ops make. Pages are rendered white (no fake text bars), as the
  * margins around the boxes are on a real page, so the fill detection finds no background, as on the web.
  */
@@ -70,10 +72,14 @@ class EditorUiTest {
 
     private var fontRequests = 0
 
+    private val shared = ArrayList<String>()
+
     private fun editing(): AppState {
-        files.writable.add(uri)
         val recent = RecentFiles(RuntimeEnvironment.getApplication().getSharedPreferences("recent-edit", Context.MODE_PRIVATE), { setOf(uri) })
-        val app = testApp(opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined), requestFontFile = { fontRequests++ })
+        val app = testApp(
+            opener, files, recent, scope = CoroutineScope(Dispatchers.Unconfined), requestFontFile = { fontRequests++ },
+            share = { _, name -> shared.add(name) }, shareDir = java.nio.file.Files.createTempDirectory("share").toFile(),
+        )
         app.open(Source(uri, "latin-standard14.pdf", writable = true))
         rule.setContent { AppTheme { App(app, onOpenPicker = {}, onOpenUrl = {}, onCopy = {}) } }
         rule.onNodeWithTag("edit").performClick()
@@ -122,6 +128,19 @@ class EditorUiTest {
     }
 
     private fun capture(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+
+    @Test
+    fun aSaveSaysWhichFileItWroteAndTheMenuSharesTheDocument() {
+        val app = editing()
+        val box = app.pages!![0].textBoxes[0]
+        app.edit(com.pagepatch.core.json.Json.parse("""{"type":"replaceText","elementId":"${box.id}","text":"Saved text"}"""))
+        save(app)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Saved latin-standard14.pdf").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("edit-more").performClick()
+        rule.onNodeWithTag("edit-share").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("latin-standard14.pdf"), shared)
+    }
 
     @Test
     fun aTapSelectsASecondTapEditsAndDoneAppliesTheNewText() {

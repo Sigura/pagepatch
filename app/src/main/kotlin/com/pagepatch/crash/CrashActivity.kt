@@ -69,7 +69,11 @@ class CrashActivity : ComponentActivity() {
                 OutlinedButton(onClick = { CrashHandler.clearCaches(this@CrashActivity); restart() }) { Text(stringResource(R.string.crash_clear)) }
                 TextButton(onClick = { share(report) }) { Text(stringResource(R.string.share)) }
                 TextButton(onClick = { copy(report) }) { Text(stringResource(R.string.crash_copy)) }
-                TextButton(onClick = ::quit) { Text(stringResource(R.string.close)) }
+                if (intent.isSentFile()) {
+                    TextButton(onClick = ::restart) { Text(stringResource(R.string.crash_close_open)) }
+                } else {
+                    TextButton(onClick = ::quit) { Text(stringResource(R.string.close)) }
+                }
             }
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().weight(1f)) {
                 Text(
@@ -96,7 +100,7 @@ class CrashActivity : ComponentActivity() {
     }
 
     private fun restart() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        startActivity(passOn(intent, this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         quit()
     }
 
@@ -104,5 +108,21 @@ class CrashActivity : ComponentActivity() {
         finishAndRemoveTask()
         Process.killProcess(Process.myPid())
         exitProcess(0)
+    }
+
+    companion object {
+        private const val GRANTS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+
+        /** An "Open with" or share, not the launcher's start. */
+        private fun Intent.isSentFile() = action != null && action != Intent.ACTION_MAIN
+
+        /**
+         * `sent` aimed at `target`, when it carries a file sent to the app; else a plain start of `target`. The copy
+         * keeps the data, clip and grant flags: a temporary grant belongs to the activity that received it, and is
+         * handed on only by starting the next one with the same flags. MainActivity sends a file that arrives while a
+         * crash is pending to the crash screen this way, and the crash screen sends it back on Restart or Close.
+         */
+        fun passOn(sent: Intent?, context: android.content.Context, target: Class<*>): Intent =
+            if (sent != null && sent.isSentFile()) Intent(sent).setClass(context, target).setFlags(sent.flags and GRANTS) else Intent(context, target)
     }
 }

@@ -123,7 +123,9 @@ Each filter also matches `content:` and `file:` URIs whose path ends in `.pdf` w
 ## Saving rules
 
 - A shared URI's read grant ends with the activity. On receipt the bytes are copied to app-private storage off the main thread, with progress and Cancel. Everything reads the private copy.
-- Save overwrites the source only when the URI came with write permission and the write succeeds. The original bytes are kept until the write is confirmed; if it fails, they are written back and the user is told. Otherwise Save opens the system "create document" dialog with `<name>-edited.pdf`.
+- Save never overwrites the file that was opened, even when the sending app gave write permission. The first Save opens the system "create document" dialog with `<name>-edited.pdf`. The document is then that new file, and later Saves overwrite it. Before each later Save, the new file's previous bytes are kept until the write is confirmed. If the write fails, they are written back and the user is told. A file saved here and opened again from the recent list counts as opened: its first Save asks again. A file Merge & Pages has just exported is the app's own, and Save overwrites it (owner, 2026-12-26).
+- Save, Share and Print run one at a time: while one is writing, the others can't start.
+- After a successful save, a snackbar says "Saved <name>".
 - Share sends the edited file through a FileProvider.
 - The saved file is what the web version's *Download* produces: `arrangePages` applied, an incremental update otherwise.
 - The top bar shows an unsaved-changes mark. Back, a new intent, and opening a recent file while there are unsaved changes ask: Save, Discard, Cancel.
@@ -312,7 +314,7 @@ Gate: as M13's on `xfa-extras`: every field's and draw's page, box (within 0.5 p
 - [ ] Pinch and double-tap zoom feel and sharpness at 400 %; text selection handles; the copy menu.
 - [ ] Rotation, fold and unfold, split screen, DeX and desktop windowing keep the document, mode, page and zoom.
 - [ ] Share and "Open with" from Media Viewer, Files, Gmail and Chrome; `ACTION_SEND_MULTIPLE` from Files keeps the order.
-- [ ] Overwrite on save from Files (writable grant), and the dialog for Gmail (read-only).
+- [ ] Save of a file from Files (writable grant) and from Gmail (read-only) both open the create-document dialog; a second Save overwrites the new file.
 - [ ] Process death with unsaved edits ("Don't keep activities", `adb shell am kill`) restores the document.
 - [ ] System fonts are readable, OEM fonts show their licence, a CJK character in new text falls back to a system Noto CJK face.
 - [ ] The on-screen keyboard never covers the edited text in portrait, landscape and floating keyboard modes.

@@ -35,6 +35,8 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -155,15 +157,38 @@ fun ViewerScreen(
     unsaved: Boolean = false,
     onSave: () -> Unit = {},
     onShare: () -> Unit = {},
+    /** The page on screen as a picture to the share sheet. */
+    onSharePage: () -> Unit = {},
     /** The system print dialog for the document as Save would write it (Ctrl+P). */
     onPrint: () -> Unit = {},
     /** Opens edit mode; null where the document can't be edited. */
     onEdit: (() -> Unit)? = null,
     /** Edit mode: the app state with the ops, the editor, the installed fonts, and the way back to viewing. */
     edit: EditMode? = null,
+    /** Save, Share or Print is running: the others are off until it ends. */
+    writing: Boolean = false,
+    /** The file a save has just written, said once in a snackbar. */
+    savedName: String? = null,
+    onSavedShown: () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     val snackbar = remember { SnackbarHostState() }
+    // Two columns are for wide windows: a window made narrower goes back to one.
+    val wide = com.pagepatch.editor.expandedWindow
+    LaunchedEffect(wide) { if (!wide) state.showTwoPages(false) }
+    // Reading a page takes longer than the screen timeout.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val savedText = savedName?.let { stringResource(R.string.saved_as, it) }
+    LaunchedEffect(savedText) {
+        if (savedText != null) {
+            snackbar.showSnackbar(savedText)
+            onSavedShown()
+        }
+    }
     val messageText = state.message?.let { stringResource(it) }
     LaunchedEffect(messageText) {
         if (messageText != null) {
@@ -222,7 +247,7 @@ fun ViewerScreen(
                 EditTopBar(edit.app, state, edit.onDone)
                 if (expanded) EditToolbar(edit.editor)
             } else {
-                if (state.showBars) ViewerTopBar(state, onClose, unsaved, onSave, onShare, onPrint, onEdit)
+                if (state.showBars) ViewerTopBar(state, onClose, unsaved, writing, onSave, onShare, onPrint, onEdit, onSharePage)
                 if (state.findOpen) FindBar(state)
             }
         }
@@ -254,6 +279,7 @@ fun ViewerScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
     }
     if (state.goToPageOpen) GoToPageDialog(state)
+    state.properties?.let { PropertiesDialog(it, state::closeProperties) }
     state.contextMenu?.let { at ->
         // Viewport pixels: in the viewer the pages fill the screen.
         Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
@@ -354,6 +380,7 @@ class EditMode(val app: AppState, val editor: EditorState, val fonts: List<FontF
 
 @Composable
 private fun Pages(state: ViewerState, editor: EditorState?) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scroll = rememberScrollableState { d -> state.scrollBy(0.0, d.toDouble()).second.toFloat() }
     val pan = rememberScrollableState { d -> state.scrollBy(d.toDouble(), 0.0).first.toFloat() }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
@@ -374,7 +401,7 @@ private fun Pages(state: ViewerState, editor: EditorState?) {
                 detectTapGestures(
                     onTap = { if (editor != null) editor.tap(state, it.x.toDouble(), it.y.toDouble()) else state.tap(it.x.toDouble(), it.y.toDouble()) },
                     onDoubleTap = { if (editor?.doubleTap(state, it.x.toDouble(), it.y.toDouble()) != true) state.doubleTap(it.x.toDouble(), it.y.toDouble()) },
-                    onLongPress = { if (editor != null) editor.longPress(state, it.x.toDouble(), it.y.toDouble()) else state.longPress(it.x.toDouble(), it.y.toDouble()) },
+                    onLongPress = { if (editor != null) editor.longPress(state, it.x.toDouble(), it.y.toDouble()) else state.longPress(it.x.toDouble(), it.y.toDouble()) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) } },
                 )
             },
     ) {
@@ -543,7 +570,7 @@ private fun ScrollHandle(state: ViewerState, topPx: Int, modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, onSave: () -> Unit, onShare: () -> Unit, onPrint: () -> Unit, onEdit: (() -> Unit)?) {
+private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, writing: Boolean, onSave: () -> Unit, onShare: () -> Unit, onPrint: () -> Unit, onEdit: (() -> Unit)?, onSharePage: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         modifier = Modifier.testTag("top-bar"),
@@ -564,18 +591,35 @@ private fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boole
         },
         actions = {
             if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.testTag("edit")) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) }
-            IconButton(onClick = state::openFind) { Icon(Icons.Default.Search, stringResource(R.string.find)) }
+            if (!state.viewOnly) IconButton(onClick = state::openFind, modifier = Modifier.testTag("find")) { Icon(Icons.Default.Search, stringResource(R.string.find)) }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("viewer-more")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (unsaved) DropdownMenuItem(text = { Text(stringResource(R.string.save)) }, onClick = { menu = false; onSave() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, modifier = Modifier.testTag("menu-print"))
+                    if (unsaved) DropdownMenuItem(text = { Text(stringResource(R.string.save)) }, onClick = { menu = false; onSave() }, enabled = !writing)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() }, enabled = !writing)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.share_page)) }, onClick = { menu = false; onSharePage() }, enabled = !writing, modifier = Modifier.testTag("menu-share-page"))
+                    if (!state.viewOnly) DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; onPrint() }, enabled = !writing, modifier = Modifier.testTag("menu-print"))
                     DropdownMenuItem(text = { Text(stringResource(R.string.go_to_page)) }, onClick = { menu = false; state.showGoToPage(true) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.fit_width)) }, onClick = { menu = false; state.fitWidth() }, modifier = Modifier.testTag("menu-fit-width"))
+                    DropdownMenuItem(text = { Text(stringResource(R.string.fit_page)) }, onClick = { menu = false; state.fitPage() }, modifier = Modifier.testTag("menu-fit-page"))
+                    if (com.pagepatch.editor.expandedWindow) DropdownMenuItem(
+                        text = { Text(stringResource(if (state.twoPages) R.string.one_page else R.string.two_pages)) },
+                        onClick = { menu = false; state.showTwoPages(!state.twoPages) },
+                        modifier = Modifier.testTag("menu-two-pages"),
+                    )
+                    DropdownMenuItem(text = { Text(stringResource(R.string.properties)) }, onClick = { menu = false; state.showProperties() }, modifier = Modifier.testTag("menu-properties"))
                     if (!state.outline.isNullOrEmpty()) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.outline)) }, onClick = { menu = false; state.openPanel(Panel.OUTLINE) })
                     }
                     DropdownMenuItem(text = { Text(stringResource(R.string.thumbnails)) }, onClick = { menu = false; state.openPanel(Panel.THUMBNAILS) })
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (state.currentPage in state.bookmarks) R.string.bookmark_remove else R.string.bookmark_add)) },
+                        onClick = { menu = false; state.toggleBookmark() },
+                        modifier = Modifier.testTag("menu-bookmark"),
+                    )
+                    if (state.bookmarks.isNotEmpty()) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.bookmarks)) }, onClick = { menu = false; state.openPanel(Panel.BOOKMARKS) }, modifier = Modifier.testTag("menu-bookmarks"))
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.night_reading)) },
                         trailingIcon = { Checkbox(checked = state.night, onCheckedChange = null) },
@@ -604,6 +648,11 @@ private fun FindBar(state: ViewerState) {
                 supportingText = when (state.findStatus) {
                     FindStatus.NOT_FOUND -> ({ Text(stringResource(R.string.find_not_found)) })
                     FindStatus.SEARCHING -> ({ Text(stringResource(R.string.find_searching)) })
+                    FindStatus.FOUND -> {
+                        val count = state.matchCount
+                        val n = state.hit?.let { count?.numberOf(it) } ?: 0
+                        if (count != null && n > 0) ({ Text(stringResource(R.string.find_count, n, count.total), Modifier.testTag("find-count")) }) else null
+                    }
                     else -> null
                 },
                 modifier = Modifier.weight(1f).focusRequester(focus).testTag("find-field"),
@@ -633,7 +682,13 @@ private fun SidePanel(state: ViewerState, modifier: Modifier) {
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(if (state.panel == Panel.OUTLINE) R.string.outline else R.string.thumbnails),
+                    stringResource(
+                        when (state.panel) {
+                            Panel.OUTLINE -> R.string.outline
+                            Panel.BOOKMARKS -> R.string.bookmarks
+                            else -> R.string.thumbnails
+                        },
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f).padding(16.dp),
                 )
@@ -644,6 +699,7 @@ private fun SidePanel(state: ViewerState, modifier: Modifier) {
             when (state.panel) {
                 Panel.OUTLINE -> OutlineList(state, done)
                 Panel.THUMBNAILS -> Thumbnails(state, done)
+                Panel.BOOKMARKS -> BookmarkList(state, done)
                 Panel.NONE -> Unit
             }
         }
@@ -679,6 +735,23 @@ private fun OutlineList(state: ViewerState, done: () -> Unit) {
 }
 
 @Composable
+private fun BookmarkList(state: ViewerState, done: () -> Unit) {
+    LazyColumn(Modifier.testTag("bookmarks")) {
+        items(state.bookmarks, key = { it }) { page ->
+            val label = state.labels?.getOrNull(page)
+            val title = if (label != null && label != "${page + 1}") stringResource(R.string.bookmark_page_label, page + 1, label) else stringResource(R.string.page_n, page + 1)
+            Row(
+                Modifier.fillMaxWidth().clickable { state.goToPage(page); done() }.padding(start = 16.dp).testTag("bookmark:$page"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, Modifier.weight(1f).padding(vertical = 12.dp))
+                IconButton(onClick = { state.toggleBookmark(page) }) { Icon(Icons.Default.Close, stringResource(R.string.bookmark_remove)) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Thumbnails(state: ViewerState, done: () -> Unit) {
     val widthPx = with(LocalDensity.current) { 120.dp.roundToPx() }
     val grid = rememberLazyGridState(initialFirstVisibleItemIndex = state.currentPage)
@@ -697,6 +770,42 @@ private fun Thumbnails(state: ViewerState, done: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun PropertiesDialog(p: ViewerState.Properties, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val rows = buildList {
+        add(R.string.properties_file to p.name)
+        p.bytes?.let { add(R.string.properties_size to android.text.format.Formatter.formatFileSize(context, it)) }
+        add(R.string.properties_pages to p.pages.toString())
+        // Points are 1/72 inch: millimetres for most of the world, inches beside them.
+        add(R.string.properties_page_size to stringResource(R.string.properties_page_size_value, p.widthPt / 72 * 25.4, p.heightPt / 72 * 25.4, p.widthPt / 72, p.heightPt / 72))
+        p.pdf?.let { pdf ->
+            add(R.string.properties_version to pdf.pdfVersion)
+            pdf.title?.let { add(R.string.properties_title to it) }
+            pdf.author?.let { add(R.string.properties_author to it) }
+            pdf.subject?.let { add(R.string.properties_subject to it) }
+            pdf.creator?.let { add(R.string.properties_creator to it) }
+            pdf.producer?.let { add(R.string.properties_producer to it) }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        modifier = Modifier.testTag("properties"),
+        title = { Text(stringResource(R.string.properties)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((label, value) in rows) {
+                    Column {
+                        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

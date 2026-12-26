@@ -7,8 +7,10 @@ import com.pagepatch.core.loadPdf
 import com.pagepatch.core.model.analyzeDocument
 import com.pagepatch.core.pdf.PdfDocument
 import com.pagepatch.core.viewer.DocumentText
+import com.pagepatch.document.Mode
 import com.pagepatch.document.Workspaces
 import com.pagepatch.recent.RecentFiles
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,6 +56,45 @@ class AppStateTest {
         app.closeViewer()
         assertEquals(listOf("links.pdf", "labelled.pdf"), app.recentFiles.map { it.name })
         assertTrue(app.recentFiles.all { it.available })
+    }
+
+    @Test
+    fun bookmarksAreKeptForTheFileAndComeBackWhenItReopens() {
+        val app = app()
+        app.openFixture("labelled")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.toggleBookmark(2)
+        app.viewer.toggleBookmark(0)
+        assertEquals(listOf(0, 2), app.viewer.bookmarks)
+        app.closeViewer()
+        assertEquals(listOf(0, 2), app.recentFiles.single().bookmarks)
+        app.openFixture("labelled")
+        assertEquals(listOf(0, 2), app.viewer.bookmarks)
+        app.viewer.toggleBookmark(0)
+        assertEquals(listOf(2), app.viewer.bookmarks)
+        app.closeViewer()
+        app.openFixture("links")
+        assertTrue("another file has its own", app.viewer.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun thePageOnScreenIsSharedAsAPng() {
+        val shared = ArrayList<java.io.File>()
+        val app = testApp(files, FakeFiles(), RecentFiles(prefs, { granted.toSet() }), share = { f, _ -> shared.add(f) },
+            shareDir = java.nio.file.Files.createTempDirectory("share").toFile())
+        app.openFixture("labelled")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.goToPage(2)
+        app.sharePage()
+        val file = shared.single()
+        assertEquals("labelled-p3.png", file.name)
+        assertEquals(2, files.renderers.last().rendered.last())
+        val png = android.graphics.BitmapFactory.decodeFile(file.path)
+        val g = app.viewer.document.geometry[2]
+        val scale = 2048 / maxOf(g.width, g.height)
+        assertEquals("the longer side is 2048 px", 2048, maxOf(png.width, png.height))
+        assertEquals(Math.round(g.width * scale).toInt(), png.width)
+        assertFalse(app.writing)
     }
 
     @Test
@@ -111,16 +152,75 @@ class AppStateTest {
     }
 
     @Test
+    fun aFileOnlyTheRendererReadsOpensViewOnlyAndSaysWhy() {
+        var printed = 0
+        val app = testApp(FakeOpener(rendererPages = 2), FakeFiles(), RecentFiles(prefs, { granted.toSet() }), requestPrint = { _, _ -> printed++ })
+        app.open(Source("content://test/broken", "broken.pdf", Mode.EDIT))
+        val s = app.screen as Screen.Viewer
+        assertEquals("an edit request is shown for viewing", Mode.VIEW, s.mode)
+        assertEquals(2, s.state.pageCount)
+        assertTrue(s.state.viewOnly)
+        assertEquals(R.string.view_only_unreadable, s.state.message)
+        s.state.openFind()
+        assertFalse(s.state.findOpen)
+        app.print()
+        assertEquals(0, printed)
+
+        // The parser reads the file, but the renderer finds other pages: its pages are shown, view only.
+        val mismatch = testApp(FakeOpener(rendererPages = 9), FakeFiles(), RecentFiles(prefs, { granted.toSet() }))
+        mismatch.open(Source("content://test/labelled", "labelled.pdf"))
+        val m = mismatch.screen as Screen.Viewer
+        assertEquals(9, m.state.pageCount)
+        assertEquals(R.string.view_only_page_count, m.state.message)
+    }
+
+    @Test
+    fun aFileBrokenPastItsHeaderShowsAsDamagedInsteadOfClosingTheApp() {
+        // It parses, but its page tree is a number: reading the pages throws, which used to reach the crash handler.
+        val broken = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n42\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
+        val content = FakeFiles().apply { this.content["content://test/no-pages"] = broken.toByteArray() }
+        val app = testApp(files, content, RecentFiles(prefs, { granted.toSet() }))
+        app.open(Source("content://test/no-pages", "no-pages.pdf"))
+        assertEquals("no-pages.pdf", (app.screen as Screen.Damaged).name)
+    }
+
+    @Test
+    fun workspaceReadsAndDeletesWaitForTheIoThread() {
+        val queued = ArrayDeque<Runnable>()
+        val io = java.util.concurrent.Executor { queued.add(it) }.asCoroutineDispatcher()
+        fun drain() { while (queued.isNotEmpty()) queued.removeFirst().run() }
+        val workspaces = Workspaces(java.nio.file.Files.createTempDirectory("workspaces").toFile())
+        val app = testApp(files, FakeFiles(), RecentFiles(prefs, { granted.toSet() }), workspaces, io = io)
+        app.openFixture("labelled")
+        drain()
+        val id = app.workspaceId!!
+        assertTrue(workspaces.exists(id))
+        app.closeViewer()
+        assertTrue("not deleted on the calling thread", workspaces.exists(id))
+        drain()
+        assertFalse(workspaces.exists(id))
+
+        val kept = workspaces.newId()
+        workspaces.write(com.pagepatch.document.WorkspaceState(kept, "content://test/labelled", "labelled.pdf", false, Mode.VIEW, emptyList(), 0, 0, 1.0, now))
+        workspaces.copyOf(kept).writeBytes(Fixtures.bytes("labelled"))
+        app.restore(kept)
+        assertTrue("not read on the calling thread", app.screen is Screen.Opening)
+        drain()
+        assertTrue(app.screen is Screen.Viewer)
+    }
+
+    @Test
     fun aDamagedFileShowsAClearMessage() {
         val app = app()
         app.open(Source("content://test/broken", "broken.pdf"))
         val s = app.screen as Screen.Damaged
         assertEquals("broken.pdf", s.name)
-        assertTrue(s.reason, s.reason.contains("Not a PDF"))
+        val reason = s.reason.text(RuntimeEnvironment.getApplication())
+        assertTrue(reason, reason.contains("Not a PDF"))
         app.closeViewer()
         assertEquals(Screen.Launcher, app.screen)
         app.open(Source("content://test/gone", "gone.pdf"))
-        assertEquals("No such file", (app.screen as Screen.Damaged).reason)
+        assertEquals("No such file", (app.screen as Screen.Damaged).reason.text(RuntimeEnvironment.getApplication()))
         assertTrue("a file that failed to open is not listed", app.recentFiles.isEmpty())
     }
 

@@ -208,8 +208,10 @@ class ViewerStateTest {
         val at = text.text.indexOf("редактора")
         val q = text.range(at + 2, at + 3).quads[0].points
         val p = v.toViewport(0, (q[0] + q[2]) / 2, (q[1] + q[5]) / 2)
-        v.longPress(p[0], p[1])
+        var ticks = 0
+        v.longPress(p[0], p[1]) { ticks++ }
         assertEquals("редактора", v.selectedText)
+        assertEquals("one haptic tick for the selection", 1, ticks)
     }
 
     @Test

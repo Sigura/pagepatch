@@ -38,6 +38,8 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
     val regions = ArrayList<List<Int>>()
     var closed = false
 
+    override fun pageSize(pageIndex: Int) = 612.0 to 792.0
+
     override fun render(pageIndex: Int, width: Int, height: Int): Bitmap {
         check(!closed) { "render after close" }
         rendered.add(pageIndex)
@@ -61,12 +63,18 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
 
 /** A DocumentOpener whose renderer is a FakeRenderer; `renderers` keeps each one it made. `bars`: see FakeRenderer. */
 /** `fail`: pages whose render throws, as PdfRenderer does on a page it can't read or one too large for memory. */
-class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap()) {
+/** `rendererPages`: the renderer reads this many pages whatever the parser says, as PdfRenderer can on a damaged file. */
+class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap(), rendererPages: Int? = null) {
     val renderers = ArrayList<FakeRenderer>()
     private val dir: File = Files.createTempDirectory("pagepatch-test").toFile()
     val opener = DocumentOpener(dir) { file ->
         // The fake counts pages the way the real renderer would, from the private copy.
-        FakeRenderer(com.pagepatch.core.loadPdf(file.readBytes()).doc.pages().size, bars, fail).also { renderers.add(it) }
+        val pages = rendererPages ?: try {
+            com.pagepatch.core.loadPdf(file.readBytes()).doc.pages().size
+        } catch (e: com.pagepatch.core.PdfError) {
+            throw IOException("file not in PDF format")
+        }
+        FakeRenderer(pages, bars, fail).also { renderers.add(it) }
     }
 
     fun open(name: String, password: String? = null): ViewerDocument =
@@ -81,7 +89,6 @@ class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap()) {
  */
 class FakeFiles : UriAccess {
     val content = HashMap<String, ByteArray>()
-    val writable = HashSet<String>()
     var failAfter: Int? = null
     var writes = 0
 
@@ -111,8 +118,6 @@ class FakeFiles : UriAccess {
             }
         }
     }
-
-    override fun canWrite(uri: String) = uri in writable
 }
 
 /** An AppState on the test thread, with fake files and renderers and real workspaces in a temporary folder. */
@@ -124,19 +129,22 @@ fun testApp(
     scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
     requestSaveAs: (String) -> Unit = {},
     clock: () -> Long = System::currentTimeMillis,
+    io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
     requestExport: (String, Boolean) -> Unit = { _, _ -> },
     requestPrint: (String, android.print.PrintDocumentAdapter) -> Unit = { _, _ -> },
     signatureStore: com.pagepatch.editor.SignatureStore? = null,
     requestSignatureImage: () -> Unit = {},
     imageDecoder: com.pagepatch.core.edit.ImageDecoder? = null,
     requestFontFile: () -> Unit = {},
+    share: (File, String) -> Unit = { _, _ -> },
+    shareDir: File? = null,
     fonts: AppFonts = AppFonts(RuntimeEnvironment.getApplication().assets, Files.createTempDirectory("user-fonts").toFile(), File(Files.createTempDirectory("font-index").toFile(), "index.json"), 1) { emptyList() },
 ) = AppState(
     recent, opener.opener, files, workspaces, fonts,
-    scope, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined,
+    scope, io, Dispatchers.Unconfined, Dispatchers.Unconfined,
     requestSaveAs = requestSaveAs, requestExport = requestExport, clock = clock, requestPrint = requestPrint,
     signatureStore = signatureStore, requestSignatureImage = requestSignatureImage, imageDecoder = imageDecoder,
-    requestFontFile = requestFontFile, addFont = fonts::add,
+    requestFontFile = requestFontFile, addFont = fonts::add, share = share, shareDir = shareDir,
 )
 
 /** The app with FakeRenderer in place of PdfRenderer, which Robolectric doesn't have; every test runs with it (robolectric.properties). */

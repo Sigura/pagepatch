@@ -10,6 +10,4 @@ interface UriAccess {
     fun openInput(uri: String): InputStream
     /** Opens the file for writing from its start, truncating it. */
     fun openOutput(uri: String): OutputStream
-    /** The app holds a lasting write grant for the file (a temporary one comes with the intent). */
-    fun canWrite(uri: String): Boolean
 }

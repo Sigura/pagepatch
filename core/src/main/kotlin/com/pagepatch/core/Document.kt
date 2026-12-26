@@ -13,3 +13,10 @@ fun analyzePdf(bytes: ByteArray, password: String? = null, checkCancel: () -> Un
     val decryptedBytes = if (loaded.decrypted) loaded.doc.saveClassic() else null
     return PdfAnalysis(pages.size, pages, loaded.decrypted, decryptedBytes)
 }
+
+/**
+ * Empty pages of the given sizes in points, as the renderer reports them (rotated and cropped). The viewer lays out
+ * and navigates a file core can't parse with these, while the renderer draws the real pages: no text, no links.
+ */
+fun blankPages(sizes: List<Pair<Double, Double>>): com.pagepatch.core.pdf.PdfDocument =
+    createPdfDocument().also { doc -> sizes.forEach { (w, h) -> doc.addPage(w, h) } }

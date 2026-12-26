@@ -62,6 +62,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -78,13 +80,16 @@ sealed interface Screen {
     class Opening(val name: String, val progress: Float?) : Screen
     class Password(val name: String, val wrong: Boolean) : Screen
     /** `crashedKey`: the file crashed the renderer last time, and "Try again" forgets that (see PdfGuard). */
-    class Damaged(val name: String, val reason: String, val crashedKey: String? = null) : Screen
+    class Damaged(val name: String, val reason: UiText, val crashedKey: String? = null) : Screen
     class Viewer(val uri: String, val state: ViewerState, val mode: Mode) : Screen
     /** Merge & Pages with private copies of the files in the order received. */
     class Merge(val files: List<MergeFile>, val skipped: Int, val state: MergeState) : Screen
 }
 
-/** A file to open: from the picker, a recent entry or an intent. */
+/**
+ * A file to open: from the picker, a recent entry or an intent. `writable`: a file this app has just written (a Merge
+ * & Pages export), which Save may write again. A file from anywhere else is never overwritten.
+ */
 class Source(val uri: String, val name: String, val mode: Mode = Mode.VIEW, val writable: Boolean = false)
 
 /** What waits for an answer to "Save changes?": leaving the document, or opening other files. */
@@ -119,6 +124,8 @@ class AppState(
     /** Sends a file to other apps. */
     private val share: (file: File, name: String) -> Unit = { _, _ -> },
     private val shareDir: File? = null,
+    /** The recent list after each change: the app icon's shortcuts. */
+    private val onRecentChanged: (List<RecentFile>) -> Unit = {},
     /** An installed face as an Android typeface, for the font picker's samples. */
     val typeface: (FontFace) -> Typeface? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -148,6 +155,17 @@ class AppState(
         private set
     /** A short message for the user, as a string resource. */
     var notice by mutableStateOf<Int?>(null)
+        private set
+    /** The name of the file a save has just written, for the "Saved" snackbar. */
+    var savedName by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissSaved() {
+        savedName = null
+    }
+
+    /** Save, Share or Print is writing the document (or the save dialog is open): the others wait. */
+    var writing by mutableStateOf(false)
         private set
 
     fun dismissNotice() {
@@ -231,7 +249,7 @@ class AppState(
 
     fun discardRecoverable(id: String) {
         scope.launch {
-            withContext(io) { workspaces.delete(id) }
+            onWorkspaces { workspaces.delete(id) }
             refreshRecoverable()
         }
     }
@@ -243,12 +261,19 @@ class AppState(
 
     fun refreshRecent() {
         recentFiles = recent.list()
+        onRecentChanged(recentFiles)
     }
 
     fun thumbnail(entry: RecentFile): File? = recent.thumbnail(entry.uri)
 
     fun removeRecent(entry: RecentFile) {
         recent.remove(entry.uri)
+        refreshRecent()
+    }
+
+    /** Empties the launcher's list and its thumbnails; the files and any unsaved changes stay. */
+    fun clearRecent() {
+        recent.clear()
         refreshRecent()
     }
 
@@ -259,8 +284,7 @@ class AppState(
         opening = scope.launch {
             purge.join()
             val id = workspaces.newId()
-            val writable = source.writable || withContext(io) { files.canWrite(source.uri) }
-            val state = WorkspaceState(id, source.uri, source.name, writable, source.mode, emptyList(), 0, recent.find(source.uri)?.lastPage ?: 0, recent.find(source.uri)?.zoom ?: 1.0, clock())
+            val state = WorkspaceState(id, source.uri, source.name, source.writable, source.mode, emptyList(), 0, recent.find(source.uri)?.lastPage ?: 0, recent.find(source.uri)?.zoom ?: 1.0, clock())
             val copied = try {
                 withContext(io) {
                     workspaces.write(state)
@@ -272,12 +296,12 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, e.message ?: "The file could not be read")
+                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_unreadable))
                 return@launch
             } catch (e: SecurityException) {
                 // The grant was revoked between the pick and the read.
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, e.message ?: "The file is no longer accessible")
+                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_inaccessible))
                 return@launch
             }
             show(state, copied)
@@ -294,9 +318,13 @@ class AppState(
 
     /** Opens the workspace the activity saved: same file, mode, edits, page and zoom. */
     fun restore(id: String) {
-        val state = workspaces.read(id) ?: return
-        screen = Screen.Opening(state.name, null)
+        screen = Screen.Opening("", null)
         opening = scope.launch {
+            val state = withContext(io) { workspaces.read(id) } ?: run {
+                screen = Screen.Launcher
+                return@launch
+            }
+            screen = Screen.Opening(state.name, null)
             val source = withContext(io) { workspaces.copyOf(id).readBytes() }
             show(state, source)
         }
@@ -335,6 +363,7 @@ class AppState(
         fieldFallbacks = emptyList()
         busy = false
         password = null
+        savedName = null
         display(d)
     }
 
@@ -342,24 +371,39 @@ class AppState(
         val old = (screen as? Screen.Viewer)?.state
         var opened: com.pagepatch.document.ViewerDocument? = null
         val result = try {
-            withContext(core) { (prepare(d) ?: opener.open(d.state.name, shown(d), null)).also { opened = (it as? OpenResult.Opened)?.document } }
+            withContext(core) {
+                // A file core can't read goes to the opener as it is, which shows it view only if the renderer can.
+                val prepared = prepare(d)
+                val r = if (prepared is OpenResult.Damaged) opener.open(d.state.name, d.source, null, viewOnly = true) else prepared ?: opener.open(d.state.name, shown(d), null, viewOnly = true)
+                r.also { opened = (it as? OpenResult.Opened)?.document }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Left during a slow open: the document opened all the same, and its renderer and private copy are freed.
             opened?.let { doc -> CoroutineScope(render).launch { doc.close() } }
             throw e
+        } catch (e: RuntimeException) {
+            // The in-memory XFA form of a file core reads only in part.
+            OpenResult.Damaged(UiText.raw(e.message ?: e.toString()))
         }
         val next = when (val r = result) {
             OpenResult.NeedsPassword -> Screen.Password(d.state.name, wrong = false)
             OpenResult.WrongPassword -> Screen.Password(d.state.name, wrong = true)
             is OpenResult.Damaged -> Screen.Damaged(d.state.name, r.reason)
-            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, "", r.key)
+            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, UiText.raw(""), r.key)
             is OpenResult.Opened -> {
                 // Listed once it opened: a damaged file or a cancelled password prompt is not.
                 if (old == null) {
                     recent.opened(d.state.uri, d.state.name, clock(), r.document.pageCount)
+                    // The app icon's shortcuts follow the list.
+                    refreshRecent()
                     thumbnail(d.state.uri, r.document)
                 }
-                Screen.Viewer(d.state.uri, ViewerState(r.document, scope, core, render, page, zoom), d.state.mode)
+                if (r.document.viewOnly != null) d.state = d.state.copy(mode = Mode.VIEW)
+                val uri = d.state.uri
+                val marks = old?.bookmarks ?: recent.find(uri)?.bookmarks.orEmpty()
+                val v = ViewerState(r.document, scope, core, render, page, zoom, marks) { recent.setBookmarks(uri, it) }
+                r.document.viewOnly?.let { v.say(it) }
+                Screen.Viewer(uri, v, d.state.mode)
             }
         }
         old?.close()
@@ -379,7 +423,14 @@ class AppState(
      * Decrypts the source once its password is known, then applies the op list: a restored workspace comes back
      * with its edits. Returns the open result when the file can't be read yet.
      */
-    private fun prepare(d: Doc): OpenResult? {
+    private fun prepare(d: Doc): OpenResult? = try {
+        prepareOrThrow(d)
+    } catch (e: RuntimeException) {
+        if (e is CancellationException) throw e
+        OpenResult.Damaged(UiText.raw(e.message ?: e.toString()))
+    }
+
+    private fun prepareOrThrow(d: Doc): OpenResult? {
         if (d.base == null) {
             val loaded = try {
                 loadPdf(d.source, password)
@@ -387,7 +438,7 @@ class AppState(
                 return when (e.code) {
                     PdfError.Code.ENCRYPTED -> OpenResult.NeedsPassword
                     PdfError.Code.BAD_PASSWORD -> OpenResult.WrongPassword
-                    else -> OpenResult.Damaged(e.message ?: e.code.name)
+                    else -> OpenResult.Damaged(UiText.raw(e.message ?: e.code.name))
                 }
             }
             d.encrypted = loaded.decrypted
@@ -440,9 +491,11 @@ class AppState(
         val v = screen as? Screen.Viewer ?: return
         d.state = d.state.copy(mode = mode)
         screen = Screen.Viewer(v.uri, v.state, mode)
+        // The editor's overlays and page order assume one column.
+        if (mode == Mode.EDIT) v.state.showTwoPages(false)
         if (mode == Mode.EDIT) loadModels(d) else editor = EditorState(this, scope)
         val state = d.state
-        if (workspaces.exists(state.id)) scope.launch { withContext(io) { workspaces.write(state) } }
+        if (workspaces.exists(state.id)) scope.launch { onWorkspaces { workspaces.write(state) } }
     }
 
     /** The open document is a dynamic XFA form shown as its in-memory form: edit mode only fills it. */
@@ -458,21 +511,28 @@ class AppState(
         var scripts = 0
         var newlyInvalid: com.pagepatch.core.xfa.XfaInvalid? = null
         var form = false
-        val (read, sigs, had) = withContext(core) {
-            val file = loadPdf(bytes).doc
-            val wasInvalid = d.invalid.map { it.name }.toSet()
-            val view = shown(d)
-            form = d.view != null
-            if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
-            val now = if (form) loadPdf(view).doc else file
-            val info = com.pagepatch.core.forms.readFields(now)
-            xfaOnly = info.xfaOnly
-            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
-            val fs = info.fields
-            val ss = com.pagepatch.core.forms.signatureFields(now)
-            val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
-            val had = before?.let { com.pagepatch.core.forms.readFields(it).fields.isNotEmpty() || com.pagepatch.core.forms.signatureFields(it).isNotEmpty() }
-            Triple(fs, ss, had ?: (fs.isNotEmpty() || ss.isNotEmpty()))
+        val (read, sigs, had) = try {
+            withContext(core) {
+                val file = loadPdf(bytes).doc
+                val wasInvalid = d.invalid.map { it.name }.toSet()
+                val view = shown(d)
+                form = d.view != null
+                if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
+                val now = if (form) loadPdf(view).doc else file
+                val info = com.pagepatch.core.forms.readFields(now)
+                xfaOnly = info.xfaOnly
+                if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
+                val fs = info.fields
+                val ss = com.pagepatch.core.forms.signatureFields(now)
+                val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
+                val had = before?.let { com.pagepatch.core.forms.readFields(it).fields.isNotEmpty() || com.pagepatch.core.forms.signatureFields(it).isNotEmpty() }
+                Triple(fs, ss, had ?: (fs.isNotEmpty() || ss.isNotEmpty()))
+            }
+        } catch (e: RuntimeException) {
+            if (e is CancellationException) throw e
+            // A form core can't read: the document stays, without fields to fill.
+            if (doc === d) notice = R.string.edit_failed
+            return
         }
         if (doc !== d) return
         fields = read
@@ -628,7 +688,9 @@ class AppState(
                     r = withContext(core) { session.apply(ops.map { EditOp.parse(it) }) }
                 }
                 r
-            } catch (e: PdfError) {
+            } catch (e: RuntimeException) {
+                if (e is CancellationException) throw e
+                // PdfError for an edit core rejects; anything else from a file it reads only in part.
                 if (seq == applied) {
                     history = before
                     d.redo = before.redo
@@ -645,7 +707,7 @@ class AppState(
             if (appended > 0 && result != null) prompt = flowPrompt(result, overflowsBefore, count)
             if (!workspaces.exists(d.state.id)) {
                 // The workspace went with the last save: the saved file is the new original.
-                withContext(io) { workspaces.copyOf(d.state.id).parentFile!!.mkdirs(); workspaces.copyOf(d.state.id).writeBytes(d.source) }
+                onWorkspaces { workspaces.copyOf(d.state.id).parentFile!!.mkdirs(); workspaces.copyOf(d.state.id).writeBytes(d.source) }
             }
             d.state = d.state.copy(ops = ops, revision = d.state.revision + 1, page = v.state.position, zoom = v.state.zoom, changedAt = clock())
             d.result = result
@@ -655,7 +717,7 @@ class AppState(
             readFields(d, always = false)
             unsaved = ops.isNotEmpty()
             val state = d.state
-            withContext(io) { workspaces.write(state) }
+            onWorkspaces { workspaces.write(state) }
             val opened = withContext(core) { opener.open(d.state.name, shown(d), null) }
             if (seq != applied || doc !== d) {
                 (opened as? OpenResult.Opened)?.document?.let { CoroutineScope(render).launch { it.close() } }
@@ -675,12 +737,13 @@ class AppState(
 
     fun save() {
         val d = doc ?: return
-        if (!unsaved) return
+        if (!unsaved || writing) return
+        writing = true
         if (!d.state.writable) {
             requestSaveAs(editedName(d.state.name))
             return
         }
-        scope.launch {
+        writeJob {
             val bytes = savedBytes(d)
             val failure = withContext(io) {
                 try {
@@ -703,12 +766,13 @@ class AppState(
 
     /** The answer of the create-document dialog: null when the user cancelled it. */
     fun saveAs(uri: String?, name: String?) {
-        val d = doc ?: return
+        val d = doc ?: run { writing = false; return }
         if (uri == null) {
             afterSave = null
+            writing = false
             return
         }
-        scope.launch {
+        writeJob {
             val bytes = savedBytes(d)
             val failure = withContext(io) {
                 try {
@@ -723,6 +787,15 @@ class AppState(
         }
     }
 
+    /** Runs a save, share or print; `writing` was set by the caller, and ends with the job. */
+    private fun writeJob(block: suspend () -> Unit) = scope.launch {
+        try {
+            block()
+        } finally {
+            writing = false
+        }
+    }
+
     private fun failed(f: SaveFailure) {
         afterSave = null
         saveFailure = f
@@ -734,7 +807,8 @@ class AppState(
 
     private suspend fun saved(d: Doc, uri: String, name: String, writable: Boolean, bytes: ByteArray) {
         val arranged = bytes !== d.bytes
-        withContext(io) { workspaces.delete(d.state.id); recent.savedHere(bytes) }
+        onWorkspaces { workspaces.delete(d.state.id) }
+        withContext(io) { recent.savedHere(bytes) }
         d.source = bytes
         d.base = bytes
         d.encrypted = false
@@ -744,6 +818,7 @@ class AppState(
         d.state = d.state.copy(uri = uri, name = name, writable = writable, ops = emptyList(), changedAt = clock())
         d.redo = emptyList()
         unsaved = false
+        savedName = name
         history = History()
         reports = emptyList()
         prompt = null
@@ -768,7 +843,9 @@ class AppState(
     fun shareDocument() {
         val d = doc ?: return
         val dir = shareDir ?: return
-        scope.launch {
+        if (writing) return
+        writing = true
+        writeJob {
             val bytes = savedBytes(d)
             val file = try {
                 withContext(io) {
@@ -778,19 +855,58 @@ class AppState(
             } catch (e: IOException) {
                 // The copy to share couldn't be written (a full disk): said as a failed save of that copy.
                 failed(SaveFailure(d.state.name, e.message ?: e.toString(), restored = false))
-                return@launch
+                return@writeJob
             }
             share(file, d.state.name)
+        }
+    }
+
+    /** The page on screen as a PNG, its longer side [SHARE_PAGE_SIZE] pixels, to the share sheet. */
+    fun sharePage() {
+        val v = (screen as? Screen.Viewer)?.state ?: return
+        val dir = shareDir ?: return
+        if (writing) return
+        writing = true
+        writeJob {
+            val page = v.currentPage
+            val document = v.document
+            val png = withContext(render) {
+                val g = document.geometry.getOrNull(page)
+                if (g == null || document.isClosed || g.width <= 0.0 || g.height <= 0.0) return@withContext null
+                val scale = SHARE_PAGE_SIZE / maxOf(g.width, g.height)
+                com.pagepatch.render.renderOrNull("The page to share") {
+                    val bitmap = document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1))
+                    ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                }
+            }
+            if (png == null) {
+                v.say(R.string.share_page_failed)
+                return@writeJob
+            }
+            val name = "${document.name.removeSuffix(".pdf").removeSuffix(".PDF")}-p${page + 1}.png"
+            val file = try {
+                withContext(io) {
+                    dir.mkdirs()
+                    File(dir, name).also { it.writeBytes(png) }
+                }
+            } catch (e: IOException) {
+                failed(SaveFailure(name, e.message ?: e.toString(), restored = false))
+                return@writeJob
+            }
+            share(file, name)
         }
     }
 
     /** Print (Ctrl+P, the viewer's and the editor's menus): the document as Save would write it. */
     fun print() {
         val d = doc ?: return
-        scope.launch {
+        // Printing reads the file with core, which couldn't.
+        if (writing || (screen as? Screen.Viewer)?.state?.viewOnly == true) return
+        writing = true
+        writeJob {
             val bytes = savedBytes(d)
             val count = withContext(core) { loadPdf(bytes).doc.pageCount() }
-            if (doc !== d) return@launch
+            if (doc !== d) return@writeJob
             requestPrint(d.state.name.removeSuffix(".pdf"), com.pagepatch.print.PdfPrintAdapter(d.state.name, bytes, count, scope, core, io))
         }
     }
@@ -919,10 +1035,10 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, e.message ?: "The files could not be read")
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_unreadable))
             } catch (e: SecurityException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, e.message ?: "The files are no longer accessible")
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_inaccessible))
             }
         }
     }
@@ -950,10 +1066,10 @@ class AppState(
                     sources.map { s -> MergeFile(s.name, File.createTempFile("add-", ".pdf", dir).also { f -> copy(s.uri, f) {} }) }
                 }
             } catch (e: IOException) {
-                m.state.errors.add(e.message ?: "The files could not be read")
+                m.state.errors.add(UiText.of(e.message, R.string.error_files_unreadable))
                 return@launch
             } catch (e: SecurityException) {
-                m.state.errors.add(e.message ?: "The files are no longer accessible")
+                m.state.errors.add(UiText.of(e.message, R.string.error_files_inaccessible))
                 return@launch
             }
             if (screen === m) m.state.add(copies)
@@ -991,7 +1107,7 @@ class AppState(
         d.state = d.state.copy(page = v.state.position, zoom = v.state.zoom)
         if (!workspaces.exists(d.state.id)) return
         val state = d.state
-        scope.launch { withContext(io) { workspaces.write(state) } }
+        scope.launch { onWorkspaces { workspaces.write(state) } }
     }
 
     /** Back from the document, the password prompt or the damaged-file message. */
@@ -1012,7 +1128,7 @@ class AppState(
     fun confirmDiscard() {
         val p = confirm ?: return
         confirm = null
-        doc?.let { workspaces.delete(it.state.id) }
+        doc?.let { deleteWorkspace(it.state.id) }
         unsaved = false
         proceed(p)
     }
@@ -1044,11 +1160,23 @@ class AppState(
         }
         (screen as? Screen.Merge)?.let { it.state.close(it.files.firstOrNull()?.copy?.parentFile) }
         exported = null
-        doc?.let { if (!unsaved) workspaces.delete(it.state.id) }
+        doc?.let { if (!unsaved) deleteWorkspace(it.state.id) }
         doc = null
         unsaved = false
         busy = false
     }
+
+    private fun deleteWorkspace(id: String) {
+        scope.launch { onWorkspaces { workspaces.delete(id) } }
+    }
+
+    private val workspaceLock = Mutex()
+
+    /**
+     * Workspace files on the IO thread, one change at a time in the order asked: a write and a delete of the same
+     * workspace on parallel IO threads would race (the delete removes the write's temporary file).
+     */
+    private suspend fun <T> onWorkspaces(block: () -> T): T = workspaceLock.withLock { withContext(io) { block() } }
 
     /**
      * The activity is going away. A document with unsaved changes keeps its workspace for `restore`; a clean one
@@ -1117,6 +1245,8 @@ class AppState(
         /** D5: private copies and recovery data go 7 days after the last change. */
         const val WORKSPACE_TTL_MS = 7L * 24 * 60 * 60 * 1000
         const val THUMB_WIDTH = 192
+        /** Pixels on the longer side of a shared page: sharp on a phone, a few hundred KB as PNG. */
+        const val SHARE_PAGE_SIZE = 2048.0
 
         fun editedName(name: String): String = "${name.removeSuffix(".pdf").removeSuffix(".PDF")}-edited.pdf"
     }
@@ -1132,6 +1262,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             onMerge = onMergePicker,
             onOpenRecent = { app.open(Source(it.uri, it.name)) },
             onRemove = app::removeRecent,
+            onClearRecent = app::clearRecent,
             thumbnail = app::thumbnail,
             recoverable = app.recoverable,
             onRestore = { app.restore(it.id) },
@@ -1145,7 +1276,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         is Screen.Password -> PasswordDialog(s.name, s.wrong, app::submitPassword, app::closeViewer)
         is Screen.Damaged -> {
             BackHandler(onBack = app::closeViewer)
-            DamagedScreen(s.name, s.reason, app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
+            DamagedScreen(s.name, s.reason.text(), app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
         }
         is Screen.Viewer -> {
             val v = s.state
@@ -1162,8 +1293,10 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             }
             ViewerScreen(
                 v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = app::shareDocument, onPrint = app::print,
-                onEdit = { app.setMode(Mode.EDIT) },
+                onSharePage = app::sharePage,
+                onEdit = if (v.document.viewOnly == null) ({ app.setMode(Mode.EDIT) }) else null,
                 edit = if (editing) EditMode(app, app.editor, app.installedFonts, app.typeface) { app.setMode(Mode.VIEW) } else null,
+                writing = app.writing, savedName = app.savedName, onSavedShown = app::dismissSaved,
             )
         }
         is Screen.Merge -> {
