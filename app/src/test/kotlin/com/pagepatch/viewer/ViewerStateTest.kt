@@ -46,6 +46,20 @@ class ViewerStateTest {
     }
 
     @Test
+    fun aPageTheRendererCantDrawIsMarkedAndNotRenderedAgain() {
+        val failing = FakeOpener(fail = mapOf(0 to IllegalStateException("bad page"), 1 to OutOfMemoryError()))
+        val v = ViewerState(failing.open("merged-300"), scope, Dispatchers.Unconfined, Dispatchers.Unconfined, 0, 1.0).apply { setViewport(1080.0, 2400.0) }
+        assertEquals(PageFailure.UNREADABLE, v.failedPages[0])
+        assertEquals(PageFailure.TOO_LARGE, v.failedPages[1])
+        assertTrue(0 !in v.bitmaps && 1 !in v.bitmaps)
+        assertTrue(2 in v.bitmaps)
+        val tries = failing.renderers.last().rendered.count { it == 0 }
+        v.scrollBy(0.0, 10.0)
+        v.toggleNight()
+        assertEquals(tries, failing.renderers.last().rendered.count { it == 0 })
+    }
+
+    @Test
     fun aResizeKeepsThePlaceOnTheShownPage() {
         val v = viewer("merged-300")
         v.scrollBy(0.0, v.layout.top(40) + v.layout.height(40) * 0.3)

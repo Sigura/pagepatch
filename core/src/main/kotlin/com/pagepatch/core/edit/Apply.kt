@@ -201,13 +201,13 @@ private fun chooseStrategy(a: PageAnalysis, box: BoxInternal, text: String, over
  * Edits of one document. Every apply re-applies the full op list to the original, so a page no op touches comes
  * out as it went in: its model is kept from the first apply, and later applies analyse only the pages they edit.
  */
-class EditSession(val original: ByteArray, private val fontSource: FontSource, private val imageDecoder: ImageDecoder? = null) {
+class EditSession(val original: ByteArray, private val fontSource: FontSource, private val imageDecoder: ImageDecoder? = null, private val xfaInitialize: Boolean = true) {
     internal var models: List<PageModel>? = null
     /** Pages analysed by all applies so far. */
     var analysedPages = 0
         internal set
 
-    fun apply(ops: List<EditOp>): ApplyResult = applyEdits(original, ops, fontSource, this, imageDecoder)
+    fun apply(ops: List<EditOp>): ApplyResult = applyEdits(original, ops, fontSource, this, imageDecoder, xfaInitialize = xfaInitialize)
 
     /** Page models of the original, analysed once and shared with the applies. */
     fun originalModels(checkCancel: () -> Unit = {}): List<PageModel> = models ?: analyzeDocument(loadPdf(original).doc, checkCancel = checkCancel)
@@ -217,10 +217,11 @@ class EditSession(val original: ByteArray, private val fontSource: FontSource, p
 /**
  * Applies the full op list to the original bytes and saves the result as an incremental update. `imageDecoder` decodes
  * scans pdf-lib's filters can't (JPEG) so scanned tables are redrawn from pieces; `now` is the time written next to
- * stored table models (epoch milliseconds).
+ * stored table models (epoch milliseconds). A dynamic XFA form's initialize scripts run before its fills only when
+ * `xfaInitialize` (see [com.pagepatch.core.xfa.writeXfaFills]).
  */
-fun applyEdits(original: ByteArray, ops: List<EditOp>, fontSource: FontSource, imageDecoder: ImageDecoder? = null, now: () -> Long = System::currentTimeMillis): ApplyResult =
-    applyEdits(original, ops, fontSource, null, imageDecoder, now)
+fun applyEdits(original: ByteArray, ops: List<EditOp>, fontSource: FontSource, imageDecoder: ImageDecoder? = null, now: () -> Long = System::currentTimeMillis, xfaInitialize: Boolean = true): ApplyResult =
+    applyEdits(original, ops, fontSource, null, imageDecoder, now, xfaInitialize)
 
 private fun pathBox(p: PathItem): Rect? {
     val rs = p.rects + p.segments.map { s -> Rect(Math.min(s.x0, s.x1), Math.min(s.y0, s.y1), Math.max(s.x0, s.x1), Math.max(s.y0, s.y1)) }
@@ -232,7 +233,7 @@ private fun pathBox(p: PathItem): Rect? {
 
 private fun styleKey(s: LayoutStyle?) = s?.let { "${it.fill}|${it.align}|${it.lineSpacing}" }
 
-private fun applyEdits(original: ByteArray, ops: List<EditOp>, fontSource: FontSource, session: EditSession?, imageDecoder: ImageDecoder? = null, now: () -> Long = System::currentTimeMillis): ApplyResult {
+private fun applyEdits(original: ByteArray, ops: List<EditOp>, fontSource: FontSource, session: EditSession?, imageDecoder: ImageDecoder? = null, now: () -> Long = System::currentTimeMillis, xfaInitialize: Boolean = true): ApplyResult {
     val loaded = loadPdf(original)
     val doc = loaded.doc
     val snapshot = if (loaded.decrypted) null else snapshotObjects(doc.context)
@@ -498,7 +499,7 @@ private fun applyEdits(original: ByteArray, ops: List<EditOp>, fontSource: FontS
             pages = flowModels(edited, plan)
         }
     }
-    val fieldFallbacks = com.pagepatch.core.forms.fillFields(doc, com.pagepatch.core.forms.fieldFills(ops), fonts, lookup, warnings)
+    val fieldFallbacks = com.pagepatch.core.forms.fillFields(doc, com.pagepatch.core.forms.fieldFills(ops), fonts, lookup, warnings, xfaInitialize)
     fonts.flush(::deflate)
     fonts.finalize()
     com.pagepatch.core.forms.applySignatures(doc, ops, imageDecoder)

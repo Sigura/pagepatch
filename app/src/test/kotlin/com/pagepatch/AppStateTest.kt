@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 import org.robolectric.annotation.GraphicsMode
 import java.nio.file.Files
 
@@ -82,6 +83,31 @@ class AppStateTest {
         app.viewer.setViewport(1080.0, 2400.0)
         assertEquals(page, app.viewer.currentPage)
         assertEquals(1.5, app.viewer.zoom, 0.0)
+    }
+
+    @Test
+    fun aFileThatCrashedTheRendererIsntShownAgainUntilTryAgain() {
+        val dir = java.nio.file.Files.createTempDirectory("guard").toFile()
+        com.pagepatch.crash.PdfGuard.init(dir, lastExitNativeCrash = true)
+        try {
+            // The renderer died on this file: its marker is still there at the next start.
+            val key = com.pagepatch.crash.PdfGuard.key(Fixtures.bytes("cyrillic-subset"))
+            File(dir, "pdf_guard").mkdirs()
+            File(dir, "pdf_guard/1-1.open").writeText(key)
+            com.pagepatch.crash.PdfGuard.init(dir, lastExitNativeCrash = true)
+            val app = app()
+            val renderers = files.renderers.size
+            app.openFixture("cyrillic-subset")
+            val s = app.screen as Screen.Damaged
+            assertEquals(key, s.crashedKey)
+            assertEquals("no renderer opened the file", renderers, files.renderers.size)
+            app.retryCrashed(key)
+            assertTrue(app.screen is Screen.Viewer)
+            assertFalse(com.pagepatch.crash.PdfGuard.isCrashed(key))
+        } finally {
+            com.pagepatch.crash.PdfGuard.init(File(dir, "unused"), lastExitNativeCrash = false)
+            dir.deleteRecursively()
+        }
     }
 
     @Test

@@ -34,14 +34,18 @@ class XfaFillTest {
 
     /**
      * The ops M11's fill UI makes for a case on the in-memory form: a text or a choice for its field, true or false
-     * for a check box, and for a radio button of an exclGroup the button's on state in the group's field.
+     * for a check box, and for a radio button of an exclGroup the button's on state in the group's field. A
+     * calculated field (`xfa-flow`'s total) is read-only there: the UI makes no op for it.
      */
     private fun ops(original: ByteArray, fill: Map<String, Json>): List<EditOp> {
         val fields = readFields(loadPdf(xfaFormPdf(original)!!).doc).fields.associateBy { it.name }
         val items = layoutXfa(loadPdf(original).doc)!!.pages.flatMap { it.items }.associateBy { it.path }
-        return fill.map { (path, v) ->
+        return fill.mapNotNull { (path, v) ->
             val f = fields[path]
-            if (f != null) {
+            if (f != null && f.readOnly) {
+                assertEquals(path, "order[0].total[0]", path)
+                null
+            } else if (f != null) {
                 when (f.type) {
                     FieldType.TEXT, FieldType.COMBO -> assertTrue(path, v is Json.Str)
                     FieldType.CHECKBOX -> assertTrue(path, v is Json.Bool)
@@ -65,8 +69,11 @@ class XfaFillTest {
             val r = applyEdits(original, ops(original, c.getValue("fill").obj), TestFonts)
             assertEquals(name, emptyList<String>(), r.warnings)
             assertArrayEquals("$name: an incremental update", original, r.bytes.copyOf(original.size))
-            val golden = File(Goldens.root, "golden/xfa-layout/$name.datasets.xml").readBytes()
-            assertEquals(name, String(golden, Charsets.ISO_8859_1), String(datasets(r.bytes), Charsets.ISO_8859_1))
+            // pdf.js runs no scripts: xfa-flow's total is expected as its calculate script gives it, the sum of the quantities.
+            val golden = String(File(Goldens.root, "golden/xfa-layout/$name.datasets.xml").readBytes(), Charsets.ISO_8859_1)
+            val qty = Regex("<qty>(\\d+)</qty>").findAll(golden).sumOf { it.groupValues[1].toInt() }
+            val expected = golden.replace(Regex("<total>[^<]*</total>"), "<total>$qty</total>")
+            assertEquals(name, expected, String(datasets(r.bytes), Charsets.ISO_8859_1))
         }
     }
 
@@ -80,6 +87,28 @@ class XfaFillTest {
             val names = fillable.map { acroName(it.node, it.path)!! }.distinct().sorted()
             assertEquals(f, names, readFields(view).fields.map { it.name }.sorted())
         }
+    }
+
+    /** M15: xfa-extras's arcs, rounded rectangle, colours, button and image field are in the page content. */
+    @Test fun theExtrasAreDrawnInTheirColours() {
+        val view = loadPdf(xfaFormPdf(Goldens.fixture("xfa-extras").readBytes(), com.pagepatch.core.forms.PngDecoder)!!).doc
+        val page = view.page(0).node
+        val content = String(streamBytes(page.lookup("Contents") as PdfStream), Charsets.ISO_8859_1)
+        // Colour operators as 0-255 triples, as the template writes them.
+        val colours = Regex("([\\d.]+) ([\\d.]+) ([\\d.]+) (RG|rg)").findAll(content)
+            .map { m -> (1..3).map { Math.round(m.groupValues[it].toDouble() * 255).toInt() } + listOf(if (m.groupValues[4] == "RG") 1 else 0) }.toSet()
+        fun stroke(r: Int, g: Int, b: Int) = assertTrue("stroke $r,$g,$b", listOf(r, g, b, 1) in colours)
+        fun fill(r: Int, g: Int, b: Int) = assertTrue("fill $r,$g,$b", listOf(r, g, b, 0) in colours)
+        stroke(200, 0, 0); fill(255, 230, 230) // the circle
+        stroke(0, 120, 0) // the quarter arc
+        stroke(0, 0, 160); fill(230, 240, 255) // the rounded card
+        fill(180, 0, 0); fill(255, 250, 220) // the warning's text and edges, and its fill
+        fill(0, 70, 140) // the heading's text
+        stroke(0, 0, 120); fill(200, 215, 245) // the button
+        // An ellipse is four curves, the quarter arc one, the card's corners four.
+        assertTrue(content, Regex(" c\\b").findAll(content).count() >= 9)
+        val xobjects = (page.lookup("Resources") as PdfDict).lookup("XObject") as PdfDict
+        assertEquals("the photo field's image", 1, xobjects.keys().size)
     }
 
     @Test fun aFormFilledOnceIsLaidOutFromItsNewData() {

@@ -2,6 +2,7 @@ package com.pagepatch
 
 import android.app.Application
 import com.pagepatch.crash.CrashHandler
+import com.pagepatch.crash.PdfGuard
 import com.pagepatch.render.PageRenderer
 import com.pagepatch.render.PdfPageRenderer
 import java.io.File
@@ -14,6 +15,7 @@ open class PagepatchApp : Application() {
         if (CrashHandler.isCrashProcess() || !catchCrashes) return
         CrashHandler.install(this)
         CrashHandler.checkNativeCrash(this)
+        PdfGuard.init(filesDir, CrashHandler.lastExitWasNativeCrash(this))
     }
 
 

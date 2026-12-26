@@ -1,5 +1,6 @@
 package com.pagepatch.document
 
+import android.graphics.Bitmap
 import com.pagepatch.core.PdfError
 import com.pagepatch.core.loadPdf
 import com.pagepatch.core.model.FontCache
@@ -10,6 +11,7 @@ import com.pagepatch.core.viewer.Navigation
 import com.pagepatch.core.viewer.PageGeometry
 import com.pagepatch.core.viewer.Quad
 import com.pagepatch.core.viewer.imageAreas
+import com.pagepatch.crash.PdfGuard
 import com.pagepatch.render.PageRenderer
 import com.pagepatch.render.PdfPageRenderer
 import java.io.Closeable
@@ -52,6 +54,17 @@ sealed interface OpenResult {
     data object NeedsPassword : OpenResult
     data object WrongPassword : OpenResult
     class Damaged(val reason: String) : OpenResult
+    /** The file crashed the renderer last time (see [com.pagepatch.crash.PdfGuard]); [key] names it there. */
+    class CrashedBefore(val key: String) : OpenResult
+}
+
+/** Each call of [inner] runs with the guard's marker for the file [key] names. */
+private class GuardedRenderer(private val inner: PageRenderer, private val key: String) : PageRenderer {
+    override val pageCount: Int get() = inner.pageCount
+    override fun render(pageIndex: Int, width: Int, height: Int): Bitmap = PdfGuard.guard(key) { inner.render(pageIndex, width, height) }
+    override fun renderRegion(pageIndex: Int, pageWidth: Int, pageHeight: Int, left: Int, top: Int, width: Int, height: Int): Bitmap =
+        PdfGuard.guard(key) { inner.renderRegion(pageIndex, pageWidth, pageHeight, left, top, width, height) }
+    override fun close() = PdfGuard.guard(key) { inner.close() }
 }
 
 /**
@@ -75,8 +88,14 @@ class DocumentOpener(
         copyDir.mkdirs()
         val copy = File.createTempFile("open-", ".pdf", copyDir)
         try {
-            copy.writeBytes(if (loaded.decrypted) loaded.doc.saveClassic() else bytes)
-            val renderer = rendererFactory(copy)
+            val rendered = if (loaded.decrypted) loaded.doc.saveClassic() else bytes
+            val key = PdfGuard.key(rendered)
+            if (PdfGuard.isCrashed(key)) {
+                copy.delete()
+                return OpenResult.CrashedBefore(key)
+            }
+            copy.writeBytes(rendered)
+            val renderer = GuardedRenderer(PdfGuard.guard(key) { rendererFactory(copy) }, key)
             if (renderer.pageCount != loaded.doc.pages().size) {
                 renderer.close()
                 copy.delete()

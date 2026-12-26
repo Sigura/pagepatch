@@ -118,6 +118,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -354,6 +356,10 @@ class EditMode(val app: AppState, val editor: EditorState, val fonts: List<FontF
 private fun Pages(state: ViewerState, editor: EditorState?) {
     val scroll = rememberScrollableState { d -> state.scrollBy(0.0, d.toDouble()).second.toFloat() }
     val pan = rememberScrollableState { d -> state.scrollBy(d.toDouble(), 0.0).first.toFloat() }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val unreadable = stringResource(R.string.page_unreadable)
+    val tooLarge = stringResource(R.string.page_too_large)
+    val messageColour = MaterialTheme.colorScheme.error
     Canvas(
         Modifier
             .fillMaxSize()
@@ -381,6 +387,14 @@ private fun Pages(state: ViewerState, editor: EditorState?) {
             val w = layout.width(i).toFloat()
             val h = layout.height(i).toFloat()
             drawRect(if (state.night) Color.Black else Color.White, Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
+            state.failedPages[i]?.let { failure ->
+                val text = measurer.measure(
+                    if (failure == PageFailure.TOO_LARGE) tooLarge else unreadable,
+                    style = androidx.compose.ui.text.TextStyle(color = messageColour, fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, (w * 0.8f).roundToInt())),
+                )
+                drawText(text, topLeft = Offset(left + (w - text.size.width) / 2, top + (h - text.size.height) / 2))
+            }
             state.bitmaps[i]?.let {
                 drawImage(
                     it.bitmap.asImageBitmap(),

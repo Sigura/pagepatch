@@ -3948,6 +3948,7 @@
   },
   "xfaLayout": {
     "fixtures": [
+      "xfa-extras.pdf",
       "xfa-flow.pdf",
       "xfa-position.pdf",
       "xfa-rich.pdf",

@@ -32,7 +32,7 @@ object Fixtures {
  * Stands in for PdfRenderer and counts what was rendered. Pages are white with grey bars every 24 px, a stand-in
  * for lines of text, so screenshots show where pages are and what night reading inverts.
  */
-class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true) : PageRenderer {
+class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true, private val fail: Map<Int, Throwable> = emptyMap()) : PageRenderer {
     val rendered = ArrayList<Int>()
     /** Parts rendered with renderRegion: page, full width and height, left, top, width, height. */
     val regions = ArrayList<List<Int>>()
@@ -41,6 +41,7 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
     override fun render(pageIndex: Int, width: Int, height: Int): Bitmap {
         check(!closed) { "render after close" }
         rendered.add(pageIndex)
+        fail[pageIndex]?.let { throw it }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         val bar = IntArray(width * 6) { Color.GRAY }
         if (bars) for (y in 24 until height - 6 step 24) bitmap.setPixels(bar, 0, width, 0, y, width, 6)
@@ -59,12 +60,13 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
 }
 
 /** A DocumentOpener whose renderer is a FakeRenderer; `renderers` keeps each one it made. `bars`: see FakeRenderer. */
-class FakeOpener(bars: Boolean = true) {
+/** `fail`: pages whose render throws, as PdfRenderer does on a page it can't read or one too large for memory. */
+class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap()) {
     val renderers = ArrayList<FakeRenderer>()
     private val dir: File = Files.createTempDirectory("pagepatch-test").toFile()
     val opener = DocumentOpener(dir) { file ->
         // The fake counts pages the way the real renderer would, from the private copy.
-        FakeRenderer(com.pagepatch.core.loadPdf(file.readBytes()).doc.pages().size, bars).also { renderers.add(it) }
+        FakeRenderer(com.pagepatch.core.loadPdf(file.readBytes()).doc.pages().size, bars, fail).also { renderers.add(it) }
     }
 
     fun open(name: String, password: String? = null): ViewerDocument =

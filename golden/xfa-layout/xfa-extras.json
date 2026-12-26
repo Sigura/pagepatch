@@ -1,0 +1,150 @@
+{
+ "pages": [
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "extras[0].page1[0].heading[0]",
+     "box": [
+      42.52,
+      42.52,
+      510.23,
+      28.34
+     ],
+     "text": "Drawing and binding"
+    },
+    {
+     "kind": "draw",
+     "path": "extras[0].page1[0].circle[0]",
+     "box": [
+      42.52,
+      82.2,
+      85.03,
+      85.03
+     ],
+     "text": ""
+    },
+    {
+     "kind": "draw",
+     "path": "extras[0].page1[0].quarter[0]",
+     "box": [
+      141.72,
+      82.2,
+      85.03,
+      85.03
+     ],
+     "text": ""
+    },
+    {
+     "kind": "draw",
+     "path": "extras[0].page1[0].card[0]",
+     "box": [
+      240.94,
+      82.2,
+      170.08,
+      85.03
+     ],
+     "text": ""
+    },
+    {
+     "kind": "draw",
+     "path": "extras[0].page1[0].warning[0]",
+     "box": [
+      425.19,
+      82.2,
+      127.55,
+      85.03
+     ],
+     "text": "Red text in a red frame on a yellow fill."
+    },
+    {
+     "kind": "field",
+     "path": "extras[0].page1[0].member[0]",
+     "box": [
+      42.52,
+      184.23,
+      311.8,
+      25.5
+     ],
+     "caption": "Member name",
+     "label": "As on the membership card",
+     "ui": [
+      113.52,
+      184.23,
+      240.8,
+      25.5
+     ],
+     "value": "Ada Lovelace"
+    },
+    {
+     "kind": "field",
+     "path": "extras[0].page1[0].plan[0]",
+     "box": [
+      42.52,
+      218.27,
+      311.8,
+      25.5
+     ],
+     "caption": "Plan",
+     "options": [
+      [
+       "Basic",
+       "B"
+      ],
+      [
+       "Family",
+       "F"
+      ],
+      [
+       "Student",
+       "S"
+      ]
+     ],
+     "ui": [
+      113.52,
+      218.27,
+      240.8,
+      25.5
+     ],
+     "value": "F"
+    },
+    {
+     "kind": "field",
+     "path": "extras[0].page1[0].photo[0]",
+     "box": [
+      42.52,
+      257.94,
+      170.08,
+      113.38
+     ],
+     "text": ""
+    },
+    {
+     "kind": "field",
+     "path": "extras[0].page1[0].signHere[0]",
+     "box": [
+      240.94,
+      257.94,
+      226.77,
+      56.69
+     ],
+     "text": ""
+    },
+    {
+     "kind": "field",
+     "path": "extras[0].page1[0].submit[0]",
+     "box": [
+      240.94,
+      337.31,
+      113.38,
+      28.34
+     ],
+     "caption": "Submit",
+     "text": "Submit"
+    }
+   ]
+  }
+ ]
+}

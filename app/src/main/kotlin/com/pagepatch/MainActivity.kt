@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
     private val signaturePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         scope.launch {
-            val format = when (contentResolver.getType(uri)) {
+            val format = when (typeOf(uri)) {
                 "image/png" -> "png"
                 "image/gif" -> "gif"
                 "image/jpeg" -> "jpeg"
@@ -239,7 +239,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        when (val incoming = intent?.let { parseIntent(it, contentResolver::getType) }) {
+        when (val incoming = intent?.let { parseIntent(it, ::typeOf) }) {
             null -> {}
             is Incoming.Open -> {
                 keepGrant(incoming.uri, incoming.writable)
@@ -267,7 +267,7 @@ class MainActivity : ComponentActivity() {
         val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
         val described = (0 until clip.description.mimeTypeCount).map { clip.description.getMimeType(it) }
         // The clip's own types (often text/uri-list) only count when they say PDF; otherwise the path decides.
-        val pdfs = uris.filter { isPdf(contentResolver.getType(it) ?: described.firstOrNull { d -> d == "application/pdf" }, it) }
+        val pdfs = uris.filter { isPdf(typeOf(it) ?: described.firstOrNull { d -> d == "application/pdf" }, it) }
         if (pdfs.isEmpty()) return false
         app.receive(pdfs.map { Source(it.toString(), displayName(it)) })
         return true
@@ -288,13 +288,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // A replayed intent can carry a URI whose grant has lapsed: the provider then throws SecurityException, and the
+    // open that follows shows the file as unreadable.
     private fun displayName(uri: Uri): String {
         if (uri.scheme == "content") {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)
+                }
+            } catch (e: SecurityException) {
+                android.util.Log.w("PagePatch", "No access to the name of $uri", e)
+            } catch (e: IllegalArgumentException) {
+                android.util.Log.w("PagePatch", "No name for $uri", e)
             }
         }
         return uri.lastPathSegment ?: uri.toString()
+    }
+
+    private fun typeOf(uri: Uri): String? = try {
+        contentResolver.getType(uri)
+    } catch (e: SecurityException) {
+        android.util.Log.w("PagePatch", "No access to the type of $uri", e)
+        null
     }
 
     private inner class ContentUris : UriAccess {

@@ -767,7 +767,8 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         val content = value.children.firstOrNull { it.ns == XfaNs.TEMPLATE && it.name in VALUE_KINDS } ?: return null
         return when (content.name) {
             "exData" -> if (content.attr("contentType") == "text/html" && content.children.any { it.ns == XfaNs.XHTML }) H("div").also { it.cls.add("xfaRich") } else null
-            "line", "rectangle", "arc" -> H("svg")
+            // Line, Rectangle and Arc.$toHTML: the svg fills its draw (width and height 100%, by style or attribute).
+            "line", "rectangle", "arc" -> H("svg").also { it.style["width"] = "100%"; it.style["height"] = "100%" }
             "image" -> if (content.text().isBlank()) null else H("img").also { it.cls.add("xfaImage") }
             else -> H("div").also { it.cls.add("xfaRich"); it.children.add(H("span")) }
         }
@@ -907,6 +908,10 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
                 label.children.add(H("select", Attrs().also { it.cls.add("xfaSelect"); it.style = style }))
             }
             "button" -> return H("button", Attrs().also { it.cls.add("xfaButton") })
+            // ImageEdit.$toHTML: an empty div for an embedded image, which then gets the value's image; nothing for a
+            // linked one. A signature has no HTML.
+            "imageEdit" -> return if (widget.attr("data") == "embed") H("div") else null
+            "signature" -> return null
             else -> { warnings.add("XFA layout - ${widget.name} is not supported yet"); return null }
         }
         return label
@@ -997,6 +1002,7 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         val isButton = widget!!.name == "button"
         if (isButton) border?.let { ui.style.putAll(it) } else border?.let { style.putAll(it) }
         html.children.add(ui)
+        if (widget.name == "imageEdit") valueHtml(child(n, "value"))?.let { ui.children.add(it) }
         val input = ui.children.firstOrNull()
         val h = pr.h
         if (widget.name != "imageEdit" && input != null && h != null && h != 0.0) {

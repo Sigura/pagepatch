@@ -218,11 +218,12 @@ class FormsUiTest {
         capture("forms-xfa-dynamic-360x800")
     }
 
-    @Test fun anXfaFormWithScriptsSaysTheyDontRun() {
+    @Test fun anXfaFormWithScriptsSaysWhichDontRun() {
+        // Its FormCalc validate runs; its JavaScript button doesn't.
         val app = editing("xfa-position")
         assertEquals(null, app.notice)
-        assertEquals(2, app.xfaScripts)
-        rule.onNodeWithText("This form has 2 scripts", substring = true).assertExists()
+        assertEquals(1, app.xfaScripts)
+        rule.onNodeWithText("This form has 1 script that doesn't run", substring = true).assertExists()
         rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
         assertEquals(0, app.xfaScripts)
@@ -241,12 +242,24 @@ class FormsUiTest {
         applied(app, ops)
     }
 
-    /** Opens a dynamic XFA fixture past its script notice, fills it by touch, captures it, saves, and checks the datasets against `golden/xfa-layout/<case>.datasets.xml`. */
-    private fun fillXfaAndSave(fixture: String, case: String, screenshot: String, fill: (AppState) -> Unit) {
+    /** Opens a dynamic XFA fixture past its script notice, if it has one. */
+    private fun editingXfa(fixture: String): AppState {
         val app = editing(fixture)
         assertTrue(app.xfaForm)
-        rule.onNodeWithText("OK").performClick()
-        rule.waitForIdle()
+        if (app.xfaScripts > 0) {
+            rule.onNodeWithText("OK").performClick()
+            rule.waitForIdle()
+        }
+        return app
+    }
+
+    /**
+     * Fills a dynamic XFA fixture by touch, captures it, saves, and checks the datasets against
+     * `golden/xfa-layout/<case>.datasets.xml`. pdf.js runs no scripts, so `xfa-flow`'s total is expected as its
+     * calculate script gives it: the sum of the quantities in that file.
+     */
+    private fun fillXfaAndSave(fixture: String, case: String, screenshot: String, fill: (AppState) -> Unit) {
+        val app = editingXfa(fixture)
         fill(app)
         capture(screenshot)
         rule.onNodeWithTag("save").performClick()
@@ -254,16 +267,23 @@ class FormsUiTest {
         val saved = files.content.getValue("content://test/$fixture")
         val original = Fixtures.bytes(fixture)
         assertArrayEquals(original, saved.copyOf(original.size))
-        assertEquals(File(Fixtures.root, "golden/xfa-layout/$case.datasets.xml").readText(Charsets.ISO_8859_1), datasets(saved))
+        assertEquals(withCalculatedTotal(File(Fixtures.root, "golden/xfa-layout/$case.datasets.xml").readText(Charsets.ISO_8859_1)), datasets(saved))
     }
 
-    /** `golden-cases.json`'s flow-filled case: a text field, a check button and two numeric fields, the last ones on later pages. */
+    private fun qtySum(datasets: String) = Regex("<qty>(\\d+)</qty>").findAll(datasets).sumOf { it.groupValues[1].toInt() }
+
+    private fun withCalculatedTotal(datasets: String) = datasets.replace(Regex("<total>[^<]*</total>"), "<total>${qtySum(datasets)}</total>")
+
+    /**
+     * `golden-cases.json`'s flow-filled case: a text field, a check button and a numeric field on a later page. The
+     * case also types into the total, which its calculate script sets: the total can't be typed into here.
+     */
     private fun fillFlow(app: AppState) {
         typeInto(app, "order[0].rows[0].row[0].item[0]", "Green tea", 1)
         tap(app.centre("order[0].rows[0].row[1].ok[0]"))
         applied(app, 2)
         typeInto(app, "order[0].rows[0].row[12].qty[0]", "4", 3)
-        typeInto(app, "order[0].total[0]", "190", 4)
+        assertTrue(app.fields.first { it.name == "order[0].total[0]" }.readOnly)
     }
 
     /** The position-filled case: text, multi-line text, a check button, both choice lists and an exclGroup's button (Post's on value is 3). */
@@ -308,4 +328,72 @@ class FormsUiTest {
         capture("forms-filled-1280x800")
         assertEquals("city", app.editor.field)
     }
+
+    private fun recalculateTheTotal(screenshot: String) {
+        val app = editingXfa("xfa-flow")
+        val total = { app.fields.first { it.name == "order[0].total[0]" }.value }
+        val before = qtySum(datasets(Fixtures.bytes("xfa-flow")))
+        assertEquals(before.toString(), total())
+        typeInto(app, "order[0].rows[0].row[3].qty[0]", "40", 1)
+        // Row 3's quantity was 10.
+        assertEquals((before + 30).toString(), total())
+        tap(app.centre("order[0].total[0]"))
+        capture(screenshot)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        val saved = datasets(files.content.getValue("content://test/xfa-flow"))
+        assertEquals(before + 30, qtySum(saved))
+        assertTrue(saved, saved.contains("<total>${before + 30}</total>"))
+    }
+
+    @Test fun xfaFlowRecalculatesItsTotalWhenARowChanges() = recalculateTheTotal("forms-xfa-total-360x800")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaFlowRecalculatesItsTotalAtDesktopWidth() = recalculateTheTotal("forms-xfa-total-1280x800")
+
+    private fun aBadAgeIsMarked(screenshot: String) {
+        val app = editingXfa("xfa-position")
+        val age = "form1[0].page1[0].age[0]"
+        typeInto(app, age, "15", 1)
+        rule.onNodeWithText("The value of “Age” isn't valid.").assertExists()
+        capture(screenshot)
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        assertEquals(null, app.xfaInvalid)
+        typeInto(app, age, "30", 2)
+        rule.onNodeWithText("The value of “Age” isn't valid.").assertDoesNotExist()
+    }
+
+    @Test fun anXfaFormSavedHereKeepsItsTypedValuesWhenOpenedAgain() {
+        val uri = "content://test/xfa-position"
+        val address = "form1[0].page1[0].address[0]"
+        fun AppState.address() = fields.first { it.name == address }.value
+        val app = editingXfa("xfa-position")
+        // The address's initialize event sets it on the file as exported.
+        assertEquals("Not given yet", app.address())
+        typeInto(app, address, "12 Main St", 1)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        assertEquals("12 Main St", app.address())
+
+        app.open(Source(uri, "xfa-position.pdf", writable = true))
+        rule.waitUntil(5_000) { app.screen is Screen.Viewer }
+        rule.onNodeWithTag("edit").performClick()
+        rule.waitUntil(5_000) { app.xfaForm && app.fields.isNotEmpty() }
+        assertEquals("12 Main St", app.address())
+        if (app.xfaScripts > 0) rule.onNodeWithText("OK").performClick()
+        typeInto(app, "form1[0].page1[0].fullName[0]", "Grace Hopper", 1)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        val saved = datasets(files.content.getValue(uri))
+        assertTrue(saved, saved.contains("<address>12 Main St</address>"))
+        assertTrue(saved, saved.contains("<fullName>Grace Hopper</fullName>"))
+    }
+
+    @Test fun anAgeUnder18ShowsItsValidateMessage() = aBadAgeIsMarked("forms-xfa-invalid-360x800")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun anAgeUnder18ShowsItsValidateMessageAtDesktopWidth() = aBadAgeIsMarked("forms-xfa-invalid-1280x800")
 }

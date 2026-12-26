@@ -54,6 +54,8 @@ class ByteStream(private val bytes: ByteArray, private val start: Int = 0, end: 
 }
 
 /** pdf-lib's PDFObjectParser (BaseParser included). */
+private const val MAX_NESTING = 500
+
 open class ObjectParser(protected val bytes: ByteStream, protected val context: PdfContext) {
 
     protected fun parseRawInt(): Int {
@@ -116,7 +118,20 @@ open class ObjectParser(protected val bytes: ByteStream, protected val context: 
         return true
     }
 
+    private var depth = 0
+
+    // Arrays and dictionaries nest through recursion: a crafted file would run the stack out before the end of input.
     fun parseObject(): PdfObject {
+        if (depth >= MAX_NESTING) throw PdfLibError("Objects nest more than $MAX_NESTING deep at ${bytes.offset()}")
+        depth++
+        try {
+            return parseObjectHere()
+        } finally {
+            depth--
+        }
+    }
+
+    private fun parseObjectHere(): PdfObject {
         skipWhitespaceAndComments()
         if (matchKeyword(Keywords.TRUE)) return PdfBool.TRUE
         if (matchKeyword(Keywords.FALSE)) return PdfBool.FALSE

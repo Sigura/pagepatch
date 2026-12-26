@@ -20,6 +20,7 @@ class RecentFiles(
     private val max: Int = 30,
     /** Where thumbnails are kept, one PNG per entry; null keeps none. */
     private val thumbDir: File? = null,
+    private val maxSaved: Int = 200,
 ) {
     fun list(): List<RecentFile> {
         val granted = grantedUris()
@@ -58,6 +59,23 @@ class RecentFiles(
 
     fun remove(uri: String) = write(read().filter { it.uri != uri })
 
+    /** Notes a file this app saved, by the SHA-256 of its bytes; the newest [maxSaved] are kept. Call off the main thread. */
+    fun savedHere(bytes: ByteArray) {
+        val hash = sha256(bytes)
+        val kept = listOf(hash) + savedHashes().filter { it != hash }.take(maxSaved - 1)
+        prefs.edit().putString(SAVED_KEY, JSONArray(kept).toString()).apply()
+    }
+
+    /** Whether these bytes are a file this app saved (see [savedHere]). Call off the main thread. */
+    fun wasSavedHere(bytes: ByteArray): Boolean = sha256(bytes) in savedHashes()
+
+    private fun savedHashes(): List<String> {
+        val arr = JSONArray(prefs.getString(SAVED_KEY, "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }
+    }
+
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     private fun read(): List<RecentFile> {
         val arr = JSONArray(prefs.getString(KEY, "[]"))
         return (0 until arr.length()).map {
@@ -79,5 +97,6 @@ class RecentFiles(
 
     private companion object {
         const val KEY = "recent"
+        const val SAVED_KEY = "savedHere"
     }
 }

@@ -29,6 +29,7 @@ import com.pagepatch.core.json.Json
 import com.pagepatch.core.loadPdf
 import com.pagepatch.core.model.PageModel
 import com.pagepatch.core.pdf.saveClassic
+import com.pagepatch.core.xfa.runsHere
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.Mode
 import com.pagepatch.document.OpenResult
@@ -76,7 +77,8 @@ sealed interface Screen {
     /** Copying the file into app storage (`progress` 0..1, null when its size is unknown), then parsing it. */
     class Opening(val name: String, val progress: Float?) : Screen
     class Password(val name: String, val wrong: Boolean) : Screen
-    class Damaged(val name: String, val reason: String) : Screen
+    /** `crashedKey`: the file crashed the renderer last time, and "Try again" forgets that (see PdfGuard). */
+    class Damaged(val name: String, val reason: String, val crashedKey: String? = null) : Screen
     class Viewer(val uri: String, val state: ViewerState, val mode: Mode) : Screen
     /** Merge & Pages with private copies of the files in the order received. */
     class Merge(val files: List<MergeFile>, val skipped: Int, val state: MergeState) : Screen
@@ -160,6 +162,14 @@ class AppState(
         xfaScripts = 0
     }
 
+    /** A field of the XFA form that failed its validate script after the last fill; told once per failure. */
+    var xfaInvalid by mutableStateOf<com.pagepatch.core.xfa.XfaInvalid?>(null)
+        private set
+
+    fun dismissXfaInvalid() {
+        xfaInvalid = null
+    }
+
     /**
      * The open document: its workspace, the source bytes (the private copy), the bytes edits apply to, and the last
      * edit's result. An encrypted source is edited decrypted (`base`), known once the password is.
@@ -169,19 +179,29 @@ class AppState(
         var encrypted = false
         var warned = false
         var session: EditSession? = null
+        /** Whether a dynamic XFA form's initialize scripts run: not on a file this app saved. */
+        var xfaInitialize = true
         var result: ApplyResult? = null
         var redo: List<List<Json>> = emptyList()
         val bytes: ByteArray get() = result?.bytes ?: base ?: source
         /** The in-memory form of a dynamic XFA document, built from `viewOf`; null for any other document. */
         var view: ByteArray? = null
         var viewOf: ByteArray? = null
+        /** The fields of the in-memory form that fail their validate scripts. */
+        var invalid: List<com.pagepatch.core.xfa.XfaInvalid> = emptyList()
     }
 
-    /** The bytes shown and filled: the in-memory form of a dynamic XFA document, laid out again after each edit; else the bytes. */
+    /**
+     * The bytes shown and filled: the in-memory form of a dynamic XFA document, laid out again after each edit; else
+     * the bytes. Its initialize scripts run on the file as opened, unless this app saved it; after an edit their values
+     * are in the saved data.
+     */
     private fun shown(d: Doc): ByteArray {
         val b = d.bytes
         if (d.viewOf !== b) {
-            d.view = com.pagepatch.core.xfa.xfaFormPdf(b, imageDecoder)
+            val view = com.pagepatch.core.xfa.xfaFormView(b, imageDecoder, initialize = d.xfaInitialize && d.result == null)
+            d.view = view?.bytes
+            d.invalid = view?.invalid.orEmpty()
             d.viewOf = b
         }
         return d.view ?: b
@@ -282,6 +302,16 @@ class AppState(
         }
     }
 
+    /** "Try again" on a file that crashed the renderer last time: it is rendered again. */
+    fun retryCrashed(key: String) {
+        val d = doc ?: return
+        screen = Screen.Opening(d.state.name, null)
+        scope.launch {
+            withContext(io) { com.pagepatch.crash.PdfGuard.forget(key) }
+            display(d)
+        }
+    }
+
     fun submitPassword(password: String) {
         val d = doc ?: return
         this.password = password
@@ -310,10 +340,19 @@ class AppState(
 
     private suspend fun display(d: Doc, page: Int = d.state.page, zoom: Double = d.state.zoom) {
         val old = (screen as? Screen.Viewer)?.state
-        val next = when (val r = withContext(core) { prepare(d) ?: opener.open(d.state.name, shown(d), null) }) {
+        var opened: com.pagepatch.document.ViewerDocument? = null
+        val result = try {
+            withContext(core) { (prepare(d) ?: opener.open(d.state.name, shown(d), null)).also { opened = (it as? OpenResult.Opened)?.document } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Left during a slow open: the document opened all the same, and its renderer and private copy are freed.
+            opened?.let { doc -> CoroutineScope(render).launch { doc.close() } }
+            throw e
+        }
+        val next = when (val r = result) {
             OpenResult.NeedsPassword -> Screen.Password(d.state.name, wrong = false)
             OpenResult.WrongPassword -> Screen.Password(d.state.name, wrong = true)
             is OpenResult.Damaged -> Screen.Damaged(d.state.name, r.reason)
+            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, "", r.key)
             is OpenResult.Opened -> {
                 // Listed once it opened: a damaged file or a cancelled password prompt is not.
                 if (old == null) {
@@ -353,8 +392,9 @@ class AppState(
             }
             d.encrypted = loaded.decrypted
             d.base = if (loaded.decrypted) loaded.doc.saveClassic() else d.source
+            d.xfaInitialize = !recent.wasSavedHere(d.source)
         }
-        val session = d.session ?: EditSession(d.base!!, fonts, imageDecoder).also { d.session = it }
+        val session = d.session ?: EditSession(d.base!!, fonts, imageDecoder, d.xfaInitialize).also { d.session = it }
         if (d.result == null && d.state.ops.isNotEmpty()) d.result = session.apply(d.state.ops.map { EditOp.parse(it) })
         return null
     }
@@ -416,15 +456,18 @@ class AppState(
         val original = d.session?.original
         var xfaOnly = false
         var scripts = 0
+        var newlyInvalid: com.pagepatch.core.xfa.XfaInvalid? = null
         var form = false
         val (read, sigs, had) = withContext(core) {
             val file = loadPdf(bytes).doc
+            val wasInvalid = d.invalid.map { it.name }.toSet()
             val view = shown(d)
             form = d.view != null
+            if (!always) newlyInvalid = d.invalid.firstOrNull { it.name !in wasInvalid }
             val now = if (form) loadPdf(view).doc else file
             val info = com.pagepatch.core.forms.readFields(now)
             xfaOnly = info.xfaOnly
-            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { com.pagepatch.core.xfa.xfaScripts(it).size } ?: 0
+            if (always && (info.xfa || form)) scripts = com.pagepatch.core.xfa.xfaPackets(file)?.let { com.pagepatch.core.xfa.parseXfa(it) }?.let { x -> com.pagepatch.core.xfa.xfaScripts(x).count { !it.runsHere(form) } } ?: 0
             val fs = info.fields
             val ss = com.pagepatch.core.forms.signatureFields(now)
             val before = if (!always || form || original == null || original === bytes) null else loadPdf(original).doc
@@ -439,6 +482,7 @@ class AppState(
         // A dynamic XFA form has nothing to fill here: said once, on entering edit mode.
         if (always && xfaOnly) notice = R.string.form_xfa_only
         if (always) xfaScripts = scripts
+        newlyInvalid?.let { xfaInvalid = it }
     }
 
     fun requestSignatureImage() = requestSignatureImage.invoke()
@@ -690,12 +734,13 @@ class AppState(
 
     private suspend fun saved(d: Doc, uri: String, name: String, writable: Boolean, bytes: ByteArray) {
         val arranged = bytes !== d.bytes
-        withContext(io) { workspaces.delete(d.state.id) }
+        withContext(io) { workspaces.delete(d.state.id); recent.savedHere(bytes) }
         d.source = bytes
         d.base = bytes
         d.encrypted = false
         d.result = null
-        d.session = EditSession(bytes, fonts, imageDecoder)
+        d.xfaInitialize = false
+        d.session = EditSession(bytes, fonts, imageDecoder, xfaInitialize = false)
         d.state = d.state.copy(uri = uri, name = name, writable = writable, ops = emptyList(), changedAt = clock())
         d.redo = emptyList()
         unsaved = false
@@ -725,9 +770,15 @@ class AppState(
         val dir = shareDir ?: return
         scope.launch {
             val bytes = savedBytes(d)
-            val file = withContext(io) {
-                dir.mkdirs()
-                File(dir, d.state.name.let { if (it.lowercase().endsWith(".pdf")) it else "$it.pdf" }).also { it.writeBytes(bytes) }
+            val file = try {
+                withContext(io) {
+                    dir.mkdirs()
+                    File(dir, d.state.name.let { if (it.lowercase().endsWith(".pdf")) it else "$it.pdf" }).also { it.writeBytes(bytes) }
+                }
+            } catch (e: IOException) {
+                // The copy to share couldn't be written (a full disk): said as a failed save of that copy.
+                failed(SaveFailure(d.state.name, e.message ?: e.toString(), restored = false))
+                return@launch
             }
             share(file, d.state.name)
         }
@@ -1029,9 +1080,11 @@ class AppState(
                 if (g == null || document.isClosed || g.width <= 0.0) return@withContext null
                 val w = THUMB_WIDTH
                 val h = (w * g.height / g.width).roundToInt().coerceIn(1, 4 * w)
-                val page = document.renderer.render(0, w, h)
-                val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
-                ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                com.pagepatch.render.renderOrNull("The recent-files thumbnail") {
+                    val page = document.renderer.render(0, w, h)
+                    val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
+                    ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                }
             } ?: return@launch
             withContext(io) { recent.saveThumbnail(uri, png) }
         }
@@ -1092,7 +1145,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         is Screen.Password -> PasswordDialog(s.name, s.wrong, app::submitPassword, app::closeViewer)
         is Screen.Damaged -> {
             BackHandler(onBack = app::closeViewer)
-            DamagedScreen(s.name, s.reason, app::closeViewer)
+            DamagedScreen(s.name, s.reason, app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
         }
         is Screen.Viewer -> {
             val v = s.state
@@ -1147,6 +1200,13 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             onDismissRequest = app::dismissXfaScripts,
             text = { Text(pluralStringResource(R.plurals.form_scripts, app.xfaScripts, app.xfaScripts)) },
             confirmButton = { TextButton(onClick = app::dismissXfaScripts) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+    if (app.notice == null && app.xfaScripts == 0) app.xfaInvalid?.let { v ->
+        AlertDialog(
+            onDismissRequest = app::dismissXfaInvalid,
+            text = { Text(v.message ?: stringResource(R.string.form_invalid, v.caption ?: v.name)) },
+            confirmButton = { TextButton(onClick = app::dismissXfaInvalid) { Text(stringResource(R.string.ok)) } },
         )
     }
     app.saveFailure?.let { f ->

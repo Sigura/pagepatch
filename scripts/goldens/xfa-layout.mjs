@@ -92,6 +92,11 @@ async function inPage({ fill }) {
     pages[i].items = [...holder.querySelectorAll('.xfaField, .xfaDraw')].map((el) => {
       const item = { kind: el.classList.contains('xfaField') ? 'field' : 'draw', path: el.hasAttribute('xfaname') ? pathOf(el) : null, box: box(el) };
       const input = ui(el);
+      // What the binder's setProperty and bindItems change: the caption, the accessible label and a list's options.
+      const caption = el.querySelector('.xfaCaption, .xfaCaptionForCheckButton');
+      if (caption) item.caption = caption.textContent.replace(/\s+/g, ' ').trim();
+      if (input?.hasAttribute('aria-label')) item.label = input.getAttribute('aria-label');
+      if (input?.tagName === 'SELECT') item.options = [...input.options].map((o) => [o.textContent, o.value]);
       if (input) {
         item.ui = box(input);
         item.value = input.type === 'checkbox' || input.type === 'radio' ? (input.checked ? input.getAttribute('xfaOn') : input.getAttribute('xfaOff')) : input.value;

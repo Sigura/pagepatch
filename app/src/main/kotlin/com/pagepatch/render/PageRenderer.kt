@@ -6,6 +6,22 @@ import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.io.File
 
+/**
+ * [block]'s render, or null after logging why it failed: a page the renderer can't read throws its own exceptions,
+ * a bitmap too large for memory OutOfMemoryError. Cancellation passes through.
+ */
+inline fun <T> renderOrNull(what: String, block: () -> T): T? = try {
+    block()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (e: OutOfMemoryError) {
+    android.util.Log.w("Pagepatch", "$what didn't fit in memory", e)
+    null
+} catch (e: RuntimeException) {
+    android.util.Log.w("Pagepatch", "$what failed", e)
+    null
+}
+
 /** Page pixels. The viewer talks only to this interface, so tests can count and fake the renders. */
 interface PageRenderer : Closeable {
     val pageCount: Int

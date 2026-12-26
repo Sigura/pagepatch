@@ -33,6 +33,7 @@ object CrashHandler {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             try {
+                PdfGuard.clearMarkers()
                 Log.e(TAG, "Uncaught exception in ${thread.name}", e)
                 File(app.filesDir, PENDING).writeText(report(app, "Thread: ${thread.name}", e.stackTraceToString()))
                 app.startActivity(Intent(app, CrashActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -59,11 +60,23 @@ object CrashHandler {
         return name.endsWith(":crash")
     }
 
+    /** How the main process last ended, where Android says (API 30+). */
+    private fun lastExit(context: Context): ApplicationExitInfo? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val am = context.getSystemService(ActivityManager::class.java) ?: return null
+        return am.getHistoricalProcessExitReasons(context.packageName, 0, 5).firstOrNull { it.processName == context.packageName }
+    }
+
+    /** Whether the main process last ended in a native crash; null where Android doesn't say (below API 30). */
+    fun lastExitWasNativeCrash(context: Context): Boolean? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return lastExit(context)?.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+    }
+
     /** Turns the main process's last exit into a pending report when it was a native crash not reported yet. */
     fun checkNativeCrash(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val am = context.getSystemService(ActivityManager::class.java) ?: return
-        val last = am.getHistoricalProcessExitReasons(context.packageName, 0, 5).firstOrNull { it.processName == context.packageName } ?: return
+        val last = lastExit(context) ?: return
         if (last.reason != ApplicationExitInfo.REASON_CRASH_NATIVE) return
         val seen = File(context.filesDir, SEEN)
         if (seen.exists() && seen.readText().trim().toLongOrNull() == last.timestamp) return

@@ -29,16 +29,17 @@ class FieldFallback(val name: String, val font: String, val substitute: String?,
 /**
  * Writes the final value of each filled field (the last fillField op per name wins, as ops are re-applied in
  * order) and its widgets' appearance: check boxes and radio buttons switch /AS between their states; text,
- * combo and list boxes get a new appearance stream in the field's /DA font and size.
+ * combo and list boxes get a new appearance stream in the field's /DA font and size. [xfaInitialize] goes to
+ * [com.pagepatch.core.xfa.writeXfaFills].
  */
-fun fillFields(doc: PdfDocument, fills: List<Pair<String, Json>>, fonts: FontEmbedder, lookup: FontLookup, warnings: MutableList<String>): List<FieldFallback> {
+fun fillFields(doc: PdfDocument, fills: List<Pair<String, Json>>, fonts: FontEmbedder, lookup: FontLookup, warnings: MutableList<String>, xfaInitialize: Boolean = true): List<FieldFallback> {
     if (fills.isEmpty()) return emptyList()
     val info = readFields(doc)
     val byName = info.fields.associateBy { it.name }
     val last = LinkedHashMap<String, Json>()
     for ((name, v) in fills) last[name] = v
     // A dynamic XFA form is filled through its in-memory form, whose field names are XFA paths.
-    if (info.xfaOnly) { com.pagepatch.core.xfa.writeXfaFills(doc, last.toList(), warnings); return emptyList() }
+    if (info.xfaOnly) { com.pagepatch.core.xfa.writeXfaFills(doc, last.toList(), warnings, xfaInitialize); return emptyList() }
     val fallbacks = ArrayList<FieldFallback>()
     val form = doc.catalog.lookup("AcroForm") as PdfDict
     val xfa = ArrayList<XfaChange>()

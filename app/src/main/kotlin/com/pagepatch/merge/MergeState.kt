@@ -290,6 +290,9 @@ class MergeState(
                 errors.add(x.message ?: x.code.name)
             } catch (x: java.io.IOException) {
                 errors.add(x.message ?: x.toString())
+            } catch (x: SecurityException) {
+                // The picked destination's provider refused the write.
+                errors.add(x.message ?: x.toString())
             } finally {
                 busy = false
             }
@@ -324,7 +327,9 @@ class MergeState(
             scope.launch {
                 val bmp = withContext(render) {
                     val g = doc.geometry[pageIndex]
-                    if (doc.isClosed || g.width <= 0.0) null else doc.renderer.render(pageIndex, width, (width * g.height / g.width).roundToInt().coerceIn(1, 4 * width))
+                    // A failed page keeps its pending mark, so it isn't tried again, and shows no thumbnail.
+                    if (doc.isClosed || g.width <= 0.0) null
+                    else com.pagepatch.render.renderOrNull("The thumbnail of page ${pageIndex + 1}") { doc.renderer.render(pageIndex, width, (width * g.height / g.width).roundToInt().coerceIn(1, 4 * width)) }
                 } ?: return@launch
                 thumbs[key] = bmp
             }

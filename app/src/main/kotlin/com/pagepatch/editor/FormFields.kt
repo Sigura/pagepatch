@@ -155,7 +155,8 @@ fun FieldBar(app: AppState, editor: EditorState, modifier: Modifier = Modifier) 
             if (f.type == FieldType.COMBO || f.type == FieldType.LIST) {
                 val chosen = if (f.type == FieldType.LIST) f.values else listOf(editor.fieldText)
                 LazyColumn(Modifier.heightIn(max = 200.dp)) {
-                    items(f.items, key = { it.exportValue }) { item ->
+                    // No key: a PDF may give two options the same export value, and duplicate keys crash a LazyColumn.
+                    items(f.items) { item ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                                 editor.fieldText = item.exportValue

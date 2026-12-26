@@ -1,6 +1,7 @@
 package com.pagepatch.viewer
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -45,6 +47,9 @@ import kotlin.math.sqrt
  * `stale`: drawn from the document before an edit, until the edited page is rendered.
  */
 class PageBitmap(val bitmap: Bitmap, val scale: Double, val night: Boolean, val stale: Boolean = false)
+
+/** Why a page has no bitmap: the renderer couldn't read it, or it didn't fit in memory. */
+enum class PageFailure { UNREADABLE, TOO_LARGE }
 
 /** Part of a page in its pixels at `scale`: from (`left`, `top`) to (`right`, `bottom`). */
 data class DetailArea(val scale: Double, val night: Boolean, val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -111,6 +116,11 @@ class ViewerState(
     val indicator: String get() = if (displayOrder == null) pageIndicator(currentPage, pageCount, labels) else pageIndicator(layout.position(currentPage), layout.shownCount, null)
 
     val bitmaps = mutableStateMapOf<Int, PageBitmap>()
+    /** Pages whose render failed: they show why, and aren't rendered again until the document changes. */
+    val failedPages = mutableStateMapOf<Int, PageFailure>()
+    // A failed sharp part or thumbnail isn't tried again either; the page bitmap shows without it.
+    private val failedDetails = HashSet<Int>()
+    private val failedThumbnails = HashSet<Int>()
     private val renderJobs = HashMap<Int, Pair<Job, Double>>()
     val details = mutableStateMapOf<Int, PageDetail>()
     private val detailJobs = HashMap<Int, Pair<Job, DetailArea>>()
@@ -498,6 +508,7 @@ class ViewerState(
         for (i in bitmaps.keys.toList()) if (i !in keep) bitmaps.remove(i)
         for (i in renderJobs.keys.toList()) if (i !in keep) renderJobs.remove(i)?.first?.cancel()
         for (i in keep) {
+            if (i in failedPages) continue
             val scale = renderScale(i)
             val have = bitmaps[i]
             val stale = have == null || have.stale || (!zooming && (abs(have.scale - scale) > 1e-6 || have.night != night))
@@ -526,6 +537,7 @@ class ViewerState(
 
     /** A page too large for one sharp bitmap gets its visible part rendered sharp, with a margin so small scrolls reuse it. */
     private fun refreshDetail(i: Int) {
+        if (i in failedPages || i in failedDetails) return
         val s = layout.scale
         if (renderScale(i) >= s - 1e-9) {
             details.remove(i)
@@ -547,8 +559,27 @@ class ViewerState(
         detailJobs[i] = launchDetail(i, pw, ph, area) to area
     }
 
+    // A page the renderer can't read throws its own exceptions; a bitmap too large for memory, OutOfMemoryError.
+    private inline fun guarded(pageIndex: Int, what: String, failed: (PageFailure) -> Unit, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "The $what of page ${pageIndex + 1} didn't fit in memory", e)
+            failed(PageFailure.TOO_LARGE)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "The $what of page ${pageIndex + 1} failed", e)
+            failed(PageFailure.UNREADABLE)
+        }
+    }
+
     private fun launchDetail(pageIndex: Int, pw: Int, ph: Int, a: DetailArea): Job = scope.launch {
-        val job = coroutineContext.job
+        guarded(pageIndex, "sharp part", { failedDetails.add(pageIndex); detailJobs.remove(pageIndex) }) { renderDetail(pageIndex, pw, ph, a) }
+    }
+
+    private suspend fun renderDetail(pageIndex: Int, pw: Int, ph: Int, a: DetailArea) {
+        val job = currentCoroutineContext().job
         val cancel = { if (!job.isActive) throw CancellationException() }
         val g = document.geometry[pageIndex]
         val w = a.right - a.left
@@ -569,7 +600,11 @@ class ViewerState(
     }
 
     private fun launchRender(pageIndex: Int, scale: Double, night: Boolean): Job = scope.launch {
-        val job = coroutineContext.job
+        guarded(pageIndex, "render", { failedPages[pageIndex] = it; renderJobs.remove(pageIndex) }) { renderPage(pageIndex, scale, night) }
+    }
+
+    private suspend fun renderPage(pageIndex: Int, scale: Double, night: Boolean) {
+        val job = currentCoroutineContext().job
         val cancel = { if (!job.isActive) throw CancellationException() }
         val g = document.geometry[pageIndex]
         val w = max(1, (g.width * scale).roundToInt())
@@ -590,14 +625,16 @@ class ViewerState(
 
     /** A thumbnail `widthPx` wide, rendered once when the thumbnails panel first shows it. */
     fun requestThumbnail(pageIndex: Int, widthPx: Int) {
-        if (pageIndex in thumbnails || thumbnailJobs[pageIndex]?.isActive == true) return
+        if (pageIndex in thumbnails || pageIndex in failedThumbnails || thumbnailJobs[pageIndex]?.isActive == true) return
         val g = document.geometry[pageIndex]
         val h = max(1, (widthPx * g.height / g.width).roundToInt())
         thumbnailJobs[pageIndex] = scope.launch {
-            val bitmap = withContext(render) { document.renderer.render(pageIndex, widthPx, h) }
-            if (thumbnails.size >= MAX_THUMBNAILS) thumbnails.remove(thumbnails.keys.maxBy { abs(it - pageIndex) })
-            thumbnails[pageIndex] = bitmap
-            thumbnailJobs.remove(pageIndex)
+            guarded(pageIndex, "thumbnail", { failedThumbnails.add(pageIndex); thumbnailJobs.remove(pageIndex) }) {
+                val bitmap = withContext(render) { document.renderer.render(pageIndex, widthPx, h) }
+                if (thumbnails.size >= MAX_THUMBNAILS) thumbnails.remove(thumbnails.keys.maxBy { abs(it - pageIndex) })
+                thumbnails[pageIndex] = bitmap
+                thumbnailJobs.remove(pageIndex)
+            }
         }
     }
 
@@ -617,6 +654,9 @@ class ViewerState(
         thumbnailJobs.values.forEach { it.cancel() }
         thumbnailJobs.clear()
         thumbnails.clear()
+        failedPages.clear()
+        failedDetails.clear()
+        failedThumbnails.clear()
         document = next
         for ((i, b) in bitmaps.toMap()) bitmaps[i] = PageBitmap(b.bitmap, b.scale, b.night, stale = true)
         for ((i, d) in details.toMap()) details[i] = PageDetail(d.bitmap, d.area, stale = true)
@@ -638,6 +678,7 @@ class ViewerState(
         /** Part of the viewport rendered past each edge of a page's sharp part. */
         const val DETAIL_MARGIN = 0.25
         const val MAX_THUMBNAILS = 60
+        private const val TAG = "Pagepatch"
         /** Part of the viewport width left on each side of a column zoomed to by a double tap. */
         const val COLUMN_MARGIN = 0.04
     }

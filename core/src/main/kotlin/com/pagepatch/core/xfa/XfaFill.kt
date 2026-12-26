@@ -23,25 +23,46 @@ internal fun acroName(field: XfaNode, path: String?): String? {
     return if (exclGroupOf(field) != null) path.substringBeforeLast('.') else path
 }
 
+/** A fill of the in-memory form on its XFA node: the field, or the exclGroup of a radio button, and its value. */
+internal class XfaFillValue(val name: String, val node: XfaNode, val value: String)
+
+internal fun xfaFillValues(form: XfaForm, fills: List<Pair<String, Json>>, warnings: MutableList<String>): List<XfaFillValue> {
+    val byName = HashMap<String, XfaNode>()
+    for (it in formItems(form.form)) if (it.kind == "field") acroName(it.node, it.path)?.let { n -> byName.putIfAbsent(n, it.node) }
+    val out = ArrayList<XfaFillValue>()
+    for ((name, v) in fills) {
+        val field = byName[name] ?: run { warnings.add("No XFA field \"$name\""); null } ?: continue
+        val group = exclGroupOf(field)
+        out.add(XfaFillValue(name, group ?: field, when {
+            group != null -> v.str
+            uiKind(field) == "checkButton" -> checkValues(field).let { (on, off) -> if ((v as Json.Bool).value) on else off }
+            v is Json.Arr -> v.items.firstOrNull()?.str.orEmpty()
+            else -> v.str
+        }))
+    }
+    return out
+}
+
+/** The name the in-memory form gives each field and exclGroup of the bound form (see [acroName]). */
+internal fun xfaFieldNames(form: XfaForm): Map<XfaNode, String> {
+    val out = IdentityHashMap<XfaNode, String>()
+    for (it in formItems(form.form)) if (it.kind == "field") acroName(it.node, it.path)?.let { n -> out.putIfAbsent(exclGroupOf(it.node) ?: it.node, n) }
+    return out
+}
+
 /**
  * The values pdf.js's XFA layer stores for fills of the in-memory form (name → value), keyed by the data node they
  * go to: a text, a choice list's saved value, a check button's on or off value for true or false, the on value of
  * a radio button for its exclGroup. A field without a data node keeps its value nowhere, as in pdf.js.
  */
-fun xfaStorage(form: XfaForm, fills: List<Pair<String, Json>>, warnings: MutableList<String>): Map<XfaNode, String> {
-    val byName = HashMap<String, XfaNode>()
-    for (it in formItems(form.form)) if (it.kind == "field") acroName(it.node, it.path)?.let { n -> byName.putIfAbsent(n, it.node) }
+fun xfaStorage(form: XfaForm, fills: List<Pair<String, Json>>, warnings: MutableList<String>): Map<XfaNode, String> =
+    storageOf(xfaFillValues(form, fills, warnings), warnings)
+
+private fun storageOf(values: List<XfaFillValue>, warnings: MutableList<String>): MutableMap<XfaNode, String> {
     val storage = IdentityHashMap<XfaNode, String>()
-    for ((name, v) in fills) {
-        val field = byName[name] ?: run { warnings.add("No XFA field \"$name\""); null } ?: continue
-        val group = exclGroupOf(field)
-        val data = (group ?: field).data ?: run { warnings.add("XFA field \"$name\" has no data node; its value isn't saved"); null } ?: continue
-        storage[data] = when {
-            group != null -> v.str
-            uiKind(field) == "checkButton" -> checkValues(field).let { (on, off) -> if ((v as Json.Bool).value) on else off }
-            v is Json.Arr -> v.items.firstOrNull()?.str.orEmpty()
-            else -> v.str
-        }
+    for (f in values) {
+        val data = f.node.data ?: run { warnings.add("XFA field \"${f.name}\" has no data node; its value isn't saved"); null } ?: continue
+        storage[data] = f.value
     }
     return storage
 }
@@ -83,14 +104,21 @@ private fun dumpData(n: XfaNode, out: StringBuilder) {
 /**
  * Saves fills of a dynamic XFA form's in-memory form (see [xfaFormPdf]) into the document's XFA datasets, as pdf.js's
  * saveDocument does for a pure XFA file: the form bound to the original data, the values set, the datasets stream
- * replaced (or added after the preamble). The file stays dynamic XFA.
+ * replaced (or added after the preamble). The file stays dynamic XFA. The form's initialize scripts run first only
+ * when [initialize]: not on a file this app saved, whose data already holds their values and the user's.
  */
-fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: MutableList<String>) {
+fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: MutableList<String>, initialize: Boolean = true) {
     if (fills.isEmpty()) return
     val acro = doc.catalog.lookup("AcroForm") as? PdfDict ?: return
     val xfa = acro.lookup("XFA") as? PdfArray ?: run { warnings.add("The XFA form is a single stream; its values can't be saved"); return }
     val form = loadXfaForm(doc) ?: run { warnings.add("The XFA form can't be read; its values can't be saved"); return }
-    val xml = serializeDatasets(form.doc, xfaStorage(form, fills, warnings))
+    val values = xfaFillValues(form, fills, warnings)
+    val storage = storageOf(values, warnings)
+    val names = xfaFieldNames(form)
+    val run = runXfaScripts(form, values.associateTo(IdentityHashMap()) { it.node to it.value }, initialize) { names[it] }
+    warnings.addAll(run.warnings)
+    for ((node, v) in run.values) node.data?.let { storage[it] = v }
+    val xml = serializeDatasets(form.doc, storage)
     val stream = PdfRawStream(doc.context.dict("Type" to PdfName.of("EmbeddedFile"), "Filter" to PdfName.of("FlateDecode")), deflate(xml.toByteArray(Charsets.UTF_8)))
     val at = (0 until xfa.size() - 1 step 2).firstOrNull { com.pagepatch.core.forms.text(xfa.lookup(it)) == "datasets" }
     val ref = at?.let { xfa.items[it + 1] as? PdfRef }
