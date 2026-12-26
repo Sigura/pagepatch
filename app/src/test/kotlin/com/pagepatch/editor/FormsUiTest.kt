@@ -28,6 +28,11 @@ import com.pagepatch.Source
 import com.pagepatch.core.forms.readFields
 import com.pagepatch.core.json.Json
 import com.pagepatch.core.loadPdf
+import com.pagepatch.core.pdf.PdfArray
+import com.pagepatch.core.pdf.PdfDict
+import com.pagepatch.core.pdf.PdfStream
+import com.pagepatch.core.pdf.PdfString
+import com.pagepatch.core.pdf.streamBytes
 import com.pagepatch.recent.RecentFiles
 import com.pagepatch.testApp
 import com.pagepatch.viewer.ViewerState
@@ -222,6 +227,77 @@ class FormsUiTest {
         rule.waitForIdle()
         assertEquals(0, app.xfaScripts)
     }
+
+    private fun datasets(bytes: ByteArray): String {
+        val xfa = (loadPdf(bytes).doc.catalog.lookup("AcroForm") as PdfDict).lookup("XFA") as PdfArray
+        val i = (0 until xfa.size() step 2).first { (xfa.lookup(it) as? PdfString)?.decodeText() == "datasets" }
+        return String(streamBytes(xfa.lookup(i + 1) as PdfStream), Charsets.ISO_8859_1)
+    }
+
+    private fun typeInto(app: AppState, name: String, value: String, ops: Int) {
+        tap(app.centre(name))
+        rule.onNodeWithTag("field-input").performTextReplacement(value)
+        rule.onNodeWithTag("field-done").performClick()
+        applied(app, ops)
+    }
+
+    /** Opens a dynamic XFA fixture past its script notice, fills it by touch, captures it, saves, and checks the datasets against `golden/xfa-layout/<case>.datasets.xml`. */
+    private fun fillXfaAndSave(fixture: String, case: String, screenshot: String, fill: (AppState) -> Unit) {
+        val app = editing(fixture)
+        assertTrue(app.xfaForm)
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        fill(app)
+        capture(screenshot)
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        val saved = files.content.getValue("content://test/$fixture")
+        val original = Fixtures.bytes(fixture)
+        assertArrayEquals(original, saved.copyOf(original.size))
+        assertEquals(File(Fixtures.root, "golden/xfa-layout/$case.datasets.xml").readText(Charsets.ISO_8859_1), datasets(saved))
+    }
+
+    /** `golden-cases.json`'s flow-filled case: a text field, a check button and two numeric fields, the last ones on later pages. */
+    private fun fillFlow(app: AppState) {
+        typeInto(app, "order[0].rows[0].row[0].item[0]", "Green tea", 1)
+        tap(app.centre("order[0].rows[0].row[1].ok[0]"))
+        applied(app, 2)
+        typeInto(app, "order[0].rows[0].row[12].qty[0]", "4", 3)
+        typeInto(app, "order[0].total[0]", "190", 4)
+    }
+
+    /** The position-filled case: text, multi-line text, a check button, both choice lists and an exclGroup's button (Post's on value is 3). */
+    private fun fillPosition(app: AppState) {
+        val page = "form1[0].page1[0]"
+        typeInto(app, "$page.fullName[0]", "Grace Hopper", 1)
+        typeInto(app, "$page.address[0]", "12 Main St\nArlington", 2)
+        tap(app.centre("$page.member[0]"))
+        applied(app, 3)
+        tap(app.centre("$page.plan[0]"))
+        rule.onNodeWithTag("field-option:Student").performClick()
+        applied(app, 4)
+        tap(app.centre("$page.topics[0]"))
+        rule.onNodeWithTag("field-option:Music").performClick()
+        applied(app, 5)
+        tap(app.centre("$page.contact[0]", "3"))
+        applied(app, 6)
+    }
+
+    @Test fun xfaFlowFilledByTouchSavesTheDatasetsPdfJsSaves() =
+        fillXfaAndSave("xfa-flow", "flow-filled", "forms-xfa-flow-360x800", ::fillFlow)
+
+    @Test fun xfaChoiceListsFilledByTouchSaveTheDatasetsPdfJsSaves() =
+        fillXfaAndSave("xfa-position", "position-filled", "forms-xfa-position-360x800", ::fillPosition)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaFlowFilledByTouchAtDesktopWidth() =
+        fillXfaAndSave("xfa-flow", "flow-filled", "forms-xfa-flow-1280x800", ::fillFlow)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaChoiceListsFilledByTouchAtDesktopWidth() =
+        fillXfaAndSave("xfa-position", "position-filled", "forms-xfa-position-1280x800", ::fillPosition)
 
     @Test
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
