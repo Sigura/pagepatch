@@ -290,6 +290,9 @@ class MergeState(
                 errors.add(x.message ?: x.code.name)
             } catch (x: java.io.IOException) {
                 errors.add(x.message ?: x.toString())
+            } catch (x: SecurityException) {
+                // The picked destination's provider refused the write.
+                errors.add(x.message ?: x.toString())
             } finally {
                 busy = false
             }

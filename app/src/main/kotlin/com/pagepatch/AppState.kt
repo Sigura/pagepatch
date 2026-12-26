@@ -77,7 +77,8 @@ sealed interface Screen {
     /** Copying the file into app storage (`progress` 0..1, null when its size is unknown), then parsing it. */
     class Opening(val name: String, val progress: Float?) : Screen
     class Password(val name: String, val wrong: Boolean) : Screen
-    class Damaged(val name: String, val reason: String) : Screen
+    /** `crashedKey`: the file crashed the renderer last time, and "Try again" forgets that (see PdfGuard). */
+    class Damaged(val name: String, val reason: String, val crashedKey: String? = null) : Screen
     class Viewer(val uri: String, val state: ViewerState, val mode: Mode) : Screen
     /** Merge & Pages with private copies of the files in the order received. */
     class Merge(val files: List<MergeFile>, val skipped: Int, val state: MergeState) : Screen
@@ -301,6 +302,16 @@ class AppState(
         }
     }
 
+    /** "Try again" on a file that crashed the renderer last time: it is rendered again. */
+    fun retryCrashed(key: String) {
+        val d = doc ?: return
+        screen = Screen.Opening(d.state.name, null)
+        scope.launch {
+            withContext(io) { com.pagepatch.crash.PdfGuard.forget(key) }
+            display(d)
+        }
+    }
+
     fun submitPassword(password: String) {
         val d = doc ?: return
         this.password = password
@@ -329,10 +340,19 @@ class AppState(
 
     private suspend fun display(d: Doc, page: Int = d.state.page, zoom: Double = d.state.zoom) {
         val old = (screen as? Screen.Viewer)?.state
-        val next = when (val r = withContext(core) { prepare(d) ?: opener.open(d.state.name, shown(d), null) }) {
+        var opened: com.pagepatch.document.ViewerDocument? = null
+        val result = try {
+            withContext(core) { (prepare(d) ?: opener.open(d.state.name, shown(d), null)).also { opened = (it as? OpenResult.Opened)?.document } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Left during a slow open: the document opened all the same, and its renderer and private copy are freed.
+            opened?.let { doc -> CoroutineScope(render).launch { doc.close() } }
+            throw e
+        }
+        val next = when (val r = result) {
             OpenResult.NeedsPassword -> Screen.Password(d.state.name, wrong = false)
             OpenResult.WrongPassword -> Screen.Password(d.state.name, wrong = true)
             is OpenResult.Damaged -> Screen.Damaged(d.state.name, r.reason)
+            is OpenResult.CrashedBefore -> Screen.Damaged(d.state.name, "", r.key)
             is OpenResult.Opened -> {
                 // Listed once it opened: a damaged file or a cancelled password prompt is not.
                 if (old == null) {
@@ -750,9 +770,15 @@ class AppState(
         val dir = shareDir ?: return
         scope.launch {
             val bytes = savedBytes(d)
-            val file = withContext(io) {
-                dir.mkdirs()
-                File(dir, d.state.name.let { if (it.lowercase().endsWith(".pdf")) it else "$it.pdf" }).also { it.writeBytes(bytes) }
+            val file = try {
+                withContext(io) {
+                    dir.mkdirs()
+                    File(dir, d.state.name.let { if (it.lowercase().endsWith(".pdf")) it else "$it.pdf" }).also { it.writeBytes(bytes) }
+                }
+            } catch (e: IOException) {
+                // The copy to share couldn't be written (a full disk): said as a failed save of that copy.
+                failed(SaveFailure(d.state.name, e.message ?: e.toString(), restored = false))
+                return@launch
             }
             share(file, d.state.name)
         }
@@ -1119,7 +1145,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         is Screen.Password -> PasswordDialog(s.name, s.wrong, app::submitPassword, app::closeViewer)
         is Screen.Damaged -> {
             BackHandler(onBack = app::closeViewer)
-            DamagedScreen(s.name, s.reason, app::closeViewer)
+            DamagedScreen(s.name, s.reason, app::closeViewer, onRetry = s.crashedKey?.let { { app.retryCrashed(it) } })
         }
         is Screen.Viewer -> {
             val v = s.state

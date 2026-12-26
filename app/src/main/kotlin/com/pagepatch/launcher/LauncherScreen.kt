@@ -17,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -221,12 +222,22 @@ fun PasswordDialog(name: String, wrong: Boolean, onSubmit: (String) -> Unit, onC
 }
 
 @Composable
-fun DamagedScreen(name: String, reason: String, onBack: () -> Unit) {
+fun DamagedScreen(name: String, reason: String, onBack: () -> Unit, onRetry: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().padding(24.dp).testTag("damaged"),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (onRetry != null) {
+            // A file that crashed the renderer: it isn't shown again unless asked.
+            Text(stringResource(R.string.crashed_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.crashed_text, name), Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onRetry, modifier = Modifier.testTag("crashed-retry")) { Text(stringResource(R.string.crashed_retry)) }
+                Button(onClick = onBack) { Text(stringResource(R.string.back)) }
+            }
+            return@Column
+        }
         Text(stringResource(R.string.damaged_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.damaged_text, name), Modifier.padding(top = 8.dp))
         Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))

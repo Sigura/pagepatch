@@ -236,6 +236,17 @@ Taken from Media Viewer (`data/CrashHandler.kt`, `ui/CrashActivity.kt`) and fitt
 - The JVM tests run with `TestApp` (now set in `robolectric.properties`), which doesn't install the handler. `CrashTest` checks that a thrown exception leaves the report, that the next start shows it once, and what clearing keeps.
 - On a device: a crash in the foreground and one in the background, and a native crash.
 
+## Crash fixes from Media Viewer's history (owner, 2026-12-26), done
+
+The owner asked to compare with `~/media_viewer`'s crash screen and its crash-fix commits, and to put what applies into PR #5.
+- PDF guard (`crash/PdfGuard.kt`, from Media Viewer's `PdfGuard`): every renderer call (open, render, close) writes a marker naming the file and deletes it after. At the next start, a marker left by a native crash lists the file; a kill or a Java crash (the handler clears the markers) lists none; with several files open, each is a suspect until a second crash. A listed file opens to "This file closed the app" with Try again and Back. Media Viewer keys files by path, size and date; here the renderer reads a private copy whose path changes on every open, so the key is the SHA-256 of the rendered bytes.
+- A page whose render throws (PdfRenderer on a page it can't read; OutOfMemoryError for a bitmap too large) shows "This page can't be shown" or "This page is too large to show on this device", and isn't rendered again until the document changes. A failed sharp part or thumbnail is dropped; the launcher and Merge & Pages thumbnails skip the page.
+- The PDF parser stops at 500 nested arrays or dictionaries; deeper input overflowed the stack.
+- Form dropdown options are no longer keyed by export value, which a PDF may repeat.
+- Smaller: a document opened after the user left during a slow open is closed; the name and type queries after a lapsed grant no longer throw; a failed write of the copy to share says so; Merge & Pages export reports a provider that refuses the write.
+- Not done: an "Open with" that arrives while the crash screen shows is still lost. Passing its grant through the crash screen's process needs a device to check.
+- Tests: `CrashTest` (3 new: listed and forgotten, a kill or Java crash blames nothing, suspects), `AppStateTest.aFileThatCrashedTheRendererIsntShownAgainUntilTryAgain`, `ViewerStateTest.aPageTheRendererCantDrawIsMarkedAndNotRenderedAgain`, `ViewerUiTest.aPageThatCantBeRenderedSaysSo`, `LoadSaveTest.deeplyNestedObjectsDontOverflowTheStack`. The duplicate-key fix has no test: no fixture has a list with repeated export values.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

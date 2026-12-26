@@ -52,6 +52,59 @@ class CrashTest {
         assertFalse("seen once, a normal start opens the app again", CrashHandler.hasPending(context))
     }
 
+    private fun marker(dir: File, n: Int, key: String) = File(dir, "pdf_guard/$n-1.open").apply { parentFile!!.mkdirs(); writeText(key) }
+
+    @Test
+    fun aFileOpenAtANativeCrashIsListedAndForgottenOnTryAgain() {
+        val dir = java.nio.file.Files.createTempDirectory("guard").toFile()
+        marker(dir, 1, "a")
+        PdfGuard.init(dir, lastExitNativeCrash = true)
+        assertTrue(PdfGuard.isCrashed("a"))
+        assertTrue("markers are read once", File(dir, "pdf_guard").listFiles { f -> f.name.endsWith(".open") }!!.isEmpty())
+        // Kept across starts, until "Try again".
+        PdfGuard.init(dir, lastExitNativeCrash = false)
+        assertTrue(PdfGuard.isCrashed("a"))
+        PdfGuard.forget("a")
+        PdfGuard.init(dir, lastExitNativeCrash = false)
+        assertFalse(PdfGuard.isCrashed("a"))
+        // A render that returns leaves no marker.
+        assertEquals(7, PdfGuard.guard("b") { 7 })
+        PdfGuard.init(dir, lastExitNativeCrash = true)
+        assertFalse(PdfGuard.isCrashed("b"))
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun markersLeftByAKillOrAJavaCrashBlameNoFile() {
+        val dir = java.nio.file.Files.createTempDirectory("guard").toFile()
+        marker(dir, 1, "a")
+        PdfGuard.init(dir, lastExitNativeCrash = false)
+        assertFalse(PdfGuard.isCrashed("a"))
+        PdfGuard.init(dir, lastExitNativeCrash = null)
+        marker(dir, 2, "b")
+        CrashHandler.install(context) {}
+        Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), IllegalStateException("boom"))
+        CrashHandler.takeReport(context)
+        PdfGuard.init(dir, lastExitNativeCrash = true)
+        assertFalse(PdfGuard.isCrashed("b"))
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun withSeveralFilesOpenEachIsASuspectUntilASecondCrash() {
+        val dir = java.nio.file.Files.createTempDirectory("guard").toFile()
+        marker(dir, 1, "a")
+        marker(dir, 2, "b")
+        PdfGuard.init(dir, lastExitNativeCrash = true)
+        assertFalse(PdfGuard.isCrashed("a") || PdfGuard.isCrashed("b"))
+        marker(dir, 3, "a")
+        marker(dir, 4, "c")
+        PdfGuard.init(dir, lastExitNativeCrash = true)
+        assertTrue(PdfGuard.isCrashed("a"))
+        assertFalse(PdfGuard.isCrashed("b") || PdfGuard.isCrashed("c"))
+        dir.deleteRecursively()
+    }
+
     @Test
     fun clearingCachesKeepsTheUnsavedEdits() {
         val workspace = File(context.filesDir, "workspaces/w1/state.json").apply { parentFile!!.mkdirs(); writeText("{}") }
