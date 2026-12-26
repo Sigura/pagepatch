@@ -39,7 +39,9 @@ enum class XfaNs(private val check: (String) -> Boolean) {
  * the parser and the binder. Data nodes keep their attributes as attribute nodes (pdf.js's XFAAttribute), which
  * bind like data values.
  */
-class XfaNode(val ns: XfaNs, val name: String, val attributes: Map<String, String> = emptyMap()) {
+class XfaNode(val ns: XfaNs, val name: String, attributes: Map<String, String> = emptyMap()) {
+    private val attrs = LinkedHashMap(attributes)
+    val attributes: Map<String, String> get() = attrs
     var parent: XfaNode? = null
         private set
     val children = ArrayList<XfaNode>()
@@ -53,11 +55,17 @@ class XfaNode(val ns: XfaNs, val name: String, val attributes: Map<String, Strin
     var consumed = false
     /** The data node a form node is bound to. */
     var data: XfaNode? = null
-    val attributeNodes: Map<String, XfaNode> by lazy {
-        attributes.mapValues { (n, v) -> XfaNode(ns, n).also { it.content = v; it.isAttribute = true; it.parent = this } }
-    }
+    private val attrNodes = lazy { attrs.mapValues { (n, v) -> XfaNode(ns, n).also { it.content = v; it.isAttribute = true; it.parent = this } } }
+    val attributeNodes: Map<String, XfaNode> by attrNodes
 
-    fun attr(n: String): String? = attributes[n]
+    fun attr(n: String): String? = attrs[n]
+
+    /** Changes an attribute the node has (setProperty with an attribute target). */
+    fun setAttr(n: String, v: String) {
+        require(n in attrs) { "No attribute $n on <$name>" }
+        attrs[n] = v
+        if (attrNodes.isInitialized()) attrNodes.value.getValue(n).content = v
+    }
     fun child(n: String): XfaNode? = children.firstOrNull { it.name == n }
     fun children(n: String): List<XfaNode> = children.filter { it.name == n }
 

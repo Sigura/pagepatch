@@ -3,7 +3,7 @@ package com.pagepatch.core.xfa
 /** The bound form: the template's clone with data merged in (pdf.js's `root.form`), and what pdf.js would have warned. */
 class XfaForm(val doc: XfaDocument, val form: XfaNode, val warnings: List<String>)
 
-/** Binds the data to a clone of the template, as pdf.js's Binder does. setProperty and bindItems are not done yet: a node that has them is reported. */
+/** Binds the data to a clone of the template, as pdf.js's Binder does, setProperty and bindItems included. */
 fun bindXfa(doc: XfaDocument): XfaForm {
     val b = Binder(doc)
     b.bind()
@@ -99,14 +99,69 @@ private class Binder(val doc: XfaDocument) {
         return attributeIt(data, name, true).firstOrNull()?.takeIf { it.isDataValue() }
     }
 
-    private fun unsupported(formNode: XfaNode) {
-        for (k in listOf("setProperty", "bindItems")) if (formNode.child(k) != null) warnings.add("XFA - $k is not supported yet (${formNode.attr("name").orEmpty()})")
+    // _setProperties: each setProperty copies the text of a data node into a property or attribute of the form node.
+    private fun setProperties(formNode: XfaNode, dataNode: XfaNode) {
+        for (sp in formNode.children("setProperty")) {
+            if (!sp.attr("connection").isNullOrEmpty()) continue
+            val ref = sp.attr("ref").takeUnless { it.isNullOrEmpty() } ?: continue
+            val node = searchNode(doc, dataNode, ref, false, form)?.first()
+            if (node == null) { warnings.add("XFA - Invalid reference: $ref."); continue }
+            if (node === data || !node.isDescendantOf(data)) { warnings.add("XFA - Invalid node: must be a data node."); continue }
+            val target = sp.attr("target").orEmpty()
+            val targetNode = searchNode(doc, formNode, target, false, form)?.first()
+            if (targetNode == null) { warnings.add("XFA - Invalid target: $target."); continue }
+            if (targetNode === formNode || !targetNode.isDescendantOf(formNode)) { warnings.add("XFA - Invalid target: must be a property or subproperty."); continue }
+            val targetParent = targetNode.parent
+            if (targetNode.name == "setProperty" && !targetNode.isAttribute || targetParent?.name == "setProperty") {
+                warnings.add("XFA - Invalid target: cannot be a setProperty or one of its properties."); continue
+            }
+            if (targetNode.name == "bindItems" && !targetNode.isAttribute || targetParent?.name == "bindItems") {
+                warnings.add("XFA - Invalid target: cannot be a bindItems or one of its properties."); continue
+            }
+            val content = node.text()
+            if (targetNode.isAttribute) { targetParent!!.setAttr(targetNode.name, content); continue }
+            if (targetNode.name !in CONTENT_NODES) { warnings.add("XFA - Invalid node to use in setProperty"); continue }
+            targetNode.content = content
+        }
+    }
+
+    // _bindItems: a choice list's items come from the data, a labels list and a values list.
+    private fun bindItems(formNode: XfaNode, dataNode: XfaNode) {
+        if (formNode.name != "field" || formNode.children("bindItems").isEmpty()) return
+        for (item in formNode.children("items")) formNode.remove(item)
+        val labels = XfaNode(XfaNs.TEMPLATE, "items").also { formNode.append(it) }
+        val values = XfaNode(XfaNs.TEMPLATE, "items").also { formNode.append(it) }
+        val datasets = doc.datasets
+        for (bi in formNode.children("bindItems")) {
+            if (!bi.attr("connection").isNullOrEmpty()) continue
+            val ref = bi.attr("ref").takeUnless { it.isNullOrEmpty() } ?: continue
+            val nodes = searchNode(doc, dataNode, ref, false, form)
+            if (nodes == null) { warnings.add("XFA - Invalid reference: $ref."); continue }
+            for (node in nodes) {
+                if (datasets == null || node === datasets || !node.isDescendantOf(datasets)) { warnings.add("XFA - Invalid ref ($ref): must be a datasets child."); continue }
+                val labelRef = bi.attr("labelRef").orEmpty()
+                val label = searchNode(doc, node, labelRef, true, form)?.first()
+                if (label == null) { warnings.add("XFA - Invalid label: $labelRef."); continue }
+                if (label === datasets || !label.isDescendantOf(datasets)) { warnings.add("XFA - Invalid label: must be a datasets child."); continue }
+                val valueRef = bi.attr("valueRef").orEmpty()
+                val value = searchNode(doc, node, valueRef, true, form)?.first()
+                if (value == null) { warnings.add("XFA - Invalid value: $valueRef."); continue }
+                if (value === datasets || !value.isDescendantOf(datasets)) { warnings.add("XFA - Invalid value: must be a datasets child."); continue }
+                labels.append(XfaNode(XfaNs.TEMPLATE, "text").also { it.content = label.text() })
+                values.append(XfaNode(XfaNs.TEMPLATE, "text").also { it.content = value.text() })
+            }
+        }
+    }
+
+    private fun setAndBindItems(formNode: XfaNode, dataNode: XfaNode) {
+        setProperties(formNode, dataNode)
+        bindItems(formNode, dataNode)
     }
 
     private fun bindOccurrences(formNode: XfaNode, matches: List<XfaNode>) {
         val base = if (matches.size > 1) formNode.clone().also { c -> c.child("occur")?.let { c.remove(it) } } else null
         bindValue(formNode, matches[0])
-        unsupported(formNode)
+        setAndBindItems(formNode, matches[0])
         if (matches.size == 1) return
         val parent = formNode.parent!!
         val pos = parent.children.indexOf(formNode)
@@ -114,7 +169,7 @@ private class Binder(val doc: XfaDocument) {
             val clone = base!!.clone()
             parent.insert(pos + i, clone)
             bindValue(clone, matches[i])
-            unsupported(clone)
+            setAndBindItems(clone, matches[i])
         }
     }
 
@@ -141,7 +196,7 @@ private class Binder(val doc: XfaDocument) {
     }
 
     private fun setAndBind(formNode: XfaNode, dataNode: XfaNode) {
-        unsupported(formNode)
+        setAndBindItems(formNode, dataNode)
         bindElement(formNode, dataNode)
     }
 
@@ -186,7 +241,7 @@ private class Binder(val doc: XfaDocument) {
             var match: List<XfaNode>? = null
             val name = child.attr("name").orEmpty()
             if (ref != null) {
-                val found = searchNode(doc, dataNode, ref, true)
+                val found = searchNode(doc, dataNode, ref, true, form)
                 if (found == null) {
                     val created = createDataNode(doc, dataNode, ref) ?: continue
                     if (consumeData()) created.consumed = true
@@ -249,8 +304,12 @@ private fun attributeIt(n: XfaNode, name: String, skipConsumed: Boolean): Sequen
     for (c in n.children) yieldAll(attributeIt(c, name, skipConsumed))
 }
 
-/** XmlObject's $getChildrenByNameIt: the attribute first, then children of that name (descendants when `allTransparent`). */
+/**
+ * XmlObject's $getChildrenByNameIt: the attribute first, then children of that name (descendants when `allTransparent`).
+ * A template or form node follows XFAObject's instead (see [formChildrenByName]).
+ */
 private fun childrenByName(n: XfaNode, name: String, allTransparent: Boolean): List<XfaNode> {
+    if (n.ns == XfaNs.TEMPLATE) return ArrayList<XfaNode>().also { formChildrenByName(n, name, allTransparent, true, it) }
     val out = ArrayList<XfaNode>()
     fun walk(x: XfaNode) {
         x.attributeNodes[name]?.let { out.add(it) }
@@ -263,7 +322,25 @@ private fun childrenByName(n: XfaNode, name: String, allTransparent: Boolean): L
     return out
 }
 
-private fun childrenByClass(n: XfaNode, name: String): List<XfaNode> = n.attributeNodes[name]?.let { listOf(it) } ?: n.children(name)
+// XFAObject's $getChildrenByNameIt: "parent", then each child whose element name or name attribute matches (both, so
+// twice), looking into transparent children (unnamed ones, every area and variables, never traverse); then the
+// node's own attribute. pdf.js also yields an attribute its schema has but the file doesn't set; here only set ones.
+private fun formChildrenByName(n: XfaNode, name: String, allTransparent: Boolean, first: Boolean, out: MutableList<XfaNode>) {
+    if (name == "parent") { n.parent?.let { out.add(it) }; return }
+    for (c in n.children) {
+        if (c.name == name) out.add(c)
+        if (c.attr("name") == name) out.add(c)
+        val transparent = when (c.name) { "area", "variables" -> true; "traverse" -> false; else -> c.attr("name").isNullOrEmpty() }
+        if (allTransparent || transparent) formChildrenByName(c, name, allTransparent, false, out)
+    }
+    if (first) n.attributeNodes[name]?.let { out.add(it) }
+}
+
+private fun childrenByClass(n: XfaNode, name: String): List<XfaNode> =
+    if (n.ns == XfaNs.TEMPLATE) n.children(name) else n.attributeNodes[name]?.let { listOf(it) } ?: n.children(name)
+
+/** Template elements with text content (pdf.js's ContentObject subclasses) that setProperty can set. */
+private val CONTENT_NODES = setOf("boolean", "certificate", "date", "dateTime", "decimal", "exData", "float", "handler", "image", "integer", "oid", "picture", "script", "speak", "subjectDN", "text", "time", "toolTip", "uri")
 
 private enum class Op { DOT, DOT_DOT, DOT_HASH, DOT_BRACKET, DOT_PAREN }
 
@@ -305,9 +382,11 @@ private fun parseSom(expr: String, dotDotAllowed: Boolean): List<Step>? {
     return out
 }
 
-/** The data-side shortcuts of som.js; the others ($template, $form, $layout, ...) name nothing the binder searches. */
-private fun shortcut(doc: XfaDocument, name: String, current: XfaNode): XfaNode? = when (name) {
+/** som.js's shortcuts; the others ($layout, $host, ...) name nothing while binding. */
+private fun shortcut(doc: XfaDocument, name: String, current: XfaNode, form: XfaNode?): XfaNode? = when (name) {
     "\$data" -> doc.data
+    "\$template" -> doc.template
+    "\$form" -> form
     "\$record" -> doc.data.children.firstOrNull()
     "!" -> doc.datasets
     "$" -> current
@@ -316,8 +395,8 @@ private fun shortcut(doc: XfaDocument, name: String, current: XfaNode): XfaNode?
 
 private val SHORTCUTS = setOf("\$data", "\$record", "\$template", "\$connectionSet", "\$form", "\$layout", "\$host", "\$dataWindow", "\$event", "!", "\$xfa", "xfa", "$")
 
-/** som.js's searchNode over data nodes, without its cache (the binder passes useCache false). */
-internal fun searchNode(doc: XfaDocument, container: XfaNode, expr: String, dotDotAllowed: Boolean): List<XfaNode>? {
+/** som.js's searchNode, without its cache (the binder passes useCache false); [form] is what `$form` names. */
+internal fun searchNode(doc: XfaDocument, container: XfaNode, expr: String, dotDotAllowed: Boolean, form: XfaNode? = null): List<XfaNode>? {
     val parsed = parseSom(expr, dotDotAllowed) ?: return null
     var cont = container
     var i = 0
@@ -325,7 +404,7 @@ internal fun searchNode(doc: XfaDocument, container: XfaNode, expr: String, dotD
     var root: List<XfaNode>
     if (parsed[0].name in SHORTCUTS) {
         qualified = true
-        root = listOfNotNull(shortcut(doc, parsed[0].name, container))
+        root = listOfNotNull(shortcut(doc, parsed[0].name, container, form))
         i = 1
     } else {
         qualified = false
@@ -361,7 +440,7 @@ private fun createDataNode(doc: XfaDocument, container: XfaNode, expr: String): 
     val parsed = parseSom(expr, true) ?: return null
     if (parsed.any { it.op == Op.DOT_DOT }) return null
     var i = 0
-    var root: XfaNode = if (parsed[0].name in SHORTCUTS) { i = 1; shortcut(doc, parsed[0].name, container) ?: return null } else container
+    var root: XfaNode = if (parsed[0].name in SHORTCUTS) { i = 1; shortcut(doc, parsed[0].name, container, null) ?: return null } else container
     while (i < parsed.size) {
         val step = parsed[i]
         if (step.index == ALL) { step.index = 0; return createNodes(root, parsed.subList(i, parsed.size)) }
@@ -463,7 +542,9 @@ fun formItems(form: XfaNode): List<XfaItem> {
                 "checkButton" -> { val (on, off) = checkValues(n); out.add(XfaItem("field", path, n, if ((value.takeUnless { it.isNullOrEmpty() } ?: "off") == on) on else off, null)) }
                 "choiceList" -> out.add(XfaItem("field", path, n, choiceValue(n, value.orEmpty()), null))
                 "button" -> out.add(XfaItem("field", path, n, null, collapse(valueText(n.child("caption")?.child("value")).orEmpty())))
-                "signature", "imageEdit", "barcode" -> out.add(XfaItem("field", path, n, null, null))
+                // pdf.js's text of a field without an input: empty for these, as their HTML has no text.
+                "signature", "imageEdit" -> out.add(XfaItem("field", path, n, null, ""))
+                "barcode" -> out.add(XfaItem("field", path, n, null, null))
                 else -> out.add(XfaItem("field", path, n, value.orEmpty(), null))
             }
             return
@@ -479,20 +560,46 @@ fun formItems(form: XfaNode): List<XfaItem> {
     return out
 }
 
-// ChoiceList.$toHTML: the option whose saved value is the field's value is selected, else a hidden blank one.
-private fun choiceValue(field: XfaNode, value: String): String {
+// ChoiceList.$toHTML: the lists of displayed and saved texts; with one list they are the same.
+private fun choiceLists(field: XfaNode): Pair<List<String?>, List<String?>>? {
     val lists = field.children("items")
-    if (lists.isEmpty()) return ""
+    if (lists.isEmpty()) return null
     var shown = 0
     var save = 0
     if (lists.size == 2) {
         shown = lists[0].attr("save")?.trim()?.toIntOrNull()?.takeIf { it == 1 } ?: 0
         save = 1 - shown
     }
-    val displayed = itemTexts(lists[shown])
-    val values = itemTexts(lists[save])
+    return itemTexts(lists[shown]) to itemTexts(lists[save])
+}
+
+// The option whose saved value is the field's value is selected, else a hidden blank one.
+private fun choiceValue(field: XfaNode, value: String): String {
+    val (displayed, values) = choiceLists(field) ?: return ""
     for (i in displayed.indices) if (values.getOrNull(i) == value) return values[i].takeUnless { it.isNullOrEmpty() } ?: displayed[i].orEmpty()
     return ""
+}
+
+/**
+ * A choice list's options as pdf.js lists them: displayed text and saved value (the text when it has none), after a
+ * hidden blank one when none is the field's value: its text is " ", and with no value attribute its value is the
+ * text collapsed, "".
+ */
+fun xfaChoiceOptions(field: XfaNode): List<Pair<String, String>> {
+    val (displayed, values) = choiceLists(field) ?: return emptyList()
+    val value = valueText(field.child("value")).orEmpty()
+    val options = displayed.indices.map { i -> val text = displayed[i].orEmpty(); text to (values.getOrNull(i)?.takeUnless { it.isEmpty() } ?: text) }
+    return if (displayed.indices.any { values.getOrNull(it) == value }) options else listOf(" " to "") + options
+}
+
+/** A field's caption text, whitespace collapsed; null without one. */
+fun xfaCaptionText(n: XfaNode): String? = n.child("caption")?.child("value")?.let { valueText(it) }?.let { collapse(it) }
+
+/** pdf.js's ariaLabel: the assist's speak text unless empty, else its toolTip; null without either. */
+fun xfaAriaLabel(n: XfaNode): String? {
+    val assist = n.child("assist") ?: return null
+    assist.child("speak")?.content?.takeUnless { it.isEmpty() }?.let { return it }
+    return assist.child("toolTip")?.content
 }
 
 private fun collapse(s: String) = s.replace(Regex("\\s+"), " ").trim()

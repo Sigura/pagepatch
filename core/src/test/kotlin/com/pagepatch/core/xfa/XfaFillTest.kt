@@ -89,6 +89,28 @@ class XfaFillTest {
         }
     }
 
+    /** M15: xfa-extras's arcs, rounded rectangle, colours, button and image field are in the page content. */
+    @Test fun theExtrasAreDrawnInTheirColours() {
+        val view = loadPdf(xfaFormPdf(Goldens.fixture("xfa-extras").readBytes(), com.pagepatch.core.forms.PngDecoder)!!).doc
+        val page = view.page(0).node
+        val content = String(streamBytes(page.lookup("Contents") as PdfStream), Charsets.ISO_8859_1)
+        // Colour operators as 0-255 triples, as the template writes them.
+        val colours = Regex("([\\d.]+) ([\\d.]+) ([\\d.]+) (RG|rg)").findAll(content)
+            .map { m -> (1..3).map { Math.round(m.groupValues[it].toDouble() * 255).toInt() } + listOf(if (m.groupValues[4] == "RG") 1 else 0) }.toSet()
+        fun stroke(r: Int, g: Int, b: Int) = assertTrue("stroke $r,$g,$b", listOf(r, g, b, 1) in colours)
+        fun fill(r: Int, g: Int, b: Int) = assertTrue("fill $r,$g,$b", listOf(r, g, b, 0) in colours)
+        stroke(200, 0, 0); fill(255, 230, 230) // the circle
+        stroke(0, 120, 0) // the quarter arc
+        stroke(0, 0, 160); fill(230, 240, 255) // the rounded card
+        fill(180, 0, 0); fill(255, 250, 220) // the warning's text and edges, and its fill
+        fill(0, 70, 140) // the heading's text
+        stroke(0, 0, 120); fill(200, 215, 245) // the button
+        // An ellipse is four curves, the quarter arc one, the card's corners four.
+        assertTrue(content, Regex(" c\\b").findAll(content).count() >= 9)
+        val xobjects = (page.lookup("Resources") as PdfDict).lookup("XObject") as PdfDict
+        assertEquals("the photo field's image", 1, xobjects.keys().size)
+    }
+
     @Test fun aFormFilledOnceIsLaidOutFromItsNewData() {
         val original = Goldens.fixture("xfa-flow").readBytes()
         val r = applyEdits(original, listOf(op("order[0].rows[0].row[0].item[0]", Json.Str("Green tea"))), TestFonts)

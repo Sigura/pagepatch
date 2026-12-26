@@ -347,7 +347,18 @@ Scope and gate are in the brief (owner's OK, 2026-12-26). The pdf.js build has n
 - Tests: `FormCalcTest` (8: the reference examples, operators, statements, step limit, call depth, I/O functions refused), `XfaScriptsTest` (5), `FormsUiTest` (5 new: at 360 and 1280 dp, the total recalculated on screen and saved and an age of 15 shows "The value of "Age" isn't valid."; a typed address that stays after saving, opening again and saving again).
 - `xfa-position`'s Address field now has a FormCalc initialize event, `$ = "Not given yet"` (owner's OK, 2026-12-26). The data's address is empty, so the form shows "Not given yet" on opening. Saving runs the event before the fills: a typed address replaces it, and a fill of another field saves "Not given yet" into the data. After an edit the app shows the saved data and doesn't run the event again. Only `fixtures/xfa-position.pdf` and `golden/saves/xfa-position.pdf` changed in the export. The position-filled case types its own address, so its golden datasets still match byte for byte. Test: `XfaScriptsTest.theInitializeEventSetsTheAddressOnOpeningButNotAfterAFill`.
 - The step limit is tested on the language only: no fixture has an endless loop.
-- Next: M15. The owner gave the OK for the `xfa-extras` fixture, 2026-12-26.
+- Next: M15 (below).
+
+## M15: XFA drawing and binding gaps, gate tests pass
+
+Scope and gate are in the brief. The owner gave the OK for the `xfa-extras` fixture and its goldens, 2026-12-26.
+
+- `xfa-extras` (`scripts/goldens/export.mts`): a full circle and a quarter arc, a rounded rectangle with a coloured edge and fill, red text in a red frame on a yellow fill, a heading in blue, a text field whose caption, tooltip and `para.hAlign` come from the data (setProperty), a choice list whose items come from the data (bindItems), an embedded image field, a signature field and a button.
+- `scripts/goldens/xfa-layout.mjs` now records each item's caption, accessible label and list options as pdf.js shows them. That adds keys to the `xfa-flow`, `xfa-position` and `xfa-rich` layout goldens; no existing value changed.
+- Binder (`core/xfa/Bind.kt`): setProperty and bindItems ported from pdf.js's Binder, warnings included. References search form and template nodes as XFAObject does (by element name or name attribute, through unnamed children, `parent`, the node's own attributes) and resolve `$form` and `$template`. One difference: pdf.js also finds an attribute the schema has but the file doesn't set; here only set attributes are found.
+- Layout: an embedded image field (`imageEdit data="embed"`) gets its image, a linked one and a signature field have no widget HTML, as in pdf.js. A line's, rectangle's or arc's svg now fills its draw. Before, it had no size, so `xfa-position`'s rule and frame weren't drawn at all.
+- Drawing (`core/xfa/XfaPdf.kt`): border fills and edge colours (missing edges repeat the last), rounded corners on borders and rectangles, arcs (an ellipse for 360°, else counter-clockwise from the start angle), font fill colours, buttons with their border, fill and caption (they do nothing), signature fields as a box (a grey frame without a border), image fields with their image. Barcodes and picture clauses aren't done, as in pdf.js.
+- Tests: `XfaLayoutTest` covers `xfa-extras` (boxes within 0.5 pt, names and values), plus `captionsLabelsAndOptionsAreThoseOfPdfJs` over every XFA fixture. Also `XfaBindTest.setPropertySetsAnAttributeFromTheData` and `XfaFillTest.theExtrasAreDrawnInTheirColours` (colours and curves in the page content; it fails without the drawing and svg changes).
 
 ## Owner's decisions, 2026-12-26
 

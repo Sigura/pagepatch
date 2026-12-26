@@ -36,6 +36,15 @@ class XfaBindTest {
         for (f in listOf("xfa-table", "xfa-rich", "xfa-dynamic", "xfa-hybrid")) assertEquals(f, emptyList<String>(), scripts(f))
     }
 
+    /** M15: a setProperty with an attribute target sets the attribute from the data, which pdf.js's HTML doesn't show. */
+    @Test fun setPropertySetsAnAttributeFromTheData() {
+        val form = loadXfaForm(loadPdf(Goldens.fixture("xfa-extras").readBytes()).doc)!!
+        assertEquals(emptyList<String>(), form.warnings)
+        val member = formItems(form.form).single { it.path == "extras[0].page1[0].member[0]" }.node
+        assertEquals("right", member.child("para")!!.attr("hAlign"))
+        assertEquals("Member name", xfaCaptionText(member))
+    }
+
     @Test fun boundValuesAndTextsAreWhatPdfJsShows() {
         for (f in fixtures) {
             val form = loadXfaForm(loadPdf(Goldens.fixture(f.removeSuffix(".pdf")).readBytes()).doc)

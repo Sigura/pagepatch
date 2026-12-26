@@ -15,8 +15,8 @@ class GoldenFilesTest {
     fun everyFixtureHasPageModels() {
         val fixtures = names("fixtures", ".pdf")
         assertTrue(
-            "fixtures/ holds the 16 reference fixtures, merged-300.pdf, links.pdf, forms.pdf, signature.pdf and the 6 XFA fixtures",
-            fixtures.size == 26 && listOf("merged-300", "links", "forms", "signature", "xfa-hybrid", "xfa-dynamic", "xfa-flow", "xfa-position", "xfa-rich", "xfa-table").all { it in fixtures },
+            "fixtures/ holds the 16 reference fixtures, merged-300.pdf, links.pdf, forms.pdf, signature.pdf and the 7 XFA fixtures",
+            fixtures.size == 27 && listOf("merged-300", "links", "forms", "signature", "xfa-hybrid", "xfa-dynamic", "xfa-extras", "xfa-flow", "xfa-position", "xfa-rich", "xfa-table").all { it in fixtures },
         )
         assertEquals(fixtures, names("golden/models", ".json"))
     }

@@ -47,4 +47,23 @@ class XfaLayoutTest {
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
+
+    /** M15: captions, accessible labels and list options, which setProperty and bindItems set from the data. */
+    @Test fun captionsLabelsAndOptionsAreThoseOfPdfJs() {
+        var compared = 0
+        for (f in fixtures) {
+            val name = f.removeSuffix(".pdf")
+            val golden = Json.parse(File(Goldens.root, "golden/xfa-layout/$name.json").readText()).obj.getValue("pages").arr
+            val layout = layoutXfa(loadPdf(Goldens.fixture(name).readBytes()).doc)!!
+            for ((i, gp) in golden.withIndex()) for ((k, gi) in gp.obj.getValue("items").arr.withIndex()) {
+                val o = gi.obj
+                val node = layout.pages[i].items[k].node
+                val where = "$name page $i item $k ${o["path"]}"
+                o["caption"]?.let { assertEquals(where, it.str, xfaCaptionText(node)); compared++ }
+                o["label"]?.let { assertEquals(where, it.str, xfaAriaLabel(node)); compared++ }
+                o["options"]?.let { g -> assertEquals(where, g.arr.map { p -> p.arr[0].str to p.arr[1].str }, xfaChoiceOptions(node)); compared++ }
+            }
+        }
+        assertTrue("captions, labels and options compared: $compared", compared >= 10)
+    }
 }

@@ -30,8 +30,8 @@ class XfaView(val bytes: ByteArray, val invalid: List<XfaInvalid>, val warnings:
  * draws, captions and borders in the page content and an AcroForm field per fillable XFA field, named as [acroName]
  * names it and drawn with its current value. A calculated field is read-only, and a field that fails its validate
  * script gets a red frame. Null when the document isn't dynamic XFA. It is built again from the saved bytes after
- * each fill, so a value that changes the layout lays the form out again.
- * Not drawn: arcs, rounded corners, colours of borders, buttons, signature, image and barcode fields.
+ * each fill, so a value that changes the layout lays the form out again. Buttons are drawn and do nothing, and a
+ * signature field is a box. Not drawn: barcode fields.
  */
 fun xfaFormView(bytes: ByteArray, decoder: ImageDecoder? = null, initialize: Boolean = true): XfaView? {
     val src = loadPdf(bytes).doc
@@ -101,7 +101,11 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         var inCaption = caption
         if ("xfaDraw" in e.cls || "xfaField" in e.cls) { own = e.attrs.node; inCaption = false }
         if ("xfaCaption" in e.cls) inCaption = true
-        if ("xfaBorder" in e.cls) border(e, box, pageH, ops)
+        if ("xfaBorder" in e.cls) border(e, box, own?.child("border"), pageH, ops)
+        if (e.name == "button" && own != null) own.child("border")?.let { buttonBorder(it, box, pageH, ops) }
+        if ("xfaField" in e.cls && own != null && uiKind(own) == "signature" && own.child("border") == null) {
+            ops.add("q 0.5 w 0.5 G ${rect(box[0] + 0.25, pageH - box[1] - box[3] + 0.25, box[2] - 0.5, box[3] - 0.5)} S Q")
+        }
         if (own != null) when {
             "xfaRich" in e.cls -> {
                 val source = if (inCaption) own.child("caption") else own
@@ -110,18 +114,49 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             e.name == "svg" -> shape(own, box, pageH, ops)
             e.name == "img" -> image(own, box, pageH, ops, imgs, xobjects)
         }
-        for (c in e.children) walk(c, boxes, own, inCaption, pageH, ops, imgs, xobjects)
+        // A wrapper's border comes before the draw or field it frames, as its sibling.
+        val wrapped = if ("xfaWrapper" in e.cls) e.children.firstOrNull { "xfaDraw" in it.cls || "xfaField" in it.cls }?.attrs?.node else null
+        for (c in e.children) walk(c, boxes, if ("xfaBorder" in c.cls) wrapped ?: own else own, inCaption, pageH, ops, imgs, xobjects)
     }
 
-    private fun border(e: H, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+    /**
+     * A border as Border.$toStyle styles it: the fill under it, each edge in its colour (missing edges repeat the last),
+     * and with a corner radius, one rounded outline in the top edge's width and colour.
+     */
+    private fun border(e: H, b: DoubleArray, node: XfaNode?, pageH: Double, ops: MutableList<String>) {
         val w = e.style["borderWidth"]?.trim()?.split(Regex("\\s+"))?.map { it.removeSuffix("px").toDoubleOrNull() ?: 0.0 } ?: return
         val (t, r, bo, l) = when (w.size) { 1 -> listOf(w[0], w[0], w[0], w[0]); 2 -> listOf(w[0], w[1], w[0], w[1]); 3 -> listOf(w[0], w[1], w[2], w[1]); else -> w.take(4) }
         val y = pageH - b[1] - b[3]
-        ops.add("0 g")
-        if (t > 0) ops.add(rect(b[0], y + b[3] - t, b[2], t) + " f")
-        if (bo > 0) ops.add(rect(b[0], y, b[2], bo) + " f")
-        if (l > 0) ops.add(rect(b[0], y, l, b[3]) + " f")
-        if (r > 0) ops.add(rect(b[0] + b[2] - r, y, r, b[3]) + " f")
+        val colours = edgeColours(node)
+        val radius = cornerRadius(node)
+        val fill = borderFill(node)
+        ops.add("q")
+        if (radius > 0) {
+            val inset = t / 2
+            val path = roundedRect(b[0] + inset, y + inset, b[2] - t, b[3] - t, maxOf(0.0, radius - inset))
+            fill?.let { ops.add("$it $path f") }
+            if (t > 0) ops.add("${num(t)} w ${colours[0].replace(" rg", " RG")} $path S")
+        } else {
+            fill?.let { ops.add("$it ${rect(b[0], y, b[2], b[3])} f") }
+            if (t > 0) ops.add("${colours[0]} ${rect(b[0], y + b[3] - t, b[2], t)} f")
+            if (r > 0) ops.add("${colours[1]} ${rect(b[0] + b[2] - r, y, r, b[3])} f")
+            if (bo > 0) ops.add("${colours[2]} ${rect(b[0], y, b[2], bo)} f")
+            if (l > 0) ops.add("${colours[3]} ${rect(b[0], y, l, b[3])} f")
+        }
+        ops.add("Q")
+    }
+
+    /** A button's border, which pdf.js puts on the button itself: its fill and an outline in each edge's thickness. */
+    private fun buttonBorder(node: XfaNode, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+        val y = pageH - b[1] - b[3]
+        val edges = edges(node)
+        val t = edges.firstOrNull()?.let { edgeThickness(it) } ?: 0.5
+        val radius = cornerRadius(node)
+        val path = if (radius > 0) roundedRect(b[0] + t / 2, y + t / 2, b[2] - t, b[3] - t, maxOf(0.0, radius - t / 2)) else rect(b[0] + t / 2, y + t / 2, b[2] - t, b[3] - t)
+        ops.add("q")
+        borderFill(node)?.let { ops.add("$it $path f") }
+        if (t > 0) ops.add("${num(t)} w ${edgeColours(node)[0].replace(" rg", " RG")} $path S")
+        ops.add("Q")
     }
 
     /** A draw's or caption's text in its rich-text box, wrapped as TextMeasure wraps it, aligned by its para. */
@@ -137,17 +172,24 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         val total = lines.sumOf { it.height }
         var y = top + when (option(para?.attr("vAlign"), "top", "bottom", "middle")) { "middle" -> (height - total) / 2; "bottom" -> height - total; else -> 0.0 }
         val align = option(para?.attr("hAlign"), "left", "center", "justify", "justifyAll", "radix", "right")
+        ops.add("q ${color(fontOf(n)?.child("fill")?.takeIf { visible(it) }?.child("color"), "rg")}")
         for (line in lines) {
             drawLine(line, left, y, width, align, pageH, ops)
             y += line.height
         }
+        ops.add("Q")
+    }
+
+    // The node's font, or its nearest ancestor's.
+    private fun fontOf(n: XfaNode): XfaNode? {
+        var p: XfaNode? = n
+        while (p != null) { p.child("font")?.let { return it }; p = p.parent }
+        return null
     }
 
     // html_utils.js layoutNode's measure: the node's font (or an ancestor's), its para's line height and margins.
     private fun measure(n: XfaNode, value: XfaNode, width: Double): List<TextLine>? {
-        var font = n.child("font")
-        var p = n.parent
-        while (font == null && p != null) { font = p.child("font"); p = p.parent }
+        val font = fontOf(n)
         var lineHeight: Double? = null
         var margin: ParaMargin? = null
         n.child("para")?.let { para ->
@@ -191,12 +233,16 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         ops.add("ET")
     }
 
-    /** A draw's line or rectangle, as pdf.js's svg draws it: edge thickness, a horizontal or vertical line when thin. */
+    /**
+     * A draw's line, rectangle or arc, as pdf.js's svg draws it: edge thickness and colour, a horizontal or vertical
+     * line when thin, a rectangle's rounded corners and fill, an arc's fill and its sweep counter-clockwise from its
+     * start angle (degrees from three o'clock), a whole ellipse for 360.
+     */
     private fun shape(draw: XfaNode, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
-        val content = draw.child("value")?.children?.firstOrNull { it.name == "line" || it.name == "rectangle" } ?: return
+        val content = draw.child("value")?.children?.firstOrNull { it.name == "line" || it.name == "rectangle" || it.name == "arc" } ?: return
         val edge = content.child("edge")
-        val thickness = if (edge != null && option(edge.attr("presence"), "visible", "hidden", "inactive", "invisible") != "visible") 0.0
-            else measurement(edge?.attr("thickness"), "0.5pt")
+        val thickness = edge?.let { edgeThickness(it) } ?: 0.5
+        if (content.name == "arc") { arc(content, edge, thickness, b, pageH, ops); return }
         if (thickness <= 0) return
         val x0 = b[0]
         val y1 = pageH - b[1]
@@ -212,11 +258,29 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
                 else -> ops.add("${num(x0)} ${num(y0)} m ${num(x0 + b[2])} ${num(y1)} l S")
             }
         } else {
-            val fill = content.child("fill")?.child("color")
-            val r = rect(x0 + thickness / 2, y0 + thickness / 2, b[2] - thickness, b[3] - thickness)
+            val fill = content.child("fill")?.takeIf { visible(it) }?.child("color")
+            val radius = cornerRadius(content)
+            val r = if (radius > 0) roundedRect(x0 + thickness / 2, y0 + thickness / 2, b[2] - thickness, b[3] - thickness, maxOf(0.0, radius - thickness / 2))
+                else rect(x0 + thickness / 2, y0 + thickness / 2, b[2] - thickness, b[3] - thickness)
             ops.add(if (fill != null) "${color(fill, "rg")} $r B" else "$r S")
         }
         ops.add("Q")
+    }
+
+    private fun arc(arc: XfaNode, edge: XfaNode?, thickness: Double, b: DoubleArray, pageH: Double, ops: MutableList<String>) {
+        val fill = arc.child("fill")?.takeIf { visible(it) }?.child("color")
+        if (thickness <= 0 && fill == null) return
+        val sweep = arc.attr("sweepAngle")?.trim()?.toDoubleOrNull() ?: 360.0
+        val start = arc.attr("startAngle")?.trim()?.toDoubleOrNull() ?: 0.0
+        val cx = b[0] + b[2] / 2
+        val cy = pageH - b[1] - b[3] / 2
+        val path = if (sweep == 360.0) ellipse(cx, cy, b[2] / 2, b[3] / 2) else arcPath(cx, cy, b[2] / 2, b[3] / 2, start, sweep)
+        val paint = when {
+            fill != null && thickness > 0 -> "B"
+            fill != null -> "f"
+            else -> "S"
+        }
+        ops.add("q ${num(thickness)} w ${color(edge?.child("color"), "RG")} ${fill?.let { color(it, "rg") } ?: ""} $path $paint Q")
     }
 
     /** A draw's embedded image (base64 PNG, JPEG or GIF) fitted in its box, keeping its shape unless aspect is "fill". */
@@ -380,6 +444,59 @@ internal fun choiceOptions(field: XfaNode): List<Pair<String, String>> {
 }
 
 private fun rect(x: Double, y: Double, w: Double, h: Double) = "${num(x)} ${num(y)} ${num(w)} ${num(h)} re"
+
+private fun visible(n: XfaNode) = option(n.attr("presence"), "visible", "hidden", "inactive", "invisible") == "visible"
+
+private fun edgeThickness(edge: XfaNode) = if (visible(edge)) measurement(edge.attr("thickness"), "0.5pt") else 0.0
+
+// Border.$getExtra: the edges, the last repeated up to four (a default black one without any).
+private fun edges(border: XfaNode?): List<XfaNode> = border?.children("edge").orEmpty()
+
+private fun edgeColours(border: XfaNode?): List<String> {
+    val e = edges(border)
+    return (0 until 4).map { i -> color((e.getOrNull(i) ?: e.lastOrNull())?.child("color"), "rg") }
+}
+
+private fun borderFill(border: XfaNode?): String? = border?.child("fill")?.takeIf { visible(it) }?.child("color")?.let { color(it, "rg") }
+
+private fun cornerRadius(n: XfaNode?): Double = n?.children("corner")?.firstOrNull()?.let { measurement(it.attr("radius"), "0in") } ?: 0.0
+
+// A quarter circle drawn as one cubic Bézier curve has its control points this far along the tangents.
+private const val KAPPA = 0.5522847498
+
+private fun roundedRect(x: Double, y: Double, w: Double, h: Double, radius: Double): String {
+    val r = minOf(radius, w / 2, h / 2)
+    if (r <= 0) return rect(x, y, w, h)
+    val k = r * (1 - KAPPA)
+    val x1 = x + w
+    val y1 = y + h
+    return listOf(
+        "${num(x + r)} ${num(y)} m", "${num(x1 - r)} ${num(y)} l", "${num(x1 - k)} ${num(y)} ${num(x1)} ${num(y + k)} ${num(x1)} ${num(y + r)} c",
+        "${num(x1)} ${num(y1 - r)} l", "${num(x1)} ${num(y1 - k)} ${num(x1 - k)} ${num(y1)} ${num(x1 - r)} ${num(y1)} c",
+        "${num(x + r)} ${num(y1)} l", "${num(x + k)} ${num(y1)} ${num(x)} ${num(y1 - k)} ${num(x)} ${num(y1 - r)} c",
+        "${num(x)} ${num(y + r)} l", "${num(x)} ${num(y + k)} ${num(x + k)} ${num(y)} ${num(x + r)} ${num(y)} c", "h",
+    ).joinToString(" ")
+}
+
+private fun ellipse(cx: Double, cy: Double, rx: Double, ry: Double): String = arcPath(cx, cy, rx, ry, 0.0, 360.0) + " h"
+
+// An elliptical arc from `start` through `sweep` degrees, counter-clockwise in PDF space, in curves of at most 90°.
+private fun arcPath(cx: Double, cy: Double, rx: Double, ry: Double, start: Double, sweep: Double): String {
+    val parts = maxOf(1, Math.ceil(Math.abs(sweep) / 90).toInt())
+    val step = Math.toRadians(sweep) / parts
+    var a = Math.toRadians(start)
+    fun pt(ux: Double, uy: Double) = "${num(cx + rx * ux)} ${num(cy + ry * uy)}"
+    val out = StringBuilder("${pt(Math.cos(a), Math.sin(a))} m")
+    val k = 4.0 / 3 * Math.tan(step / 4)
+    for (i in 0 until parts) {
+        val b = a + step
+        out.append(" ").append(pt(Math.cos(a) - k * Math.sin(a), Math.sin(a) + k * Math.cos(a)))
+            .append(" ").append(pt(Math.cos(b) + k * Math.sin(b), Math.sin(b) - k * Math.cos(b)))
+            .append(" ").append(pt(Math.cos(b), Math.sin(b))).append(" c")
+        a = b
+    }
+    return out.toString()
+}
 
 private fun circle(cx: Double, cy: Double, r: Double): String {
     val k = 0.5523 * r

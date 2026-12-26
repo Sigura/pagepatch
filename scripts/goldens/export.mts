@@ -55,6 +55,7 @@ writeFileSync(path.join(fx, 'xfa-position.pdf'), await xfaLayoutFixture(xfaPosit
 writeFileSync(path.join(fx, 'xfa-flow.pdf'), await xfaLayoutFixture(xfaFlowTemplate(), xfaFlowData()));
 writeFileSync(path.join(fx, 'xfa-table.pdf'), await xfaLayoutFixture(xfaTableTemplate(), xfaTableData()));
 writeFileSync(path.join(fx, 'xfa-rich.pdf'), await xfaLayoutFixture(xfaRichTemplate(), xfaData('<letter><reply>I will attend.</reply></letter>')));
+writeFileSync(path.join(fx, 'xfa-extras.pdf'), await xfaLayoutFixture(xfaExtrasTemplate(Buffer.from(signaturePng()).toString('base64')), xfaExtrasData()));
 // For the viewer's password prompt (user password "secret"). Kept in a subfolder, so the loops over the
 // fixtures below, which open files without a password, leave it out.
 mkdirSync(path.join(fx, 'encrypted'), { recursive: true });
@@ -616,6 +617,36 @@ function xfaRichTemplate(): string {
 <draw name="plain" w="160mm" minH="6mm">${xfaFont(10, 'normal', 'Noto Serif')}<para hAlign="justify" spaceAbove="4mm"/><value><text>Plain text in Noto Serif, justified across the full width of the column so that the second line shows where it wraps.</text></value></draw>
 <field name="reply" w="160mm" minH="20mm">${xfaFont(10)}<ui><textEdit multiLine="1"><border><edge thickness="0.5pt"/></border></textEdit></ui><caption placement="top" reserve="6mm">${xfaFont(10, 'bold')}<value><text>Your reply</text></value></caption><value><text>I will attend.</text></value></field>
 </subform>`);
+}
+
+// M15's drawing and binding: arcs (a full circle and a part), a rounded rectangle with a coloured border and fill,
+// coloured text, a button, an image field with its image, a signature field; setProperty (a caption's text, a
+// tooltip and a para attribute from the data) and bindItems (a choice list's items from the data).
+function xfaExtrasTemplate(png: string): string {
+  const caption = (text: string, reserve = '25mm') =>
+    `<caption placement="left" reserve="${reserve}">${xfaFont(9)}<value><text>${text}</text></value><para vAlign="middle"/></caption>`;
+  const box = '<border><edge stroke="solid" thickness="0.5pt"><color value="0,0,0"/></edge></border>';
+  return xfaDoc(`<subform name="extras" layout="tb" locale="en_US">
+<pageSet>${a4Page('Page1', '15mm', '15mm', '180mm', '267mm')}</pageSet>
+<subform name="page1" layout="position" w="180mm" h="267mm">
+<draw name="heading" x="0mm" y="0mm" w="180mm" h="10mm"><font typeface="Arimo" size="14pt" weight="bold"><fill><color value="0,70,140"/></fill></font><value><text>Drawing and binding</text></value></draw>
+<draw name="circle" x="0mm" y="14mm" w="30mm" h="30mm"><value><arc><edge thickness="1pt"><color value="200,0,0"/></edge><fill><color value="255,230,230"/></fill></arc></value></draw>
+<draw name="quarter" x="35mm" y="14mm" w="30mm" h="30mm"><value><arc startAngle="0" sweepAngle="90"><edge thickness="1.5pt"><color value="0,120,0"/></edge></arc></value></draw>
+<draw name="card" x="70mm" y="14mm" w="60mm" h="30mm"><value><rectangle><edge thickness="1pt"><color value="0,0,160"/></edge><corner radius="5mm"/><fill><color value="230,240,255"/></fill></rectangle></value></draw>
+<draw name="warning" x="135mm" y="14mm" w="45mm" h="30mm"><font typeface="Arimo" size="10pt"><fill><color value="180,0,0"/></fill></font><border><edge thickness="1pt"><color value="180,0,0"/></edge><fill><color value="255,250,220"/></fill></border><margin topInset="2mm" leftInset="2mm" rightInset="2mm" bottomInset="2mm"/><value><text>Red text in a red frame on a yellow fill.</text></value></draw>
+<field name="member" x="0mm" y="50mm" w="110mm" h="9mm">${xfaFont(10)}<para hAlign="left" vAlign="middle"/><ui><textEdit>${box}</textEdit></ui>${caption('Name')}<assist><toolTip>Name</toolTip></assist>
+<setProperty target="caption.value.text" ref="$data.extras.labels.member"/><setProperty target="assist.toolTip" ref="$data.extras.labels.memberTip"/><setProperty target="para.hAlign" ref="$data.extras.labels.align"/></field>
+<field name="plan" x="0mm" y="62mm" w="110mm" h="9mm">${xfaFont(10)}<para vAlign="middle"/><ui><choiceList open="onEntry">${box}</choiceList></ui>${caption('Plan')}<items><text>Placeholder</text></items>
+<bindItems ref="$data.extras.plans.plan[*]" labelRef="label" valueRef="code"/></field>
+<field name="photo" x="0mm" y="76mm" w="60mm" h="40mm"><ui><imageEdit data="embed"/></ui><border><edge thickness="0.5pt"><color value="100,100,100"/></edge></border><value><image contentType="image/png" aspect="fit">${png}</image></value></field>
+<field name="signHere" x="70mm" y="76mm" w="80mm" h="20mm"><ui><signature/></ui><border><edge thickness="0.5pt"/></border>${caption('Signature', '20mm')}</field>
+<field name="submit" x="70mm" y="104mm" w="40mm" h="10mm">${xfaFont(10, 'bold')}<ui><button/></ui><border><edge thickness="0.5pt"><color value="0,0,120"/></edge><fill><color value="200,215,245"/></fill></border><caption><value><text>Submit</text></value><para hAlign="center" vAlign="middle"/></caption></field>
+</subform>
+</subform>`);
+}
+
+function xfaExtrasData(): string {
+  return xfaData('<extras><labels><member>Member name</member><memberTip>As on the membership card</memberTip><align>right</align></labels><plans><plan><label>Basic</label><code>B</code></plan><plan><label>Family</label><code>F</code></plan><plan><label>Student</label><code>S</code></plan></plans><page1><member>Ada Lovelace</member><plan>F</plan></page1></extras>');
 }
 
 console.log('== page models');
