@@ -119,12 +119,14 @@ fun testApp(
     signatureStore: com.pagepatch.editor.SignatureStore? = null,
     requestSignatureImage: () -> Unit = {},
     imageDecoder: com.pagepatch.core.edit.ImageDecoder? = null,
+    requestFontFile: () -> Unit = {},
+    fonts: AppFonts = AppFonts(RuntimeEnvironment.getApplication().assets, Files.createTempDirectory("user-fonts").toFile(), File(Files.createTempDirectory("font-index").toFile(), "index.json"), 1) { emptyList() },
 ) = AppState(
-    recent, opener.opener, files, workspaces,
-    AppFonts(RuntimeEnvironment.getApplication().assets, Files.createTempDirectory("user-fonts").toFile(), File(Files.createTempDirectory("font-index").toFile(), "index.json"), 1) { emptyList() },
+    recent, opener.opener, files, workspaces, fonts,
     scope, Dispatchers.Unconfined, Dispatchers.Unconfined, Dispatchers.Unconfined,
     requestSaveAs = requestSaveAs, requestExport = requestExport, clock = clock, requestPrint = requestPrint,
     signatureStore = signatureStore, requestSignatureImage = requestSignatureImage, imageDecoder = imageDecoder,
+    requestFontFile = requestFontFile, addFont = fonts::add,
 )
 
 /** The app with FakeRenderer in place of PdfRenderer, which Robolectric doesn't have; every test runs with it (robolectric.properties). */

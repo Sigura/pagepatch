@@ -113,6 +113,10 @@
     <string name="font">Font</string>
     <string name="font_size">Size (pt)</string>
     <string name="installed_fonts">Installed fonts</string>
+    <string name="add_font">Add font…</string>
+    <string name="font_unreadable">That file could not be read as a TTF, OTF or TTC font</string>
+    <string name="font_cff">This font has PostScript (CFF) outlines, which editing can\'t draw yet. Try the TTF version of the font.</string>
+    <string name="font_not_embeddable">Font added, but its licence doesn\'t allow embedding it in a PDF</string>
     <string name="snap">Snap</string>
     <string name="new_text">New text</string>
     <string name="edit_text">Edit text</string>

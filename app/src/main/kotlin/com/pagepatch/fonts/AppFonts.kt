@@ -6,7 +6,9 @@ import android.graphics.fonts.SystemFonts
 import android.os.Build
 import com.pagepatch.core.fonts.FontFace
 import com.pagepatch.core.fonts.FontSource
+import com.pagepatch.core.fonts.UnsupportedFontException
 import com.pagepatch.core.fonts.describeFile
+import com.pagepatch.core.fonts.describeUserFont
 import com.pagepatch.core.json.Json
 import java.io.File
 
@@ -26,9 +28,27 @@ class AppFonts(
     /** Font files that could not be read, with the reason, for the font picker to show. */
     val unreadable = ArrayList<Pair<String, String>>()
 
-    private val faces: List<FontFace> by lazy { index() }
+    @Volatile private var faces: List<FontFace>? = null
 
-    override fun list(): List<FontFace> = faces
+    override fun list(): List<FontFace> = faces ?: synchronized(this) { faces ?: index().also { faces = it } }
+
+    /**
+     * Copies a font the user picked into the user folder, where it ranks first, and returns its faces. Throws
+     * [UnsupportedFontException] for a file edits can't use; nothing is copied then.
+     */
+    fun add(displayName: String, bytes: ByteArray): List<FontFace> = synchronized(this) {
+        val base = displayName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._ -]"), "_").ifBlank { "font.ttf" }
+        val name = if (FONT_FILE.containsMatchIn(base)) base else "$base.ttf"
+        var file = File(userDir, name)
+        var n = 2
+        while (file.exists()) file = File(userDir, name.substringBeforeLast('.') + " ($n)." + name.substringAfterLast('.')).also { n++ }
+        val added = describeUserFont(bytes, file.path)
+        userDir.mkdirs()
+        file.writeBytes(bytes)
+        unreadable.clear()
+        faces = index()
+        added
+    }
 
     override fun bytes(face: FontFace): ByteArray =
         if (face.source == "bundled") assets.open(face.file.removePrefix(ASSET)).use { it.readBytes() } else File(face.file).readBytes()

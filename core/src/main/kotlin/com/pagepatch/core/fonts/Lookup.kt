@@ -169,6 +169,24 @@ fun describeFile(bytes: ByteArray, file: String, source: String, licenseText: St
     return members.indices.map { describeFace(SfntFont.extractSfnt(bytes, it), file, source, it, licenseText) }
 }
 
+/** A font file the user adds: its faces, or an [UnsupportedFontException] when edits couldn't draw with it. */
+fun describeUserFont(bytes: ByteArray, file: String): List<FontFace> {
+    val faces = try {
+        describeFile(bytes, file, "local")
+    } catch (e: RuntimeException) {
+        throw UnsupportedFontException(UnsupportedFontException.Reason.UNREADABLE, e)
+    }
+    val members = SfntFont.collectionOffsets(bytes)?.indices?.map { SfntFont.extractSfnt(bytes, it) } ?: listOf(bytes)
+    if (members.any { SfntFont(it).let { f -> !f.has("glyf") && (f.has("CFF ") || f.has("CFF2")) } }) {
+        throw UnsupportedFontException(UnsupportedFontException.Reason.CFF_OUTLINES)
+    }
+    return faces
+}
+
+class UnsupportedFontException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
+    enum class Reason { UNREADABLE, CFF_OUTLINES }
+}
+
 private fun rangesHave(ranges: IntArray, cp: Int): Boolean {
     var lo = 0
     var hi = ranges.size / 2 - 1
