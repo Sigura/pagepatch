@@ -45,6 +45,16 @@ class LoadSaveTest {
     }
 
     @Test
+    fun deeplyNestedObjectsDontOverflowTheStack() {
+        val body = "[".repeat(200_000) + "]".repeat(200_000)
+        val bytes = "%PDF-1.4\n1 0 obj\n$body\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n".toByteArray(Charsets.ISO_8859_1)
+        // The parser gives up on the object, as on any object it can't read, so the file has no catalog.
+        val doc = loadPdf(bytes).doc
+        val e = runCatching { doc.pageCount() }.exceptionOrNull()
+        assertEquals("Document has no catalog", (e as com.pagepatch.core.pdf.PdfLibError).message)
+    }
+
+    @Test
     fun encryptedFilesOpenWithTheUserOrOwnerPassword() {
         for (name in listOf("latin-standard14", "cyrillic-subset", "table")) {
             val enc = java.io.File(Goldens.root, "golden/saves/$name.rc4.pdf").readBytes()
