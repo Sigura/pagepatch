@@ -50,12 +50,15 @@ class ScreensTest {
         val viewer get() = (app.screen as? Screen.Viewer)?.state
     }
 
-    private fun start(dir: File, width: Int = 1100): Running {
+    private fun start(dir: File, width: Int = 1100, licences: Boolean = false): Running {
         var app: AppState? = null
         val scene = ImageComposeScene(width, 800, Density(1f)) {
             val scope = rememberCoroutineScope()
             val a = app ?: desktopApp(scope, dir).also { app = it }
-            DesktopTheme { DesktopContent(a) }
+            DesktopTheme {
+                DesktopContent(a)
+                if (licences) DesktopLicences {}
+            }
         }
         scene.render(0)
         return Running(scene, app!!)
@@ -108,6 +111,7 @@ class ScreensTest {
         val before = source.readBytes()
         r.app.open(sourceOf(source))
         r.until("the first page") { r.viewer?.bitmaps?.containsKey(0) == true }
+        assertEquals("latin-standard14.pdf — PagePatch", title(r))
         r.app.setMode(Mode.EDIT)
         r.until("edit mode") { (r.app.screen as? Screen.Viewer)?.mode == Mode.EDIT }
         r.app.edit(
@@ -119,6 +123,7 @@ class ScreensTest {
         )
         r.until("the edited page") { r.app.unsaved && r.viewer?.bitmaps?.get(0)?.stale == false }
         save(r, "7-edit")
+        assertEquals("● latin-standard14.pdf — PagePatch", title(r))
 
         val target = File(Files.createTempDirectory("pagepatch-out").toFile(), "edited.pdf")
         r.app.saveAs(target.absolutePath, target.name)
@@ -126,6 +131,7 @@ class ScreensTest {
         val text = DocumentText(loadPdf(target.readBytes()).doc).page(0).text
         assertTrue(text, text.contains("Added on Linux"))
         assertTrue("the source is untouched", source.readBytes().contentEquals(before))
+        assertEquals("edited.pdf — PagePatch", title(r))
         r.app.release(finishing = true)
         r.scene.close()
     }
@@ -137,8 +143,58 @@ class ScreensTest {
         r.until("Merge & Pages") { (r.app.screen as? Screen.Merge)?.let { m -> m.files.size == 2 } == true }
         repeat(40) { r.frame(); Thread.sleep(20) }
         save(r, "8-merge")
+        assertEquals("Merge & Pages — PagePatch", title(r))
         r.app.release(finishing = true)
         r.scene.close()
+    }
+
+    private fun title(r: Running) = windowTitle(r.app, "PagePatch", "Merge & Pages")
+
+    /** The rest of the screenshot set: a form and an XFA form in edit mode, the licences, and a narrow window. */
+    @Test
+    fun formsLicencesAndANarrowWindow() {
+        for ((fixture, name) in listOf("forms" to "9-form-edit", "xfa-picture" to "10-xfa-form")) {
+            val r = start(Files.createTempDirectory("pagepatch-data").toFile(), width = 1280)
+            r.app.open(sourceOf(File(root, "fixtures/$fixture.pdf")))
+            r.until("the first page") { r.viewer?.bitmaps?.containsKey(0) == true }
+            r.app.setMode(Mode.EDIT)
+            r.until("the form's fields") { (r.app.screen as? Screen.Viewer)?.mode == Mode.EDIT && r.app.fields.isNotEmpty() && r.viewer?.bitmaps?.get(0)?.stale == false }
+            repeat(20) { r.frame(); Thread.sleep(20) }
+            save(r, name)
+            r.app.release(finishing = true)
+            r.scene.close()
+        }
+        val licences = start(Files.createTempDirectory("pagepatch-data").toFile(), licences = true)
+        repeat(20) { licences.frame(); Thread.sleep(20) }
+        save(licences, "11-licences")
+        licences.scene.close()
+        val narrow = start(Files.createTempDirectory("pagepatch-data").toFile(), width = 560)
+        narrow.app.open(sourceOf(File(root, "fixtures/latin-standard14.pdf")))
+        narrow.until("the first page") { narrow.viewer?.bitmaps?.containsKey(0) == true }
+        save(narrow, "12-narrow")
+        narrow.app.release(finishing = true)
+        narrow.scene.close()
+    }
+
+    @Test
+    fun theWindowsSizeAndPlaceAreKeptAndAPlaceOffEveryScreenIsLeftToTheDesktop() {
+        val dir = Files.createTempDirectory("pagepatch-data").toFile()
+        assertEquals(null, loadWindowPrefs(dir))
+        val p = WindowPrefs(1300, 900, 40, 30, maximized = true)
+        saveWindowPrefs(dir, p)
+        assertEquals(p, loadWindowPrefs(dir))
+        saveWindowPrefs(dir, WindowPrefs(1000, 700, null, null, maximized = false))
+        assertEquals(WindowPrefs(1000, 700, null, null, maximized = false), loadWindowPrefs(dir))
+        File(dir, "window.json").writeText("{\"width\": \"wide\", \"height\": 700}")
+        assertEquals(null, loadWindowPrefs(dir))
+        // Cut short, as by a crash.
+        File(dir, "window.json").writeText("{\"width\": 1000")
+        assertEquals(null, loadWindowPrefs(dir))
+        val screens = listOf(intArrayOf(0, 0, 1920, 1080))
+        assertEquals(p, placeOnScreens(p, screens))
+        assertEquals(p.copy(x = null, y = null), placeOnScreens(p.copy(x = 2500), screens))
+        assertEquals(p.copy(x = null, y = null), placeOnScreens(p.copy(y = 1070), screens))
+        assertEquals(p.copy(x = 2500), placeOnScreens(p.copy(x = 2500), screens + listOf(intArrayOf(1920, 0, 1920, 1080))))
     }
 
     @Test

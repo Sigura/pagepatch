@@ -21,7 +21,10 @@ import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -170,7 +173,7 @@ private fun javaRuntimeLicence(): String? {
 
 /** The shared licence screen with the Linux app's own parts: Compose and Kotlin, Skia, the Java runtime. */
 @Composable
-private fun DesktopLicences(onClose: () -> Unit) {
+internal fun DesktopLicences(onClose: () -> Unit) {
     val version = System.getProperty("jpackage.app-version") ?: "dev"
     LicencesDialog(version, {
         val runtime = javaRuntimeLicence()
@@ -270,26 +273,51 @@ fun DesktopContent(app: AppState) {
 fun main(args: Array<String>) {
     // A file manager's "Open with" passes one or more files; several open in Merge & Pages, as on Android.
     val given = pdfFiles(args.toList())
+    val dir = dataDir()
+    val prefs = loadWindowPrefs(dir)?.let { placeOnScreens(it, screenBounds()) }
     application {
         val scope = rememberCoroutineScope()
-        val app = remember { desktopApp(scope, dataDir()) }
+        val app = remember { desktopApp(scope, dir) }
         LaunchedEffect(Unit) { if (given.isNotEmpty()) app.receive(given.map(::sourceOf)) }
-        val title = (app.screen as? Screen.Viewer)?.state?.document?.name?.let { "$it — PagePatch" } ?: "PagePatch"
+        val window = rememberWindowState(
+            placement = if (prefs?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating,
+            position = if (prefs?.x != null && prefs.y != null) WindowPosition(prefs.x.dp, prefs.y.dp) else WindowPosition.PlatformDefault,
+            width = (prefs?.width ?: 1100).dp,
+            height = (prefs?.height ?: 800).dp,
+        )
+        var licences by remember { mutableStateOf(false) }
+        fun quit() {
+            val pos = window.position
+            saveWindowPrefs(dir, WindowPrefs(
+                window.size.width.value.toInt(), window.size.height.value.toInt(),
+                if (pos.isSpecified) pos.x.value.toInt() else null, if (pos.isSpecified) pos.y.value.toInt() else null,
+                window.placement == WindowPlacement.Maximized,
+            ))
+            app.release(finishing = true)
+            exitApplication()
+        }
         Window(
-            onCloseRequest = { app.release(finishing = true); exitApplication() },
-            state = rememberWindowState(width = 1100.dp, height = 800.dp),
-            title = title,
-            onPreviewKeyEvent = { e ->
-                // Ctrl+O opens a file from any screen; Ctrl+W closes the one shown.
-                when {
-                    e.type != KeyEventType.KeyDown || !e.isCtrlPressed -> false
-                    e.key == Key.O -> { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) }; true }
-                    e.key == Key.W && app.screen is Screen.Viewer -> { app.closeViewer(); true }
-                    else -> false
-                }
-            },
+            onCloseRequest = ::quit,
+            state = window,
+            title = windowTitle(app, stringResource(Res.string.app_name), stringResource(Res.string.merge_title)),
         ) {
-            DesktopTheme { DesktopContent(app) }
+            DesktopMenuBar(app, MenuActions(
+                open = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
+                merge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
+                licences = { licences = true },
+                quit = ::quit,
+            ))
+            DesktopTheme {
+                DesktopContent(app)
+                if (licences) DesktopLicences { licences = false }
+            }
         }
     }
+}
+
+/** The screens' bounds (x, y, width, height); none without a display. */
+private fun screenBounds(): List<IntArray> {
+    val env = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+    if (java.awt.GraphicsEnvironment.isHeadless()) return emptyList()
+    return env.screenDevices.map { d -> d.defaultConfiguration.bounds.let { intArrayOf(it.x, it.y, it.width, it.height) } }
 }

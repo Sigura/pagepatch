@@ -291,4 +291,15 @@
     <string name="licence_skia">BSD 3-Clause. Графическая библиотека, которая рисует окно и страницы.</string>
     <string name="licence_openjdk">GPL 2 с исключением Classpath. Среда Java, с которой поставляется приложение.</string>
     <string name="print_failed">Не удалось отправить страницы на принтер.</string>
+    <string name="menu_file">Файл</string>
+    <string name="menu_view">Вид</string>
+    <string name="menu_help">Справка</string>
+    <string name="menu_open">Открыть…</string>
+    <string name="menu_merge">Объединение и страницы…</string>
+    <string name="menu_save_as">Сохранить как…</string>
+    <string name="menu_print">Печать…</string>
+    <string name="menu_quit">Выход</string>
+    <string name="menu_zoom_in">Увеличить</string>
+    <string name="menu_zoom_out">Уменьшить</string>
+    <string name="menu_zoom_actual">Исходный размер</string>
 </resources>

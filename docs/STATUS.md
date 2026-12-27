@@ -324,6 +324,16 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 - Checks (2026-12-27): `scripts/check.sh` passes (Android unit tests 154). `ScreensTest` covers the licence list with its texts and an added font ranking first after a restart. The packaged release app indexes the 22 bundled families and starts without an exception; the .deb is 51 MB.
 - Not checked: printing on a real printer, the print dialog and the licence screen by eye (need a desktop session).
 
+### Linux polish: menu bar, window title and size, screenshots (owner, 2026-12-27)
+
+- Menu bar (`desktop/WindowChrome.kt`): File (Open…, Merge & Pages…, Save, Save as…, Print…, Close, Quit), Edit (Undo, Redo, Find), View (Zoom in, Zoom out, Actual size, Night reading), Help (About and licences). Items are greyed out where the screens don't offer them. Shortcuts in the menu: Ctrl+O, Ctrl+S, Ctrl+W, Ctrl+Q. The window's own Ctrl+O and Ctrl+W handling moved there. The other keys stay with the screens; the menu doesn't list them, since a menu shortcut would act a second time (edit mode's Ctrl+S also takes Ctrl+Shift+S as Save, so Save as has no shortcut). Texts in `ui`'s strings, English and Russian. `AppState.saveAsNew()` asks where to save with or without changes.
+- Title: "file.pdf — PagePatch", with "● " in front while there are unsaved changes, the new name after Save as (`AppState.documentName`), "Merge & Pages — PagePatch" on that screen.
+- Window size, position and maximised state are kept in `~/.local/share/pagepatch/window.json` when the window closes, and restored; a position off every current screen is left to the desktop.
+- Screenshots (`ScreensTest`, `desktop/build/screens/`): 12, adding a form and an XFA form in edit mode, the licences, and a 560 px window.
+- Checks (2026-12-27): `scripts/check.sh` passes. `ScreensTest`: the title through view, edit, Save as and Merge & Pages; window.json kept, unreadable values ignored, a place off screen dropped.
+- `Json.parse` threw StringIndexOutOfBoundsException on text cut short, which `RecentStore`'s and `loadWindowPrefs`'s guards don't catch: a window.json cut by a crash would have stopped the app at every start. It now throws IllegalArgumentException ("unexpected end"), as for other bad input.
+- Not checked (need a Linux desktop session): the menu bar itself, its shortcuts with focus in a text field, where the window reopens on two screens, Wayland.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).
