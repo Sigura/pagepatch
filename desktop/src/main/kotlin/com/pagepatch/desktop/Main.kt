@@ -35,7 +35,14 @@ import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.draganddrop.dragData
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.CompositionLocalProvider
 import com.pagepatch.App
+import com.pagepatch.LocalLicencesDialog
+import com.pagepatch.launcher.LicencesDialog
+import com.pagepatch.launcher.Notice
+import com.pagepatch.launcher.notices
+import com.pagepatch.launcher.resourceText
+import com.pagepatch.ui.res.*
 import com.pagepatch.DropHint
 import com.pagepatch.AppState
 import com.pagepatch.Screen
@@ -48,6 +55,7 @@ import com.pagepatch.editor.SignatureStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -101,8 +109,10 @@ private fun openUrl(url: String) {
 /** A font file as a Compose family, for the font picker's samples. */
 private fun familyOf(face: FontFace): FontFamily? = File(face.file).takeIf { it.isFile }?.let { FontFamily(Font(it)) }
 
-/** `$XDG_DATA_HOME/pagepatch`, by default `~/.local/share/pagepatch`: the recent list, workspaces and signatures. */
+/** `$XDG_DATA_HOME/pagepatch`, by default `~/.local/share/pagepatch`: the recent list, workspaces, signatures and added fonts. */
 fun dataDir(): File {
+    // The tests keep their data in the build folder.
+    System.getProperty("pagepatch.data")?.let { return File(it) }
     val data = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.local/share")
     return File(data, "pagepatch")
 }
@@ -130,6 +140,13 @@ fun desktopApp(scope: CoroutineScope, dir: File): AppState {
         requestExport = { name, _ -> pickTarget(name).let { app.exportTo(it?.absolutePath, it?.name) } },
         imageDecoder = SkiaImageDecoder,
         signatureStore = SignatureStore(File(dir, "signatures")),
+        requestPrint = { _, job ->
+            printPdf(job) { scope.launch { (app.screen as? Screen.Viewer)?.state?.say(Res.string.print_failed) } }
+        },
+        requestFontFile = {
+            pickFiles(false, "ttf", "otf", "ttc", "otc").firstOrNull()?.let { file -> app.fontFilePicked(file.name, file.readBytes()) }
+        },
+        addFont = desktopFonts::add,
         requestSignatureImage = {
             pickFiles(false, "png", "gif", "jpg", "jpeg").firstOrNull()?.let { file ->
                 val format = when (file.extension.lowercase()) {
@@ -144,11 +161,34 @@ fun desktopApp(scope: CoroutineScope, dir: File): AppState {
     return app
 }
 
-/** Light or dark as the desktop is. */
+/** The bundled Java runtime's licence, from the runtime's own legal/ folder; null when it has none. */
+private fun javaRuntimeLicence(): String? {
+    val dir = File(System.getProperty("java.home"), "legal/java.base")
+    val parts = listOf("LICENSE", "ASSEMBLY_EXCEPTION", "ADDITIONAL_LICENSE_INFO").map { File(dir, it) }.filter { it.isFile }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { it.readText() }
+}
+
+/** The shared licence screen with the Linux app's own parts: Compose and Kotlin, Skia, the Java runtime. */
+@Composable
+private fun DesktopLicences(onClose: () -> Unit) {
+    val version = System.getProperty("jpackage.app-version") ?: "dev"
+    LicencesDialog(version, {
+        val runtime = javaRuntimeLicence()
+        notices(desktopFonts, listOfNotNull(
+            Notice("Compose Multiplatform, Skiko, Kotlin, kotlinx.coroutines", Res.string.licence_androidx, resourceText("licence_apache_2_0.txt")),
+            Notice("Skia, Google", Res.string.licence_skia, resourceText("licence_skia.txt")),
+            runtime?.let { text -> Notice("OpenJDK ${System.getProperty("java.version")}", Res.string.licence_openjdk) { text } },
+        ))
+    }, onClose)
+}
+
+/** Light or dark as the desktop is, with the licence screen. */
 @Composable
 fun DesktopTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-        Surface(content = content)
+        CompositionLocalProvider(LocalLicencesDialog provides { onClose -> DesktopLicences(onClose) }) {
+            Surface(content = content)
+        }
     }
 }
 

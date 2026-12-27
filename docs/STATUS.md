@@ -316,6 +316,14 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 - Checks (2026-12-27): `scripts/check.sh` passes. `ScreensTest` covers `pdfFiles` and one or two received files. The packaged release app starts with a `file://` URI and with two paths without an exception.
 - Not checked: dragging from a real file manager and Ctrl+V of copied files (need a desktop session); "Open with" after `sudo apt install ./release/pagepatch_0.1.0-1_amd64.deb`.
 
+### Linux: bundled fonts, Add font, licences and Print (owner, 2026-12-27)
+
+- Fonts: the index and Add font moved from Android's `AppFonts` to `ui`'s `FontLibrary` (user fonts, the bundled set, system fonts; index cached in a JSON file). `AppFonts` and the desktop's `DesktopFonts` only say where the bundled and system fonts are. The .deb bundles fonts/ (22 families) through `appResourcesRootDir`; the desktop's added fonts and index are in `$XDG_DATA_HOME/pagepatch`.
+- Licences: the screen, its texts and the licence files (`composeResources/files/`) are shared; `notices()` lists the bundled font families and the ported code, and each app adds its own: AndroidX on Android; Compose Multiplatform and Kotlin (Apache 2.0), Skia (BSD 3-Clause; `licence_skia.txt` was typed from the standard text, check it against Skia's LICENSE) and the bundled OpenJDK (its text from the runtime's `legal/java.base`) on Linux.
+- Print: the system's print dialog (`java.awt.print`), each page on a sheet of its own size, rendered at 200 dpi by core's renderer; a failure shows "The pages could not be sent to the printer."
+- Checks (2026-12-27): `scripts/check.sh` passes (Android unit tests 154). `ScreensTest` covers the licence list with its texts and an added font ranking first after a restart. The packaged release app indexes the 22 bundled families and starts without an exception; the .deb is 51 MB.
+- Not checked: printing on a real printer, the print dialog and the licence screen by eye (need a desktop session).
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

@@ -34,6 +34,8 @@ compose.desktop {
         }
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
+            // The bundled font set, as the APK has it; the app finds it under compose.application.resources.dir.
+            appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             packageName = "pagepatch"
             packageVersion = "0.1.0"
             description = "PDF viewer and editor"
@@ -73,6 +75,12 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
     }
 }
 
+val bundledFonts = tasks.register<Sync>("bundledFonts") {
+    from(rootDir.resolve("fonts"))
+    into(layout.buildDirectory.dir("app-resources/common/fonts"))
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundledFonts) }
+
 // A relative path in --args is read from the repository root, where the command is typed, not from desktop/.
 // The bundled font set in fonts/ stands in for fonts that PDFs don't embed.
 tasks.withType<JavaExec>().configureEach {
@@ -82,6 +90,7 @@ tasks.withType<JavaExec>().configureEach {
 
 tasks.test {
     systemProperty("pagepatch.root", rootDir.absolutePath)
+    systemProperty("pagepatch.data", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
     systemProperty("pagepatch.fonts", rootDir.resolve("fonts").absolutePath)
     testLogging { events("failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

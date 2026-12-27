@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">PagePatch</string>
     <string name="shortcut_open_file">Открыть файл</string>
-    <string name="back">Назад</string>
     <string name="close">Закрыть</string>
     <string name="share">Поделиться</string>
     <string name="share_with">Отправить через</string>
@@ -15,14 +14,6 @@
     <string name="crash_copy">Копировать отчёт</string>
     <string name="crash_copied">Скопировано</string>
     <string name="crash_no_details">Подробности сбоя не сохранились.</string>
-    <string name="about_licences">О приложении и лицензии</string>
-    <string name="about_version">PagePatch %1$s</string>
-    <string name="licence_ofl">Встроенный шрифт, SIL Open Font License 1.1</string>
-    <string name="licence_pdf_lib">MIT. Объектная модель PDF, разборщик и запись перенесены из неё.</string>
-    <string name="licence_standard_fonts">MIT. Метрики 14 стандартных шрифтов PDF.</string>
-    <string name="licence_fontkit">MIT. Стандартные строки и наборы символов CFF, имена глифов.</string>
-    <string name="licence_pdfjs">Apache 2.0. Метки страниц, оглавление, ссылки и текстовый слой сделаны по её образцу.</string>
-    <string name="licence_androidx">Apache 2.0. Библиотеки, на которых работает приложение.</string>
     <string name="no_app_for_link">Нет приложения, которое откроет эту ссылку.</string>
     <string name="copied">Скопировано</string>
 </resources>

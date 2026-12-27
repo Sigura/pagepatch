@@ -1,5 +1,6 @@
 package com.pagepatch
 
+import com.pagepatch.ui.res.*
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -396,6 +397,23 @@ fun AppTheme(content: @Composable () -> Unit) {
         else -> lightColorScheme()
     }
     MaterialTheme(colorScheme = colors) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalLicencesDialog provides { onClose -> com.pagepatch.launcher.LicencesDialog(onClose) }, content = content)
+        androidx.compose.runtime.CompositionLocalProvider(LocalLicencesDialog provides { onClose -> AndroidLicences(onClose) }, content = content)
     }
+}
+
+/** The shared licence screen with the app's version, the bundled fonts from the assets and AndroidX. */
+@Composable
+private fun AndroidLicences(onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version = androidx.compose.runtime.remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val fonts = androidx.compose.runtime.remember { AppFonts(context.assets, File(context.filesDir, "fonts"), File(context.filesDir, "font-index.json"), 0) }
+    com.pagepatch.launcher.LicencesDialog(version, {
+        com.pagepatch.launcher.notices(fonts, listOf(
+            com.pagepatch.launcher.Notice(
+                "AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines",
+                Res.string.licence_androidx,
+                com.pagepatch.launcher.resourceText("licence_apache_2_0.txt"),
+            ),
+        ))
+    }, onClose)
 }

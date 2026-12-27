@@ -179,6 +179,29 @@ class ScreensTest {
     }
 
     @Test
+    fun theLicencesListTheBundledFontsAndTheCodeWithTheirTexts() = kotlinx.coroutines.runBlocking {
+        val fonts = DesktopFonts(Files.createTempDirectory("pagepatch-fonts").toFile())
+        val list = com.pagepatch.launcher.notices(fonts, emptyList())
+        val names = list.map { it.name }
+        assertTrue(names.toString(), "Arimo" in names && "IBM Plex Sans" in names && "pdf-lib 1.17.1" in names)
+        assertEquals(fonts.bundled().map { it.family }.distinct().size + 4, list.size)
+        assertTrue(list.first { it.name == "Arimo" }.read().contains("The Arimo Project Authors"))
+        assertTrue(list.first { it.name == "pdf-lib 1.17.1" }.read().contains("MIT"))
+        assertTrue(com.pagepatch.launcher.resourceText("licence_skia.txt")().contains("Google Inc."))
+    }
+
+    @Test
+    fun anAddedFontIsKeptAndRanksFirst() {
+        val dir = Files.createTempDirectory("pagepatch-fonts").toFile()
+        val bytes = File(root, "fonts/lora").listFiles()!!.first { it.extension == "ttf" }.readBytes()
+        val added = DesktopFonts(dir).add("My Lora.ttf", bytes)
+        assertTrue(added.isNotEmpty())
+        val again = DesktopFonts(dir).list()
+        assertEquals("local", again.first().source)
+        assertEquals(added.first().family, again.first().family)
+    }
+
+    @Test
     fun pixelsComeBackAsWritten() {
         val pixels = intArrayOf(0xFF102030.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFC08040.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt())
         val image = imageFromArgb(pixels, 3, 2)

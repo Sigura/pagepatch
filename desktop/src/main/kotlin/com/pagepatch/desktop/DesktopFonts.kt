@@ -1,43 +1,42 @@
 package com.pagepatch.desktop
 
-import com.pagepatch.core.fonts.FontFace
-import com.pagepatch.core.fonts.FontSource
-import com.pagepatch.core.fonts.describeFile
+import com.pagepatch.fonts.BundledFont
+import com.pagepatch.fonts.FontLibrary
 import java.io.File
 
 /**
- * Fonts for drawing text whose font isn't embedded: the folder in `-Dpagepatch.fonts` (the repository's fonts/ for
- * `:desktop:run`), then the system's font folders. Files are read when first needed, the way core's tests list fonts/.
+ * The shared [FontLibrary] on Linux: fonts the user added in `<dir>/fonts`, the bundled set (the package's
+ * fonts/, or the folder in `-Dpagepatch.fonts`: the repository's fonts/ for `:desktop:run` and the tests), then
+ * the system's font folders.
  */
-class DesktopFonts : FontSource {
-    private val fontFile = Regex("\\.(ttf|otf|ttc|otc)$", RegexOption.IGNORE_CASE)
-
-    private fun dirs(): List<File> {
-        val home = System.getProperty("user.home")
-        return listOfNotNull(System.getProperty("pagepatch.fonts")?.let { File(it) }) +
-            listOf("/usr/share/fonts", "/usr/local/share/fonts", "$home/.local/share/fonts", "$home/.fonts").map { File(it) }
-    }
-
-    private fun files(dir: File, out: MutableList<File>, depth: Int = 0): MutableList<File> {
-        if (depth > 6) return out
-        for (e in dir.listFiles().orEmpty().sortedBy { it.name }) {
-            if (e.isDirectory) files(e, out, depth + 1) else if (fontFile.containsMatchIn(e.name)) out.add(e)
-        }
-        return out
-    }
-
-    private val faces: List<FontFace> by lazy {
-        dirs().flatMap { files(it, ArrayList()) }.flatMap { f ->
-            try {
-                describeFile(f.readBytes(), f.path, "system")
-            } catch (e: Exception) {
-                // A font file core can't read is left out, as the app does with system fonts.
-                System.err.println("pagepatch: skipped font ${f.path}: ${e.message}")
-                emptyList()
+class DesktopFonts(dir: File = dataDir()) : FontLibrary(File(dir, "fonts"), File(dir, "font-index.json"), ::systemFontFiles) {
+    override fun bundled(): List<BundledFont> {
+        val root = bundledFontDir() ?: return emptyList()
+        return root.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }.flatMap { family ->
+            val license = File(family, "LICENSE_FONT").takeIf { it.isFile }
+            family.listFiles().orEmpty().filter { FONT_FILE.containsMatchIn(it.name) }.sortedBy { it.name }.map { f ->
+                BundledFont(f.path, family.name, "${f.length()}:${f.lastModified()}", f::readBytes) { license?.readText() }
             }
         }
     }
 
-    override fun list(): List<FontFace> = faces
-    override fun bytes(face: FontFace): ByteArray = File(face.file).readBytes()
+    override fun readBundled(name: String): ByteArray = File(name).readBytes()
+}
+
+/** fonts/ in the package's resources, or the folder `-Dpagepatch.fonts` names. */
+fun bundledFontDir(): File? =
+    (System.getProperty("pagepatch.fonts") ?: System.getProperty("compose.application.resources.dir")?.let { "$it/fonts" })
+        ?.let { File(it) }?.takeIf { it.isDirectory }
+
+private fun systemFontFiles(): List<File> {
+    val home = System.getProperty("user.home")
+    val out = ArrayList<File>()
+    fun walk(dir: File, depth: Int) {
+        if (depth > 6) return
+        for (e in dir.listFiles().orEmpty().sortedBy { it.name }) {
+            if (e.isDirectory) walk(e, depth + 1) else if (FontLibrary.FONT_FILE.containsMatchIn(e.name)) out.add(e)
+        }
+    }
+    for (d in listOf("/usr/share/fonts", "/usr/local/share/fonts", "$home/.local/share/fonts", "$home/.fonts")) walk(File(d), 0)
+    return out
 }
