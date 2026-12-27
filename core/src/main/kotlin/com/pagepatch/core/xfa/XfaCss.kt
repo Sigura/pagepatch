@@ -6,8 +6,14 @@ import java.util.IdentityHashMap
 /** A field or draw of a laid-out XFA page: its path (see golden/xfa-layout), box and UI box in points from the page's top left. */
 class XfaLayoutItem(val kind: String, val path: String?, val node: XfaNode, val box: DoubleArray, val ui: DoubleArray?, val value: String?, val text: String?)
 
-/** `html` and `boxes`: the page's HTML and every element's box, for painting the page. */
-class XfaLayoutPage internal constructor(val width: Int, val height: Int, val items: List<XfaLayoutItem>, internal val html: H? = null, internal val boxes: Map<H, DoubleArray> = emptyMap())
+/**
+ * `html` and `boxes`: the page's HTML and every element's box before CSS transforms, for painting the page;
+ * `transforms`: the transform of each element that has one (a, b, c, d, e, f in page pixels, y down), about its box.
+ */
+class XfaLayoutPage internal constructor(
+    val width: Int, val height: Int, val items: List<XfaLayoutItem>, internal val html: H? = null,
+    internal val boxes: Map<H, DoubleArray> = emptyMap(), internal val transforms: Map<H, DoubleArray> = emptyMap(),
+)
 
 class XfaLayout(val pages: List<XfaLayoutPage>, val warnings: List<String>)
 
@@ -23,7 +29,9 @@ fun layoutXfa(form: XfaForm, fonts: XfaFontFinder): XfaLayout {
     val counters = HashMap<String, ArrayList<XfaNode>>()
     val paths = IdentityHashMap<XfaNode, String>()
     val out = pages.map { page ->
-        val boxes = CssLayout().run(page.html)
+        val css = CssLayout()
+        val boxes = css.run(page.html)
+        val bounds = css.bounds
         val items = ArrayList<XfaLayoutItem>()
         fun walk(h: H, base: String?) {
             var here = base
@@ -42,14 +50,14 @@ fun layoutXfa(form: XfaForm, fonts: XfaFontFinder): XfaLayout {
                 val input = firstInput(h)
                 val item = shown[node]
                 items.add(XfaLayoutItem(
-                    if ("xfaField" in h.cls) "field" else "draw", if (name != null) here else null, node, boxes.getValue(h),
-                    input?.let { boxes.getValue(it) }, if (input != null) item?.value.orEmpty() else null, if (input == null) item?.text.orEmpty() else null,
+                    if ("xfaField" in h.cls) "field" else "draw", if (name != null) here else null, node, bounds.getValue(h),
+                    input?.let { bounds.getValue(it) }, if (input != null) item?.value.orEmpty() else null, if (input == null) item?.text.orEmpty() else null,
                 ))
             }
             for (c in h.children) walk(c, here)
         }
         walk(page.html, null)
-        XfaLayoutPage(page.width, page.height, items, page.html, boxes)
+        XfaLayoutPage(page.width, page.height, items, page.html, boxes, css.transforms)
     }
     return XfaLayout(out, (form.warnings + fonts.warnings + layouter.warnings).distinct())
 }
@@ -130,23 +138,74 @@ private class Cs {
 
 private val REPLACED = setOf("input", "select", "textarea", "button", "img", "svg")
 
+private val IDENTITY = doubleArrayOf(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+/** The affine [m] · [n]: [n] applies first. */
+internal fun affine(m: DoubleArray, n: DoubleArray) = doubleArrayOf(
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+)
+
+private val TRANSFORM_FN = Regex("(translate|rotate)\\(([^)]*)\\)")
+
+/** A CSS `transform` (translate and rotate, as pdf.js writes them) about its origin, for a box at x, y of size w, h. */
+private fun cssTransform(transform: String, origin: String?, b: DoubleArray): DoubleArray? {
+    var m = IDENTITY
+    for (f in TRANSFORM_FN.findAll(transform)) {
+        val args = f.groupValues[2].split(",").map { it.trim() }
+        m = affine(m, when (f.groupValues[1]) {
+            "translate" -> {
+                fun arg(i: Int, size: Double) = args.getOrNull(i)?.let { a -> (len(a) as? Len.Pct)?.resolve(size) ?: (len(a) as? Len.Px)?.v } ?: 0.0
+                doubleArrayOf(1.0, 0.0, 0.0, 1.0, arg(0, b[2]), arg(1, b[3]))
+            }
+            else -> {
+                val deg = args[0].removeSuffix("deg").toDoubleOrNull() ?: 0.0
+                // Exact for quarter turns, as a browser's matrix is.
+                val q = Math.floorMod(Math.round(deg).toInt(), 360)
+                val (cos, sin) = if (deg % 90 == 0.0) when (q) { 90 -> 0.0 to 1.0; 180 -> -1.0 to 0.0; 270 -> 0.0 to -1.0; else -> 1.0 to 0.0 }
+                    else Math.toRadians(deg).let { Math.cos(it) to Math.sin(it) }
+                doubleArrayOf(cos, sin, -sin, cos, 0.0, 0.0)
+            }
+        })
+    }
+    if (m.contentEquals(IDENTITY)) return null
+    val (ox, oy) = if (origin?.trim() == "top left") 0.0 to 0.0 else b[2] / 2 to b[3] / 2
+    val x = b[0] + ox
+    val y = b[1] + oy
+    return affine(doubleArrayOf(1.0, 0.0, 0.0, 1.0, x, y), affine(m, doubleArrayOf(1.0, 0.0, 0.0, 1.0, -x, -y)))
+}
+
 private class CssLayout {
     private val rel = IdentityHashMap<H, DoubleArray>()
     private val parents = IdentityHashMap<H, H>()
     private val styles = IdentityHashMap<H, Cs>()
+    /** Every element's box as getBoundingClientRect gives it: its transformed box's bounds. */
+    val bounds = IdentityHashMap<H, DoubleArray>()
+    val transforms = IdentityHashMap<H, DoubleArray>()
 
     fun run(page: H): Map<H, DoubleArray> {
         index(page)
         val (w, h) = layout(page, null, null, null, null, null)
         rel[page] = doubleArrayOf(0.0, 0.0, w, h)
         val abs = IdentityHashMap<H, DoubleArray>()
-        fun walk(e: H, x: Double, y: Double) {
+        fun walk(e: H, x: Double, y: Double, outer: DoubleArray) {
             val r = rel[e] ?: return
             val b = doubleArrayOf(x + r[0], y + r[1], r[2], r[3])
             abs[e] = b
-            for (c in e.children) walk(c, b[0], b[1])
+            var m = outer
+            e.style["transform"]?.let { t -> cssTransform(t, e.style["transformOrigin"], b)?.let { transforms[e] = it; m = affine(outer, it) } }
+            bounds[e] = if (m === IDENTITY) b else {
+                val xs = DoubleArray(4)
+                val ys = DoubleArray(4)
+                for ((i, c) in listOf(b[0] to b[1], b[0] + b[2] to b[1], b[0] to b[1] + b[3], b[0] + b[2] to b[1] + b[3]).withIndex()) {
+                    xs[i] = m[0] * c.first + m[2] * c.second + m[4]
+                    ys[i] = m[1] * c.first + m[3] * c.second + m[5]
+                }
+                doubleArrayOf(xs.min(), ys.min(), xs.max() - xs.min(), ys.max() - ys.min())
+            }
+            for (c in e.children) walk(c, b[0], b[1], m)
         }
-        walk(page, 0.0, 0.0)
+        walk(page, 0.0, 0.0, IDENTITY)
         return abs
     }
 

@@ -53,6 +53,8 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
     private val out = com.pagepatch.core.createPdfDocument()
     private val ctx: PdfContext = out.context
     private val fontKeys = IdentityHashMap<PdfDict, String>()
+    // A turned field's rotation on the page (CSS's linear part, y down), from the transforms around it.
+    private val turns = IdentityHashMap<XfaNode, DoubleArray>()
     private val fontsRef: PdfRef
 
     init {
@@ -78,7 +80,7 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             val ops = ArrayList<String>()
             val h = lp.height.toDouble()
             val xobjects = PdfDict(ctx)
-            lp.html?.let { walk(it, lp.boxes, null, false, h, ops, pageImages, xobjects) }
+            lp.html?.let { walk(it, lp, IDENTITY_CSS, null, false, h, ops, pageImages, xobjects) }
             val res = resources()
             if (xobjects.keys().isNotEmpty()) res.set("XObject", xobjects)
             page.node.set("Resources", res)
@@ -95,12 +97,20 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
     }
 
     // `owner`: the draw or field the element belongs to; `caption`: the element is inside the owner's caption.
-    private fun walk(e: H, boxes: Map<H, DoubleArray>, owner: XfaNode?, caption: Boolean, pageH: Double, ops: MutableList<String>, imgs: Images, xobjects: PdfDict) {
+    private fun walk(e: H, lp: XfaLayoutPage, outer: DoubleArray, owner: XfaNode?, caption: Boolean, pageH: Double, ops: MutableList<String>, imgs: Images, xobjects: PdfDict) {
         if (e.style["display"] == "none" || e.style["visibility"] == "hidden") return
-        val box = boxes[e] ?: return
+        val box = lp.boxes[e] ?: return
+        val ownTf = lp.transforms[e]
+        val m = ownTf?.let { affine(outer, it) } ?: outer
+        if (ownTf != null) {
+            // The same transform in PDF space, where y goes up from the page's foot.
+            val flip = doubleArrayOf(1.0, 0.0, 0.0, -1.0, 0.0, pageH)
+            ops.add("q ${affine(flip, affine(ownTf, flip)).joinToString(" ") { num(it) }} cm")
+        }
         var own = owner
         var inCaption = caption
         if ("xfaDraw" in e.cls || "xfaField" in e.cls) { own = e.attrs.node; inCaption = false }
+        if ("xfaField" in e.cls && m !== IDENTITY_CSS) e.attrs.node?.let { turns[it] = m }
         if ("xfaCaption" in e.cls) inCaption = true
         if ("xfaBorder" in e.cls) border(e, box, own?.child("border"), pageH, ops)
         if (e.name == "button" && own != null) own.child("border")?.let { buttonBorder(it, box, pageH, ops) }
@@ -117,7 +127,8 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         }
         // A wrapper's border comes before the draw or field it frames, as its sibling.
         val wrapped = if ("xfaWrapper" in e.cls) e.children.firstOrNull { "xfaDraw" in it.cls || "xfaField" in it.cls }?.attrs?.node else null
-        for (c in e.children) walk(c, boxes, if ("xfaBorder" in c.cls) wrapped ?: own else own, inCaption, pageH, ops, imgs, xobjects)
+        for (c in e.children) walk(c, lp, m, if ("xfaBorder" in c.cls) wrapped ?: own else own, inCaption, pageH, ops, imgs, xobjects)
+        if (ownTf != null) ops.add("Q")
     }
 
     /**
@@ -313,12 +324,22 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         val w = ctx.dict("Type" to PdfName.of("Annot"), "Subtype" to PdfName.of("Widget"), "Rect" to rect, "P" to page, "F" to PdfNumber(4.0))
         val readOnly = field.attr("access")?.trim() in setOf("readOnly", "protected", "nonInteractive") || field in calculated || exclGroupOf(field)?.let { it in calculated } == true
         val ref = ctx.register(w)
+        // A turned field: its appearance is drawn unturned and its matrix turns it into the rectangle.
+        var aw = ui[2]
+        var ah = ui[3]
+        val matrix = turns[field]?.let { t ->
+            val g = doubleArrayOf(t[0], -t[1], -t[2], t[3], 0.0, 0.0)
+            if (Math.abs(g[0]) < 0.5) { aw = ui[3]; ah = ui[2] }
+            val r = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(g[1], g[0]))).toInt(), 360)
+            if (r != 0) w.set("MK", ctx.dict("R" to PdfNumber(r.toDouble())))
+            g.takeIf { r != 0 }
+        }
         if (kind == "checkButton") {
             val on = checkValues(field).first
             val group = exclGroupOf(field)
             val checked = item.value == on
             val round = group != null || field.child("ui")?.child("checkButton")?.attr("shape")?.trim() == "round"
-            w.set("AP", ctx.dict("N" to ctx.dict(on to check(ui[2], ui[3], true, round), "Off" to check(ui[2], ui[3], false, round))))
+            w.set("AP", ctx.dict("N" to ctx.dict(on to check(aw, ah, true, round, matrix), "Off" to check(aw, ah, false, round, matrix))))
             w.set("AS", PdfName.of(if (checked) on else "Off"))
             if (group == null) {
                 w.set("FT", PdfName.of("Btn"))
@@ -363,7 +384,7 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             shown = xfaDisplayText(field, item.value.orEmpty(), locales)
         }
         if (flags != 0) w.set("Ff", PdfNumber(flags.toDouble()))
-        w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, ui[2], ui[3], multi, name in invalid))))
+        w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, aw, ah, multi, name in invalid, matrix))))
         fields.push(ref)
         return ref
     }
@@ -380,7 +401,7 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
         return g.font?.let { it to g.size }
     }
 
-    private fun valueAppearance(field: XfaNode, text: String, w: Double, h: Double, multi: Boolean, invalid: Boolean): PdfContentStream {
+    private fun valueAppearance(field: XfaNode, text: String, w: Double, h: Double, multi: Boolean, invalid: Boolean, matrix: DoubleArray?): PdfContentStream {
         val ops = ArrayList<String>()
         if (invalid) ops.add("q 0.85 0.1 0.1 RG 1.5 w ${rect(0.75, 0.75, w - 1.5, h - 1.5)} S Q")
         if (text.isNotEmpty()) {
@@ -398,10 +419,10 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             for (line in lines) { drawLine(line, PAD, y, w - 2 * PAD, align, h, ops); y += line.height }
             ops.add("Q EMC")
         }
-        return form(ops, w, h)
+        return form(ops, w, h, matrix)
     }
 
-    private fun check(w: Double, h: Double, on: Boolean, round: Boolean): PdfRef {
+    private fun check(w: Double, h: Double, on: Boolean, round: Boolean, matrix: DoubleArray?): PdfRef {
         val s = minOf(w, h)
         val x = (w - s) / 2
         val y = (h - s) / 2
@@ -412,19 +433,21 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             else ops.add("${num(1.5)} w ${num(x + s * 0.2)} ${num(y + s * 0.5)} m ${num(x + s * 0.42)} ${num(y + s * 0.25)} l ${num(x + s * 0.8)} ${num(y + s * 0.78)} l S")
         }
         ops.add("Q")
-        return ctx.register(form(ops, w, h))
+        return ctx.register(form(ops, w, h, matrix))
     }
 
-    private fun form(ops: List<String>, w: Double, h: Double): PdfContentStream {
+    private fun form(ops: List<String>, w: Double, h: Double, matrix: DoubleArray? = null): PdfContentStream {
         val d = ctx.dict(
             "Type" to PdfName.of("XObject"), "Subtype" to PdfName.of("Form"),
             "BBox" to ctx.array(PdfNumber(0.0), PdfNumber(0.0), PdfNumber(w), PdfNumber(h)), "Resources" to resources(),
         )
+        matrix?.let { m -> d.set("Matrix", ctx.array(*m.map { PdfNumber(it) }.toTypedArray())) }
         return PdfContentStream(d, ops.toMutableList())
     }
 }
 
 private const val PAD = 1.0
+private val IDENTITY_CSS = doubleArrayOf(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 private const val FLAG_MULTILINE = 1 shl 12
 private const val FLAG_NO_TOGGLE = 1 shl 14
 private const val FLAG_RADIO = 1 shl 15

@@ -1,0 +1,1653 @@
+{
+ "pages": [
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "running[0]",
+     "box": [
+      42.52,
+      22.67,
+      510.23,
+      22.67
+     ],
+     "text": "Quarterly report"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].intro[0].title[0]",
+     "box": [
+      42.52,
+      56.69,
+      510.23,
+      28.34
+     ],
+     "text": "Sales by item"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].intro[0].summaryBox[0].totals[0].totalLabel[0]",
+     "box": [
+      56.67,
+      93.53,
+      113.38,
+      22.67
+     ],
+     "text": "Total"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].intro[0].summaryBox[0].totals[0].revenue[0]",
+     "box": [
+      184.22,
+      93.53,
+      170.08,
+      22.67
+     ],
+     "ui": [
+      184.22,
+      93.53,
+      170.08,
+      22.67
+     ],
+     "value": "4100"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].intro[0].summaryBox[0].totals[0].totalNote[0]",
+     "box": [
+      56.67,
+      121.88,
+      340.16,
+      22.67
+     ],
+     "text": "Totals sit in an area: their places are relative to it."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].headerRow[0].itemHead[0]",
+     "box": [
+      42.52,
+      153.06,
+      340.16,
+      19.83
+     ],
+     "text": "Item"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].headerRow[0].amountHead[0]",
+     "box": [
+      382.67,
+      153.06,
+      170.08,
+      19.83
+     ],
+     "text": "Amount"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[0].item[0]",
+     "box": [
+      42.52,
+      172.89,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      172.89,
+      340.16,
+      19.83
+     ],
+     "value": "Item 1"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[0].amount[0]",
+     "box": [
+      382.67,
+      172.89,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      172.89,
+      170.08,
+      19.83
+     ],
+     "value": "5"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[1].item[0]",
+     "box": [
+      42.52,
+      192.72,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      192.72,
+      340.16,
+      19.83
+     ],
+     "value": "Item 2"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[1].amount[0]",
+     "box": [
+      382.67,
+      192.72,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      192.72,
+      170.08,
+      19.83
+     ],
+     "value": "10"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[2].item[0]",
+     "box": [
+      42.52,
+      212.55,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      212.55,
+      340.16,
+      19.83
+     ],
+     "value": "Item 3"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[2].amount[0]",
+     "box": [
+      382.67,
+      212.55,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      212.55,
+      170.08,
+      19.83
+     ],
+     "value": "15"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[3].item[0]",
+     "box": [
+      42.52,
+      232.38,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      232.38,
+      340.16,
+      19.83
+     ],
+     "value": "Item 4"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[3].amount[0]",
+     "box": [
+      382.67,
+      232.38,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      232.38,
+      170.08,
+      19.83
+     ],
+     "value": "20"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[4].item[0]",
+     "box": [
+      42.52,
+      252.2,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      252.2,
+      340.16,
+      19.83
+     ],
+     "value": "Item 5"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[4].amount[0]",
+     "box": [
+      382.67,
+      252.2,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      252.2,
+      170.08,
+      19.83
+     ],
+     "value": "25"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[5].item[0]",
+     "box": [
+      42.52,
+      272.03,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      272.03,
+      340.16,
+      19.83
+     ],
+     "value": "Item 6"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[5].amount[0]",
+     "box": [
+      382.67,
+      272.03,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      272.03,
+      170.08,
+      19.83
+     ],
+     "value": "30"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[6].item[0]",
+     "box": [
+      42.52,
+      291.86,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      291.86,
+      340.16,
+      19.83
+     ],
+     "value": "Item 7"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[6].amount[0]",
+     "box": [
+      382.67,
+      291.86,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      291.86,
+      170.08,
+      19.83
+     ],
+     "value": "35"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[7].item[0]",
+     "box": [
+      42.52,
+      311.69,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      311.69,
+      340.16,
+      19.83
+     ],
+     "value": "Item 8"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[7].amount[0]",
+     "box": [
+      382.67,
+      311.69,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      311.69,
+      170.08,
+      19.83
+     ],
+     "value": "40"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[8].item[0]",
+     "box": [
+      42.52,
+      331.52,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      331.52,
+      340.16,
+      19.83
+     ],
+     "value": "Item 9"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[8].amount[0]",
+     "box": [
+      382.67,
+      331.52,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      331.52,
+      170.08,
+      19.83
+     ],
+     "value": "45"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[9].item[0]",
+     "box": [
+      42.52,
+      351.34,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      351.34,
+      340.16,
+      19.83
+     ],
+     "value": "Item 10"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[9].amount[0]",
+     "box": [
+      382.67,
+      351.34,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      351.34,
+      170.08,
+      19.83
+     ],
+     "value": "50"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[10].item[0]",
+     "box": [
+      42.52,
+      371.17,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      371.17,
+      340.16,
+      19.83
+     ],
+     "value": "Item 11"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[10].amount[0]",
+     "box": [
+      382.67,
+      371.17,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      371.17,
+      170.08,
+      19.83
+     ],
+     "value": "55"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[11].item[0]",
+     "box": [
+      42.52,
+      391,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      391,
+      340.16,
+      19.83
+     ],
+     "value": "Item 12"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[11].amount[0]",
+     "box": [
+      382.67,
+      391,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      391,
+      170.08,
+      19.83
+     ],
+     "value": "60"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[12].item[0]",
+     "box": [
+      42.52,
+      410.83,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      410.83,
+      340.16,
+      19.83
+     ],
+     "value": "Item 13"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[12].amount[0]",
+     "box": [
+      382.67,
+      410.83,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      410.83,
+      170.08,
+      19.83
+     ],
+     "value": "65"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[13].item[0]",
+     "box": [
+      42.52,
+      430.66,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      430.66,
+      340.16,
+      19.83
+     ],
+     "value": "Item 14"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[13].amount[0]",
+     "box": [
+      382.67,
+      430.66,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      430.66,
+      170.08,
+      19.83
+     ],
+     "value": "70"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[14].item[0]",
+     "box": [
+      42.52,
+      450.48,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      450.48,
+      340.16,
+      19.83
+     ],
+     "value": "Item 15"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[14].amount[0]",
+     "box": [
+      382.67,
+      450.48,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      450.48,
+      170.08,
+      19.83
+     ],
+     "value": "75"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[15].item[0]",
+     "box": [
+      42.52,
+      470.31,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      470.31,
+      340.16,
+      19.83
+     ],
+     "value": "Item 16"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[15].amount[0]",
+     "box": [
+      382.67,
+      470.31,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      470.31,
+      170.08,
+      19.83
+     ],
+     "value": "80"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[16].item[0]",
+     "box": [
+      42.52,
+      490.14,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      490.14,
+      340.16,
+      19.83
+     ],
+     "value": "Item 17"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[16].amount[0]",
+     "box": [
+      382.67,
+      490.14,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      490.14,
+      170.08,
+      19.83
+     ],
+     "value": "85"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[17].item[0]",
+     "box": [
+      42.52,
+      509.97,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      509.97,
+      340.16,
+      19.83
+     ],
+     "value": "Item 18"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[17].amount[0]",
+     "box": [
+      382.67,
+      509.97,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      509.97,
+      170.08,
+      19.83
+     ],
+     "value": "90"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[18].item[0]",
+     "box": [
+      42.52,
+      529.8,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      529.8,
+      340.16,
+      19.83
+     ],
+     "value": "Item 19"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[18].amount[0]",
+     "box": [
+      382.67,
+      529.8,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      529.8,
+      170.08,
+      19.83
+     ],
+     "value": "95"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[19].item[0]",
+     "box": [
+      42.52,
+      549.63,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      549.63,
+      340.16,
+      19.83
+     ],
+     "value": "Item 20"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[19].amount[0]",
+     "box": [
+      382.67,
+      549.63,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      549.63,
+      170.08,
+      19.83
+     ],
+     "value": "100"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[20].item[0]",
+     "box": [
+      42.52,
+      569.45,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      569.45,
+      340.16,
+      19.83
+     ],
+     "value": "Item 21"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[20].amount[0]",
+     "box": [
+      382.67,
+      569.45,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      569.45,
+      170.08,
+      19.83
+     ],
+     "value": "105"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[21].item[0]",
+     "box": [
+      42.52,
+      589.28,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      589.28,
+      340.16,
+      19.83
+     ],
+     "value": "Item 22"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[21].amount[0]",
+     "box": [
+      382.67,
+      589.28,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      589.28,
+      170.08,
+      19.83
+     ],
+     "value": "110"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[22].item[0]",
+     "box": [
+      42.52,
+      609.11,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      609.11,
+      340.16,
+      19.83
+     ],
+     "value": "Item 23"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[22].amount[0]",
+     "box": [
+      382.67,
+      609.11,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      609.11,
+      170.08,
+      19.83
+     ],
+     "value": "115"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[23].item[0]",
+     "box": [
+      42.52,
+      628.94,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      628.94,
+      340.16,
+      19.83
+     ],
+     "value": "Item 24"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[23].amount[0]",
+     "box": [
+      382.67,
+      628.94,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      628.94,
+      170.08,
+      19.83
+     ],
+     "value": "120"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[24].item[0]",
+     "box": [
+      42.52,
+      648.77,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      648.77,
+      340.16,
+      19.83
+     ],
+     "value": "Item 25"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[24].amount[0]",
+     "box": [
+      382.67,
+      648.77,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      648.77,
+      170.08,
+      19.83
+     ],
+     "value": "125"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[25].item[0]",
+     "box": [
+      42.52,
+      668.59,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      668.59,
+      340.16,
+      19.83
+     ],
+     "value": "Item 26"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[25].amount[0]",
+     "box": [
+      382.67,
+      668.59,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      668.59,
+      170.08,
+      19.83
+     ],
+     "value": "130"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[26].item[0]",
+     "box": [
+      42.52,
+      688.42,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      688.42,
+      340.16,
+      19.83
+     ],
+     "value": "Item 27"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[26].amount[0]",
+     "box": [
+      382.67,
+      688.42,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      688.42,
+      170.08,
+      19.83
+     ],
+     "value": "135"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[27].item[0]",
+     "box": [
+      42.52,
+      708.25,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      708.25,
+      340.16,
+      19.83
+     ],
+     "value": "Item 28"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[27].amount[0]",
+     "box": [
+      382.67,
+      708.25,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      708.25,
+      170.08,
+      19.83
+     ],
+     "value": "140"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[28].item[0]",
+     "box": [
+      42.52,
+      728.08,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      728.08,
+      340.16,
+      19.83
+     ],
+     "value": "Item 29"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[28].amount[0]",
+     "box": [
+      382.67,
+      728.08,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      728.08,
+      170.08,
+      19.83
+     ],
+     "value": "145"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[29].item[0]",
+     "box": [
+      42.52,
+      747.91,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      747.91,
+      340.16,
+      19.83
+     ],
+     "value": "Item 30"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[29].amount[0]",
+     "box": [
+      382.67,
+      747.91,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      747.91,
+      170.08,
+      19.83
+     ],
+     "value": "150"
+    }
+   ]
+  },
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "running[0]",
+     "box": [
+      42.52,
+      22.67,
+      510.23,
+      22.67
+     ],
+     "text": "Quarterly report"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].headerRow[0].itemHead[0]",
+     "box": [
+      42.52,
+      56.69,
+      340.16,
+      19.83
+     ],
+     "text": "Item"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].headerRow[0].amountHead[0]",
+     "box": [
+      382.67,
+      56.69,
+      170.08,
+      19.83
+     ],
+     "text": "Amount"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[30].item[0]",
+     "box": [
+      42.52,
+      76.52,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      76.52,
+      340.16,
+      19.83
+     ],
+     "value": "Item 31"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[30].amount[0]",
+     "box": [
+      382.67,
+      76.52,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      76.52,
+      170.08,
+      19.83
+     ],
+     "value": "155"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[31].item[0]",
+     "box": [
+      42.52,
+      96.34,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      96.34,
+      340.16,
+      19.83
+     ],
+     "value": "Item 32"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[31].amount[0]",
+     "box": [
+      382.67,
+      96.34,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      96.34,
+      170.08,
+      19.83
+     ],
+     "value": "160"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[32].item[0]",
+     "box": [
+      42.52,
+      116.17,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      116.17,
+      340.16,
+      19.83
+     ],
+     "value": "Item 33"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[32].amount[0]",
+     "box": [
+      382.67,
+      116.17,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      116.17,
+      170.08,
+      19.83
+     ],
+     "value": "165"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[33].item[0]",
+     "box": [
+      42.52,
+      136,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      136,
+      340.16,
+      19.83
+     ],
+     "value": "Item 34"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[33].amount[0]",
+     "box": [
+      382.67,
+      136,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      136,
+      170.08,
+      19.83
+     ],
+     "value": "170"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[34].item[0]",
+     "box": [
+      42.52,
+      155.83,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      155.83,
+      340.16,
+      19.83
+     ],
+     "value": "Item 35"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[34].amount[0]",
+     "box": [
+      382.67,
+      155.83,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      155.83,
+      170.08,
+      19.83
+     ],
+     "value": "175"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[35].item[0]",
+     "box": [
+      42.52,
+      175.66,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      175.66,
+      340.16,
+      19.83
+     ],
+     "value": "Item 36"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[35].amount[0]",
+     "box": [
+      382.67,
+      175.66,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      175.66,
+      170.08,
+      19.83
+     ],
+     "value": "180"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[36].item[0]",
+     "box": [
+      42.52,
+      195.48,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      195.48,
+      340.16,
+      19.83
+     ],
+     "value": "Item 37"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[36].amount[0]",
+     "box": [
+      382.67,
+      195.48,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      195.48,
+      170.08,
+      19.83
+     ],
+     "value": "185"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[37].item[0]",
+     "box": [
+      42.52,
+      215.31,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      215.31,
+      340.16,
+      19.83
+     ],
+     "value": "Item 38"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[37].amount[0]",
+     "box": [
+      382.67,
+      215.31,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      215.31,
+      170.08,
+      19.83
+     ],
+     "value": "190"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[38].item[0]",
+     "box": [
+      42.52,
+      235.14,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      235.14,
+      340.16,
+      19.83
+     ],
+     "value": "Item 39"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[38].amount[0]",
+     "box": [
+      382.67,
+      235.14,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      235.14,
+      170.08,
+      19.83
+     ],
+     "value": "195"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[39].item[0]",
+     "box": [
+      42.52,
+      254.97,
+      340.16,
+      19.83
+     ],
+     "ui": [
+      42.52,
+      254.97,
+      340.16,
+      19.83
+     ],
+     "value": "Item 40"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].table[0].line[39].amount[0]",
+     "box": [
+      382.67,
+      254.97,
+      170.08,
+      19.83
+     ],
+     "ui": [
+      382.67,
+      254.97,
+      170.08,
+      19.83
+     ],
+     "value": "200"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].continued[0].continuedText[0]",
+     "box": [
+      42.52,
+      274.8,
+      510.23,
+      17
+     ],
+     "text": "(continued)"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].table[0].continued[0].continuedText[0]",
+     "box": [
+      42.52,
+      291.8,
+      510.23,
+      17
+     ],
+     "text": "(continued)"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].signOff[0].signLabel[0]",
+     "box": [
+      42.52,
+      308.95,
+      510.23,
+      22.67
+     ],
+     "text": "Signed off by"
+    },
+    {
+     "kind": "field",
+     "path": "report[0].signOff[0].signedBy[0]",
+     "box": [
+      42.52,
+      331.63,
+      255.11,
+      22.67
+     ],
+     "ui": [
+      42.52,
+      331.63,
+      255.11,
+      22.67
+     ],
+     "value": "Ada Lovelace"
+    }
+   ]
+  },
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "wideHeader[0]",
+     "box": [
+      42.52,
+      22.67,
+      510.23,
+      22.67
+     ],
+     "text": "Appendix"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block1[0]",
+     "box": [
+      42.52,
+      56.69,
+      240.94,
+      155.91
+     ],
+     "text": "1. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block2[0]",
+     "box": [
+      42.52,
+      212.59,
+      240.94,
+      155.91
+     ],
+     "text": "2. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block3[0]",
+     "box": [
+      42.52,
+      368.5,
+      240.94,
+      155.91
+     ],
+     "text": "3. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block4[0]",
+     "box": [
+      42.52,
+      524.41,
+      240.94,
+      155.91
+     ],
+     "text": "4. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block5[0]",
+     "box": [
+      311.8,
+      56.69,
+      240.94,
+      155.89
+     ],
+     "text": "5. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].appendix[0].block6[0]",
+     "box": [
+      311.8,
+      212.58,
+      240.94,
+      155.89
+     ],
+     "text": "6. Each appendix block is a fixed-height text that flows down the left column and then the right one."
+    }
+   ]
+  },
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "wideHeader[0]",
+     "box": [
+      42.52,
+      22.67,
+      510.23,
+      22.67
+     ],
+     "text": "Appendix"
+    },
+    {
+     "kind": "draw",
+     "path": "report[0].closing[0].closingText[0]",
+     "box": [
+      42.52,
+      56.69,
+      240.94,
+      56.69
+     ],
+     "text": "Closing notes start a content area of their own."
+    }
+   ]
+  }
+ ]
+}

@@ -303,6 +303,44 @@ class FormsUiTest {
         applied(app, 6)
     }
 
+    /**
+     * The breaks-filled case: a field in an area, the table's last line on the page its overflow moved it to, and the
+     * keep-together sign-off. The form lays out on 4 pages, as in pdf.js: the table runs onto page 2 under a repeated
+     * header, the appendix starts the two-column page area, and its closing notes start a new content area.
+     */
+    private fun fillBreaks(app: AppState) {
+        assertEquals(4, app.viewer.pageCount)
+        typeInto(app, "report[0].intro[0].summaryBox[0].totals[0].revenue[0]", "4250", 1)
+        val last = app.fields.first { it.name == "report[0].table[0].line[39].amount[0]" }
+        assertEquals(1, last.widgets.first().pageIndex)
+        typeInto(app, last.name, "215", 2)
+        typeInto(app, "report[0].signOff[0].signedBy[0]", "Grace Hopper", 3)
+    }
+
+    @Test fun xfaBreaksFilledByTouchSaveTheDatasetsPdfJsSaves() =
+        fillXfaAndSave("xfa-breaks", "breaks-filled", "forms-xfa-breaks-360x800", ::fillBreaks)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaBreaksFilledByTouchAtDesktopWidth() =
+        fillXfaAndSave("xfa-breaks", "breaks-filled", "forms-xfa-breaks-1280x800", ::fillBreaks)
+
+    /** The rotate-filled case: a field turned 90°, one turned 180° and anchored at its bottom right, and one in an anchored subform. */
+    private fun fillRotate(app: AppState) {
+        val page = "turned[0].page1[0]"
+        typeInto(app, "$page.code[0]", "ZQ-7", 1)
+        typeInto(app, "$page.note[0]", "Right way up", 2)
+        typeInto(app, "$page.stamp[0].stampedBy[0]", "Grace", 3)
+    }
+
+    @Test fun xfaTurnedFieldsFilledByTouchSaveTheDatasetsPdfJsSaves() =
+        fillXfaAndSave("xfa-rotate", "rotate-filled", "forms-xfa-rotate-360x800", ::fillRotate)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaTurnedFieldsFilledByTouchAtDesktopWidth() =
+        fillXfaAndSave("xfa-rotate", "rotate-filled", "forms-xfa-rotate-1280x800", ::fillRotate)
+
     @Test fun xfaFlowFilledByTouchSavesTheDatasetsPdfJsSaves() =
         fillXfaAndSave("xfa-flow", "flow-filled", "forms-xfa-flow-360x800", ::fillFlow)
 

@@ -1,0 +1,215 @@
+{
+ "pages": [
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "spine[0]",
+     "box": [
+      22.67,
+      396.84,
+      17,
+      170.08
+     ],
+     "text": "Spine label"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].r0[0]",
+     "box": [
+      70.86,
+      70.86,
+      141.72,
+      28.34
+     ],
+     "text": "Not turned"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].r90[0]",
+     "box": [
+      269.28,
+      99.22,
+      28.34,
+      141.72
+     ],
+     "text": "Turned 90"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].r180[0]",
+     "box": [
+      325.98,
+      99.2,
+      141.72,
+      28.34
+     ],
+     "text": "Turned 180"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].r270[0]",
+     "box": [
+      467.7,
+      99.2,
+      28.34,
+      141.72
+     ],
+     "text": "Turned 270"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_topLeft[0]",
+     "box": [
+      127.55,
+      325.97,
+      113.38,
+      22.67
+     ],
+     "text": "topLeft"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_topCenter[0]",
+     "box": [
+      226.77,
+      325.97,
+      113.38,
+      22.67
+     ],
+     "text": "topCenter"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_topRight[0]",
+     "box": [
+      325.98,
+      325.97,
+      113.38,
+      22.67
+     ],
+     "text": "topRight"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_middleLeft[0]",
+     "box": [
+      127.55,
+      371.34,
+      113.38,
+      22.67
+     ],
+     "text": "middleLeft"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_middleCenter[0]",
+     "box": [
+      226.77,
+      371.34,
+      113.38,
+      22.67
+     ],
+     "text": "middleCenter"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_middleRight[0]",
+     "box": [
+      325.98,
+      371.34,
+      113.38,
+      22.67
+     ],
+     "text": "middleRight"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_bottomLeft[0]",
+     "box": [
+      127.55,
+      416.69,
+      113.38,
+      22.67
+     ],
+     "text": "bottomLeft"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_bottomCenter[0]",
+     "box": [
+      226.77,
+      416.69,
+      113.38,
+      22.67
+     ],
+     "text": "bottomCenter"
+    },
+    {
+     "kind": "draw",
+     "path": "turned[0].page1[0].a_bottomRight[0]",
+     "box": [
+      325.98,
+      416.69,
+      113.38,
+      22.67
+     ],
+     "text": "bottomRight"
+    },
+    {
+     "kind": "field",
+     "path": "turned[0].page1[0].code[0]",
+     "box": [
+      99.2,
+      524.41,
+      25.5,
+      170.08
+     ],
+     "ui": [
+      99.2,
+      524.41,
+      25.5,
+      170.08
+     ],
+     "value": "XK-42"
+    },
+    {
+     "kind": "field",
+     "path": "turned[0].page1[0].note[0]",
+     "box": [
+      382.67,
+      609.44,
+      170.08,
+      25.5
+     ],
+     "ui": [
+      382.67,
+      609.44,
+      170.08,
+      25.5
+     ],
+     "value": "Upside down"
+    },
+    {
+     "kind": "field",
+     "path": "turned[0].page1[0].stamp[0].stampedBy[0]",
+     "box": [
+      368.5,
+      710.06,
+      141.72,
+      25.5
+     ],
+     "ui": [
+      368.5,
+      710.06,
+      141.72,
+      25.5
+     ],
+     "value": "Ada"
+    }
+   ]
+  }
+ ]
+}
