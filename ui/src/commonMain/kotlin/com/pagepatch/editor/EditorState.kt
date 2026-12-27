@@ -1,6 +1,5 @@
 package com.pagepatch.editor
 
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -680,7 +679,8 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         val b = v.bitmaps[pageIndex]?.takeIf { !it.night && !it.stale } ?: return null
         val g = v.document.geometry[pageIndex]
         val m = pageToPixels(g.view, g.rotate.toDouble(), b.scale)
-        val bmp = b.bitmap.asAndroidBitmap()
-        return { r -> ringColor(bmp.width, bmp.height, { x, y -> bmp.getPixel(x, y) }, b.scale, { x, y -> apply(m, x, y) }, r) }
+        val bmp = b.bitmap
+        val one = IntArray(1)
+        return { r -> ringColor(bmp.width, bmp.height, { x, y -> bmp.readPixels(one, x, y, 1, 1); one[0] }, b.scale, { x, y -> apply(m, x, y) }, r) }
     }
 }

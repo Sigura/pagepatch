@@ -24,9 +24,9 @@ There is no device here: give the user `adb install -r <apk path>` and mark devi
 ### Modules
 
 - `core`: pure Kotlin, no `android.*` or `androidx.*` imports. The port of `~/pdf_editor/packages/pdf-core` and `packages/shared`, plus the pixel algorithms of the web editor (`rasterGrid.ts`, `background.ts`, `detectSkew`) on plain `IntArray` pixels.
-- `ui`: Kotlin Multiplatform (Android and `jvm("desktop")`): the screens both apps show and their texts in `src/commonMain/composeResources` (Compose resources fill in only `%1$s` and `%1$d`). Platform calls go through `Platform.kt`'s expect/actual functions.
-- `app`: Android's own UI and Android I/O (intents, file copies, saving, sharing, recent files, recovery, PdfRenderer, system fonts). Depends on `ui` and `core`; `core` never depends on `app` or `ui`.
-- `desktop`: the Linux app over `ui` (Skia page renderer, file dialog, recent list), packaged by `scripts/build-deb.sh`.
+- `ui`: Kotlin Multiplatform (Android and `jvm("desktop")`): the app logic (`AppState`), the screens both apps show and their texts in `src/commonMain/composeResources` (Compose resources fill in only `%1$s` and `%1$d`). Platform calls go through `Platform.kt`'s expect/actual functions.
+- `app`: Android's own parts (intents, pickers, sharing, printing, recent files, the crash guard, PdfRenderer, system fonts). Depends on `ui` and `core`; `core` never depends on `app` or `ui`.
+- `desktop`: the Linux app over `ui` (Skia page renderer, file dialogs, recent list), packaged by `scripts/build-deb.sh`.
 - Algorithms live only in `core`. If code in `app` computes PDF objects, geometry or pixels, move it to `core`.
 - `core` reaches fonts only through `FontSource` and decodes images only through `ImageDecoder`; `app` and the JVM tests provide the implementations.
 

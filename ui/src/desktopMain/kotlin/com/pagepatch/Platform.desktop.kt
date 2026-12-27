@@ -3,6 +3,7 @@ package com.pagepatch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -32,11 +33,8 @@ actual fun formatFileSize(bytes: Long): String = when {
 }
 
 actual fun decodeImageFile(path: String): ImageBitmap? = try {
-    Image.makeFromEncoded(File(path).readBytes()).toComposeImageBitmap()
+    decodeImageBytes(File(path).readBytes())
 } catch (e: IOException) {
-    null
-} catch (e: IllegalArgumentException) {
-    // Skia's answer to bytes it can't decode.
     null
 }
 
@@ -49,3 +47,22 @@ actual fun imageFromArgb(pixels: IntArray, width: Int, height: Int): ImageBitmap
     bitmap.installPixels(bytes.array())
     return bitmap.asComposeImageBitmap()
 }
+
+@Composable
+actual fun windowHeightDp(): Int = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value.toInt() }
+
+actual fun decodeImageBytes(bytes: ByteArray): ImageBitmap? = try {
+    Image.makeFromEncoded(bytes).toComposeImageBitmap()
+} catch (e: IllegalArgumentException) {
+    // Skia's answer to bytes it can't decode.
+    null
+}
+
+actual fun encodePng(image: ImageBitmap): ByteArray =
+    Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes ?: throw java.io.IOException("Skia could not encode a PNG")
+
+@Composable
+actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+
+@Composable
+actual fun ReadingWindow(state: com.pagepatch.viewer.ViewerState) = Unit

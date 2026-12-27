@@ -1,6 +1,5 @@
 package com.pagepatch.editor
 
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -462,10 +461,9 @@ fun regionOf(document: com.pagepatch.document.ViewerDocument, pageIndex: Int, re
     val f = regionFrame(g.view, g.rotate.toDouble(), rect, pxPerPt)
     val w = max(1, f.width)
     val h = max(1, f.height)
-    val bmp = document.renderer.renderRegion(pageIndex, f.pageWidth, f.pageHeight, f.left, f.top, w, h).asAndroidBitmap()
+    val bmp = document.renderer.renderRegion(pageIndex, f.pageWidth, f.pageHeight, f.left, f.top, w, h)
     val px = IntArray(w * h)
-    bmp.getPixels(px, 0, w, 0, 0, w, h)
-    bmp.recycle()
+    bmp.readPixels(px)
     return RegionPixels(Region(Pixels(px, w, h), f.toPage), f.toPx)
 }
 

@@ -203,4 +203,5 @@ object InProcessGuard : RenderGuard {
     override fun key(bytes: ByteArray): String = ""
     override fun isCrashed(key: String): Boolean = false
     override fun <T> guard(key: String, block: () -> T): T = block()
+    override fun forget(key: String) = Unit
 }

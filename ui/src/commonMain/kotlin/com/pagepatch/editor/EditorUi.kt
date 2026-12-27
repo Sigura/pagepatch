@@ -1,15 +1,13 @@
 package com.pagepatch.editor
 
-import androidx.compose.ui.graphics.asAndroidBitmap
 import com.pagepatch.FlowPrompt
 import com.pagepatch.core.edit.PageArrange
 import com.pagepatch.core.edit.deskewOf
 import com.pagepatch.core.edit.isScan
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -103,7 +101,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
@@ -117,7 +114,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pagepatch.AppState
-import com.pagepatch.R
 import com.pagepatch.ui.res.*
 import com.pagepatch.core.Rect
 import com.pagepatch.core.edit.describeOp
@@ -388,15 +384,15 @@ fun EditTopBar(app: AppState, state: ViewerState, onDone: () -> Unit) {
         actions = {
             val undo = stringResource(Res.string.undo)
             val redo = stringResource(Res.string.redo)
-            IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo")) { Icon(painterResource(R.drawable.ic_undo), undo) }
-            IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo")) { Icon(painterResource(R.drawable.ic_redo), redo) }
+            IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo")) { Icon(painterResource(Res.drawable.ic_undo), undo) }
+            IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo")) { Icon(painterResource(Res.drawable.ic_redo), redo) }
             TextButton(onClick = app::save, enabled = app.unsaved && !app.busy && !app.writing, modifier = Modifier.testTag("save")) { Text(stringResource(Res.string.save)) }
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("edit-more")) { Icon(Icons.Default.MoreVert, stringResource(Res.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.share)) }, onClick = { menu = false; app.shareDocument() }, enabled = !app.writing, modifier = Modifier.testTag("edit-share"))
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.print)) }, onClick = { menu = false; app.print() }, enabled = !app.writing, modifier = Modifier.testTag("edit-print"))
+                    if (app.canShare) DropdownMenuItem(text = { Text(stringResource(Res.string.share)) }, onClick = { menu = false; app.shareDocument() }, enabled = !app.writing, modifier = Modifier.testTag("edit-share"))
+                    if (app.canPrint) DropdownMenuItem(text = { Text(stringResource(Res.string.print)) }, onClick = { menu = false; app.print() }, enabled = !app.writing, modifier = Modifier.testTag("edit-print"))
                     DropdownMenuItem(text = { Text(stringResource(Res.string.shortcuts)) }, onClick = { menu = false; app.editor.help = true }, modifier = Modifier.testTag("edit-shortcuts"))
                     if (app.fields.isNotEmpty() || app.signatureFields.isNotEmpty()) {
                         DropdownMenuItem(text = { Text(stringResource(Res.string.flatten_form)) }, onClick = { menu = false; app.editor.signing.confirmFlatten = true }, modifier = Modifier.testTag("edit-flatten"))
@@ -477,11 +473,11 @@ fun DraftBar(editor: EditorState, state: ViewerState, modifier: Modifier = Modif
 
 /** The open sheet: at the bottom of a compact or medium window, at the side of an expanded one. */
 @Composable
-fun EditorSheet(app: AppState, editor: EditorState, state: ViewerState, fonts: List<FontFace>, typeface: (FontFace) -> Typeface?, modifier: Modifier = Modifier) {
+fun EditorSheet(app: AppState, editor: EditorState, state: ViewerState, fonts: List<FontFace>, typeface: (FontFace) -> FontFamily?, modifier: Modifier = Modifier) {
     if (editor.sheet == Sheet.NONE) return
     val expanded = expandedWindow
     Surface(
-        if (expanded) modifier.width(360.dp).fillMaxSize() else modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.45f).dp),
+        if (expanded) modifier.width(360.dp).fillMaxSize() else modifier.fillMaxWidth().heightIn(max = (com.pagepatch.windowHeightDp() * 0.45f).dp),
         tonalElevation = 2.dp,
         shadowElevation = 8.dp,
         shape = if (expanded) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
@@ -651,7 +647,7 @@ private fun FindReplace(editor: EditorState, state: ViewerState) {
  * installed families (a sample in the face itself). Faces whose licence forbids embedding are shown disabled.
  */
 @Composable
-private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, fonts: List<FontFace>, typeface: (FontFace) -> Typeface?) {
+private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, fonts: List<FontFace>, typeface: (FontFace) -> FontFamily?) {
     val docFonts = remember(app.pages) { documentFonts(app.pages.orEmpty()) }
     LazyColumn(Modifier.testTag("font-list")) {
         item {
@@ -669,7 +665,7 @@ private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, f
                     val sy = ((r.top - (g.top(run.pageIndex) - state.scrollY)) * k).roundToInt().coerceIn(0, pb.bitmap.height - 1)
                     val sw = (r.width * k).roundToInt().coerceIn(1, min(pb.bitmap.width - sx, (360 * k).roundToInt().coerceAtLeast(1)))
                     val sh = (r.height * k).roundToInt().coerceIn(1, pb.bitmap.height - sy)
-                    val crop = remember(pb, sx, sy, sw, sh) { android.graphics.Bitmap.createBitmap(pb.bitmap.asAndroidBitmap(), sx, sy, sw, sh).asImageBitmap() }
+                    val crop = remember(pb, sx, sy, sw, sh) { com.pagepatch.cropImage(pb.bitmap, sx, sy, sw, sh) }
                     Image(crop, null, Modifier.heightIn(max = 28.dp))
                 } else {
                     Text(SAMPLE, fontFamily = when (f.name) { "Times-Roman" -> FontFamily.Serif; "Courier" -> FontFamily.Monospace; else -> FontFamily.SansSerif })
@@ -685,8 +681,8 @@ private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, f
         }
         items(fonts.distinctBy { it.postscriptName }, key = { "face:" + it.postscriptName }) { face ->
             FontRow(face.postscriptName, editor.fontFamily == face.postscriptName, enabled = face.embeddable, onClick = { editor.pickFont(face.postscriptName, null) }) {
-                val tf by produceState<Typeface?>(null, face) { value = withContext(Dispatchers.IO) { typeface(face) } }
-                Text(SAMPLE, fontFamily = tf?.let { FontFamily(it) } ?: FontFamily.Default, maxLines = 1)
+                val tf by produceState<FontFamily?>(null, face) { value = withContext(Dispatchers.IO) { typeface(face) } }
+                Text(SAMPLE, fontFamily = tf ?: FontFamily.Default, maxLines = 1)
             }
         }
     }

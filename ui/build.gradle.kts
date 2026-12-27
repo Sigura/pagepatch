@@ -29,6 +29,10 @@ kotlin {
             api(libs.compose.material.icons.core)
             api(compose.components.resources)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.core)
+        }
     }
 }
 

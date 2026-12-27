@@ -277,4 +277,14 @@
     <string name="field_missing">%1$s has no glyph for “%2$s”.</string>
     <string name="field_drawn_with">Drawn with %1$s.</string>
     <string name="field_left_out">No installed font has it: the field is drawn without it.</string>
+    <string name="about_version">PagePatch %1$s</string>
+    <string name="licence_ofl">Bundled font, SIL Open Font License 1.1</string>
+    <string name="licence_pdf_lib">MIT. The PDF object model, parser and writer are ported from it.</string>
+    <string name="licence_standard_fonts">MIT. Metrics of the 14 standard PDF fonts.</string>
+    <string name="licence_fontkit">MIT. CFF standard strings and charsets, and glyph names.</string>
+    <string name="licence_pdfjs">Apache 2.0. Page labels, outlines, links and the text layer follow it.</string>
+    <string name="licence_androidx">Apache 2.0. Libraries the app runs on.</string>
+    <string name="licence_skia">BSD 3-Clause. The graphics library that draws the window and the pages.</string>
+    <string name="licence_openjdk">GPL 2 with the Classpath Exception. The Java runtime the app comes with.</string>
+    <string name="print_failed">The pages could not be sent to the printer.</string>
 </resources>

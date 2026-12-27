@@ -4,7 +4,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import com.pagepatch.AppState
+import com.pagepatch.Screen
+import com.pagepatch.core.json.Json
+import com.pagepatch.core.loadPdf
+import com.pagepatch.core.viewer.DocumentText
+import com.pagepatch.document.Mode
 import com.pagepatch.imageFromArgb
+import com.pagepatch.viewer.FindStatus
 import com.pagepatch.viewer.Panel
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertArrayEquals
@@ -24,7 +31,7 @@ class ScreensTest {
     private val root = File(System.getProperty("pagepatch.root") ?: error("pagepatch.root is not set"))
     private val out = File(root, "desktop/build/screens").apply { mkdirs() }
 
-    private class Running(val scene: ImageComposeScene, val app: DesktopApp) {
+    private class Running(val scene: ImageComposeScene, val app: AppState) {
         private var time = 0L
 
         fun frame() = scene.render(time).also { time += 16_000_000L }
@@ -39,13 +46,15 @@ class ScreensTest {
             }
             frame()
         }
+
+        val viewer get() = (app.screen as? Screen.Viewer)?.state
     }
 
-    private fun start(store: RecentStore): Running {
-        var app: DesktopApp? = null
-        val scene = ImageComposeScene(1100, 800, Density(1f)) {
+    private fun start(dir: File, width: Int = 1100): Running {
+        var app: AppState? = null
+        val scene = ImageComposeScene(width, 800, Density(1f)) {
             val scope = rememberCoroutineScope()
-            val a = app ?: DesktopApp(scope, store).also { app = it }
+            val a = app ?: desktopApp(scope, dir).also { app = it }
             DesktopTheme { DesktopContent(a) }
         }
         scene.render(0)
@@ -59,13 +68,12 @@ class ScreensTest {
 
     @Test
     fun theViewerShowsPagesPanelsAndFind() {
-        val store = RecentStore(Files.createTempDirectory("pagepatch-recent").toFile())
-        val r = start(store)
+        val r = start(Files.createTempDirectory("pagepatch-data").toFile())
         r.frame()
         save(r, "1-launcher-empty")
-        r.app.open(File(root, "fixtures/latin-standard14.pdf"))
-        r.until("the first page") { (r.app.screen as? Screen.Viewer)?.state?.bitmaps?.containsKey(0) == true }
-        val v = (r.app.screen as Screen.Viewer).state
+        r.app.open(sourceOf(File(root, "fixtures/latin-standard14.pdf")))
+        r.until("the first page") { r.viewer?.bitmaps?.containsKey(0) == true }
+        val v = r.viewer!!
         save(r, "2-viewer")
 
         v.openPanel(Panel.THUMBNAILS)
@@ -76,8 +84,8 @@ class ScreensTest {
         v.openFind()
         v.updateQuery("fox")
         v.findNext()
-        r.until("a match") { v.findStatus != com.pagepatch.viewer.FindStatus.SEARCHING && v.findStatus != com.pagepatch.viewer.FindStatus.IDLE }
-        assertEquals(com.pagepatch.viewer.FindStatus.FOUND, v.findStatus)
+        r.until("a match") { v.findStatus != FindStatus.SEARCHING && v.findStatus != FindStatus.IDLE }
+        assertEquals(FindStatus.FOUND, v.findStatus)
         save(r, "4-find")
         v.closeFind()
 
@@ -86,30 +94,111 @@ class ScreensTest {
         save(r, "5-night")
 
         r.app.closeViewer()
-        r.until("the thumbnail of the recent file") { r.app.recent.firstOrNull()?.let { r.app.thumbnailOf(it) } != null }
+        r.until("the thumbnail of the recent file") { r.app.recentFiles.firstOrNull()?.let { r.app.thumbnail(it) } != null }
         save(r, "6-launcher-recent")
-        assertEquals(listOf("latin-standard14.pdf"), r.app.recent.map { it.name })
-        assertNotNull(r.app.thumbnailOf(r.app.recent.first()))
+        assertEquals(listOf("latin-standard14.pdf"), r.app.recentFiles.map { it.name })
+        assertNotNull(r.app.thumbnail(r.app.recentFiles.first()))
+        r.scene.close()
+    }
+
+    @Test
+    fun aTextBoxIsAddedInEditModeAndSavedToANewFile() {
+        val r = start(Files.createTempDirectory("pagepatch-data").toFile(), width = 1280)
+        val source = File(root, "fixtures/latin-standard14.pdf")
+        val before = source.readBytes()
+        r.app.open(sourceOf(source))
+        r.until("the first page") { r.viewer?.bitmaps?.containsKey(0) == true }
+        r.app.setMode(Mode.EDIT)
+        r.until("edit mode") { (r.app.screen as? Screen.Viewer)?.mode == Mode.EDIT }
+        r.app.edit(
+            Json.obj(
+                "type" to Json.Str("addTextBox"), "id" to Json.Str("linux-1"), "pageIndex" to Json.Num(0.0),
+                "bbox" to Json.obj("x0" to Json.Num(72.0), "y0" to Json.Num(560.0), "x1" to Json.Num(360.0), "y1" to Json.Num(600.0)),
+                "text" to Json.Str("Added on Linux"), "fontSize" to Json.Num(20.0), "fontFamily" to Json.Str("Helvetica"),
+            ),
+        )
+        r.until("the edited page") { r.app.unsaved && r.viewer?.bitmaps?.get(0)?.stale == false }
+        save(r, "7-edit")
+
+        val target = File(Files.createTempDirectory("pagepatch-out").toFile(), "edited.pdf")
+        r.app.saveAs(target.absolutePath, target.name)
+        r.until("the save") { !r.app.unsaved && target.length() > 0 }
+        val text = DocumentText(loadPdf(target.readBytes()).doc).page(0).text
+        assertTrue(text, text.contains("Added on Linux"))
+        assertTrue("the source is untouched", source.readBytes().contentEquals(before))
+        r.app.release(finishing = true)
+        r.scene.close()
+    }
+
+    @Test
+    fun mergeAndPagesListsTheFilesPages() {
+        val r = start(Files.createTempDirectory("pagepatch-data").toFile(), width = 1280)
+        r.app.openMerge(listOf(sourceOf(File(root, "fixtures/latin-standard14.pdf")), sourceOf(File(root, "fixtures/forms.pdf"))), 0)
+        r.until("Merge & Pages") { (r.app.screen as? Screen.Merge)?.let { m -> m.files.size == 2 } == true }
+        repeat(40) { r.frame(); Thread.sleep(20) }
+        save(r, "8-merge")
+        r.app.release(finishing = true)
         r.scene.close()
     }
 
     @Test
     fun theViewerOpensWhereTheFileWasLeft() {
-        val store = RecentStore(Files.createTempDirectory("pagepatch-recent").toFile())
+        val dir = Files.createTempDirectory("pagepatch-data").toFile()
         val path = File(root, "fixtures/merged-300.pdf")
-        val r = start(store)
-        r.app.open(path)
-        r.until("the viewer") { r.app.screen is Screen.Viewer }
-        val v = (r.app.screen as Screen.Viewer).state
-        r.until("a viewport") { v.viewportWidth > 0 }
-        v.goToPage(41)
+        val r = start(dir)
+        r.app.open(sourceOf(path))
+        r.until("a viewport") { (r.viewer?.viewportWidth ?: 0.0) > 0 }
+        r.viewer!!.goToPage(41)
         r.frame()
         r.app.closeViewer()
-        assertEquals(41, store.find(path.absolutePath)?.lastPage)
-        r.app.open(path)
-        r.until("the viewer again") { (r.app.screen as? Screen.Viewer)?.state?.viewportWidth?.let { it > 0 } == true }
-        assertEquals(41, (r.app.screen as Screen.Viewer).state.currentPage)
+        assertEquals(41, RecentStore(dir).find(path.absolutePath)?.lastPage)
+        r.app.open(sourceOf(path))
+        r.until("the viewer again") { (r.viewer?.viewportWidth ?: 0.0) > 0 }
+        assertEquals(41, r.viewer!!.currentPage)
+        r.app.release(finishing = true)
         r.scene.close()
+    }
+
+    @Test
+    fun droppedOrGivenFilesKeepOnlyPdfsAndAcceptFileUris() {
+        val forms = File(root, "fixtures/forms.pdf")
+        val got = pdfFiles(listOf(forms.toURI().toString(), "/tmp/notes.txt", File(root, "fixtures/latin-standard14.pdf").absolutePath, "/tmp/SCAN.PDF", "file:not a uri"))
+        assertEquals(listOf(forms.absoluteFile, File(root, "fixtures/latin-standard14.pdf").absoluteFile, File("/tmp/SCAN.PDF")), got.map { it.absoluteFile })
+    }
+
+    @Test
+    fun oneDroppedPdfOpensAndSeveralGoToMergeAndPages() {
+        val r = start(Files.createTempDirectory("pagepatch-data").toFile())
+        r.app.receive(pdfFiles(listOf(File(root, "fixtures/forms.pdf").toURI().toString())).map(::sourceOf))
+        r.until("the viewer") { r.viewer != null }
+        r.app.closeViewer()
+        r.app.receive(pdfFiles(listOf("fixtures/forms.pdf", "fixtures/latin-standard14.pdf").map { File(root, it).absolutePath }).map(::sourceOf))
+        r.until("Merge & Pages") { (r.app.screen as? Screen.Merge)?.let { m -> m.files.size == 2 } == true }
+        r.app.release(finishing = true)
+        r.scene.close()
+    }
+
+    @Test
+    fun theLicencesListTheBundledFontsAndTheCodeWithTheirTexts() = kotlinx.coroutines.runBlocking {
+        val fonts = DesktopFonts(Files.createTempDirectory("pagepatch-fonts").toFile())
+        val list = com.pagepatch.launcher.notices(fonts, emptyList())
+        val names = list.map { it.name }
+        assertTrue(names.toString(), "Arimo" in names && "IBM Plex Sans" in names && "pdf-lib 1.17.1" in names)
+        assertEquals(fonts.bundled().map { it.family }.distinct().size + 4, list.size)
+        assertTrue(list.first { it.name == "Arimo" }.read().contains("The Arimo Project Authors"))
+        assertTrue(list.first { it.name == "pdf-lib 1.17.1" }.read().contains("MIT"))
+        assertTrue(com.pagepatch.launcher.resourceText("licence_skia.txt")().contains("Google Inc."))
+    }
+
+    @Test
+    fun anAddedFontIsKeptAndRanksFirst() {
+        val dir = Files.createTempDirectory("pagepatch-fonts").toFile()
+        val bytes = File(root, "fonts/lora").listFiles()!!.first { it.extension == "ttf" }.readBytes()
+        val added = DesktopFonts(dir).add("My Lora.ttf", bytes)
+        assertTrue(added.isNotEmpty())
+        val again = DesktopFonts(dir).list()
+        assertEquals("local", again.first().source)
+        assertEquals(added.first().family, again.first().family)
     }
 
     @Test

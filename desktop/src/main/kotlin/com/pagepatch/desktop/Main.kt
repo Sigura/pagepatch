@@ -1,207 +1,92 @@
 package com.pagepatch.desktop
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.pagepatch.UiText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.DragData
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.CompositionLocalProvider
+import com.pagepatch.App
+import com.pagepatch.LocalLicencesDialog
+import com.pagepatch.launcher.LicencesDialog
+import com.pagepatch.launcher.Notice
+import com.pagepatch.launcher.notices
+import com.pagepatch.launcher.resourceText
+import com.pagepatch.ui.res.*
+import com.pagepatch.DropHint
+import com.pagepatch.AppState
+import com.pagepatch.Screen
+import com.pagepatch.Source
+import com.pagepatch.core.fonts.FontFace
 import com.pagepatch.document.DocumentOpener
-import com.pagepatch.document.OpenResult
-import com.pagepatch.launcher.DamagedScreen
-import com.pagepatch.launcher.LauncherScreen
-import com.pagepatch.launcher.OpeningScreen
-import com.pagepatch.launcher.PasswordDialog
-import com.pagepatch.recent.RecentFile
-import com.pagepatch.ui.res.Res
-import com.pagepatch.ui.res.error_unreadable
-import com.pagepatch.viewer.FindBar
-import com.pagepatch.viewer.Pages
-import com.pagepatch.viewer.Panel
-import com.pagepatch.viewer.ScrollHandle
-import com.pagepatch.viewer.SelectionBar
-import com.pagepatch.viewer.SelectionHandles
-import com.pagepatch.viewer.SidePanel
-import com.pagepatch.viewer.ViewerDialogs
-import com.pagepatch.viewer.ViewerState
-import com.pagepatch.viewer.ViewerTopBar
-import com.pagepatch.viewer.handleKey
-import com.pagepatch.viewer.wideWindow
-import com.pagepatch.editor.expandedWindow
+import com.pagepatch.document.UriAccess
+import com.pagepatch.document.Workspaces
+import com.pagepatch.editor.SignatureStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
-import androidx.compose.ui.graphics.asSkiaBitmap
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
-import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 
-sealed interface Screen {
-    data object Launcher : Screen
-    class Opening(val name: String) : Screen
-    class Password(val file: File, val wrong: Boolean) : Screen
-    class Damaged(val name: String, val reason: UiText) : Screen
-    class Viewer(val file: File, val state: ViewerState) : Screen
+/** Files on disk: a "URI" here is the file's absolute path. */
+object LocalFiles : UriAccess {
+    override fun size(uri: String): Long? = File(uri).takeIf { it.isFile }?.length()
+    override fun openInput(uri: String): InputStream = File(uri).inputStream()
+    override fun openOutput(uri: String): OutputStream = File(uri).outputStream()
 }
 
-/**
- * The desktop app: the launcher's recent files, then one document in the viewer. Core reads on one thread and the
- * renderer draws on another, as on Android; results come back to `scope`, the window's.
- */
-class DesktopApp(private val scope: CoroutineScope, private val store: RecentStore) {
-    private val core = Executors.newSingleThreadExecutor { Thread(it, "pagepatch-core").apply { isDaemon = true } }.asCoroutineDispatcher()
-    private val render = Executors.newSingleThreadExecutor { Thread(it, "pagepatch-render").apply { isDaemon = true } }.asCoroutineDispatcher()
-    private val opener = DocumentOpener(Files.createTempDirectory("pagepatch").toFile().apply { deleteOnExit() }, ::SkiaPageRenderer, InProcessGuard)
+/** A source for a file on disk. */
+fun sourceOf(file: File) = Source(file.absolutePath, file.name)
 
-    var screen by mutableStateOf<Screen>(Screen.Launcher)
-        private set
-    var recent by mutableStateOf(store.list())
-        private set
-    private var opening: Job? = null
-
-    fun open(file: File, password: String? = null) {
-        closeViewer()
-        screen = Screen.Opening(file.name)
-        opening = scope.launch {
-            val bytes = try {
-                withContext(Dispatchers.IO) { file.readBytes() }
-            } catch (e: IOException) {
-                screen = Screen.Damaged(file.name, UiText.of(e.message, Res.string.error_unreadable))
-                return@launch
-            }
-            // A file core can't read opens as the renderer shows it, view only, as on Android.
-            val result = withContext(core) { opener.open(file.name, bytes, password, viewOnly = true) }
-            screen = when (result) {
-                OpenResult.NeedsPassword -> Screen.Password(file, wrong = false)
-                OpenResult.WrongPassword -> Screen.Password(file, wrong = true)
-                is OpenResult.Damaged -> Screen.Damaged(file.name, result.reason)
-                is OpenResult.CrashedBefore -> Screen.Damaged(file.name, UiText.raw(""))
-                is OpenResult.Opened -> {
-                    val doc = result.document
-                    val path = file.absolutePath
-                    println("pagepatch: ${file.name} has ${doc.pageCount} pages")
-                    val last = store.find(path)
-                    store.opened(path, file.name, System.currentTimeMillis(), doc.pageCount)
-                    recent = store.list()
-                    saveThumbnail(path, doc)
-                    val v = ViewerState(doc, scope, core, render, last?.lastPage ?: 0, last?.zoom ?: 1.0, last?.bookmarks.orEmpty()) { store.setBookmarks(path, it) }
-                    doc.viewOnly?.let { v.say(it) }
-                    Screen.Viewer(file, v)
-                }
-            }
-        }
-    }
-
-    /** Page 1 for the recent list, drawn on the render thread and kept as a PNG. */
-    private fun saveThumbnail(path: String, doc: com.pagepatch.document.ViewerDocument) {
-        scope.launch {
-            val png = withContext(render) {
-                val g = doc.geometry.firstOrNull()
-                if (g == null || doc.isClosed || g.width <= 0.0) return@withContext null
-                val h = (THUMB_WIDTH * g.height / g.width).roundToInt().coerceIn(1, 4 * THUMB_WIDTH)
-                com.pagepatch.render.renderOrNull("The recent-files thumbnail") {
-                    val page = doc.renderer.render(0, THUMB_WIDTH, h).asSkiaBitmap()
-                    Image.makeFromBitmap(page).encodeToData(EncodedImageFormat.PNG)?.bytes
-                }
-            } ?: return@launch
-            withContext(Dispatchers.IO) { store.saveThumbnail(path, png) }
-            recent = store.list()
-        }
-    }
-
-    fun submitPassword(password: String) {
-        val s = screen as? Screen.Password ?: return
-        open(s.file, password)
-    }
-
-    fun cancelOpening() {
-        opening?.cancel()
-        screen = Screen.Launcher
-    }
-
-    /** Back to the launcher; the page and zoom are kept for the next time the file opens. */
-    fun closeViewer() {
-        opening?.cancel()
-        val s = screen as? Screen.Viewer
-        if (s != null) {
-            store.savePosition(s.file.absolutePath, s.state.position, s.state.zoom)
-            s.state.close()
-            recent = store.list()
-        }
-        screen = Screen.Launcher
-    }
-
-    fun thumbnailOf(entry: RecentFile): File? = store.thumbnail(entry.uri)
-
-    fun remove(entry: RecentFile) {
-        store.remove(entry.uri)
-        recent = store.list()
-    }
-
-    fun clearRecent() {
-        store.clear()
-        recent = store.list()
-    }
-
-    private companion object {
-        const val THUMB_WIDTH = 192
-    }
-}
-
-/** The system's file dialog for one PDF; null when it is cancelled. */
-private fun pickPdf(): File? {
+/** The system's file dialog for files to open with one of `extensions`; empty when it is cancelled. */
+private fun pickFiles(multiple: Boolean, vararg extensions: String): List<File> {
     val dialog = FileDialog(null as Frame?, "PagePatch", FileDialog.LOAD)
-    dialog.setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
+    dialog.isMultipleMode = multiple
+    dialog.setFilenameFilter { _, name -> extensions.any { name.endsWith(".$it", ignoreCase = true) } }
+    dialog.isVisible = true
+    return dialog.files.orEmpty().toList()
+}
+
+/** The system's file dialog for where to write `suggested`; null when it is cancelled. */
+private fun pickTarget(suggested: String): File? {
+    val dialog = FileDialog(null as Frame?, "PagePatch", FileDialog.SAVE)
+    dialog.file = suggested
     dialog.isVisible = true
     val name = dialog.file ?: return null
     return File(dialog.directory, name)
@@ -211,7 +96,7 @@ private fun pickPdf(): File? {
 private fun openUrl(url: String) {
     try {
         java.awt.Desktop.getDesktop().browse(java.net.URI(url))
-    } catch (e: IOException) {
+    } catch (e: java.io.IOException) {
         // No browser: nothing opens, as on Android.
         com.pagepatch.logWarning("Can't open $url", e)
     } catch (e: UnsupportedOperationException) {
@@ -221,97 +106,184 @@ private fun openUrl(url: String) {
     }
 }
 
-@Composable
-private fun DesktopViewer(state: ViewerState, onClose: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    val onCopy: (String) -> Unit = { clipboard.setText(AnnotatedString(it)) }
-    val focus = remember { FocusRequester() }
-    val snackbar = remember { SnackbarHostState() }
-    val wide = expandedWindow
-    LaunchedEffect(wide) { if (!wide) state.showTwoPages(false) }
-    val messageText = state.message?.let { stringResource(it) }
-    LaunchedEffect(messageText) {
-        if (messageText != null) {
-            snackbar.showSnackbar(messageText)
-            state.dismissMessage()
-        }
-    }
-    var focused by remember { mutableStateOf(true) }
-    LaunchedEffect(focused) { if (!focused) focus.requestFocus() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    var barsHeight by remember { mutableStateOf(0) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(if (state.night) Color(0xFF202020) else Color(0xFFE0E0E0))
-            .onFocusChanged { focused = it.hasFocus }
-            .focusRequester(focus)
-            .focusable()
-            .semantics { contentDescription = state.document.name }
-            .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && handleKey(state, e.key, e.isCtrlPressed, e.isShiftPressed, onCopy) {} },
-    ) {
-        Row(Modifier.fillMaxSize()) {
-            if (wideWindow && state.panel != Panel.NONE) SidePanel(state, Modifier.width(320.dp).fillMaxHeight())
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                Pages(state, null)
-                SelectionHandles(state)
-                ScrollHandle(state, if (state.showBars) barsHeight else 0, Modifier.align(Alignment.CenterEnd))
+/** A font file as a Compose family, for the font picker's samples. */
+private fun familyOf(face: FontFace): FontFamily? = File(face.file).takeIf { it.isFile }?.let { FontFamily(Font(it)) }
+
+/** `$XDG_DATA_HOME/pagepatch`, by default `~/.local/share/pagepatch`: the recent list, workspaces, signatures and added fonts. */
+fun dataDir(): File {
+    // The tests keep their data in the build folder.
+    System.getProperty("pagepatch.data")?.let { return File(it) }
+    val data = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.local/share")
+    return File(data, "pagepatch")
+}
+
+/**
+ * The app's state as on Android, with the desktop's files, dialogs and renderer. Core reads on one thread and the
+ * renderer draws on another; results come back to `scope`, the window's.
+ */
+fun desktopApp(scope: CoroutineScope, dir: File): AppState {
+    val core = Executors.newSingleThreadExecutor { Thread(it, "pagepatch-core").apply { isDaemon = true } }.asCoroutineDispatcher()
+    val render = Executors.newSingleThreadExecutor { Thread(it, "pagepatch-render").apply { isDaemon = true } }.asCoroutineDispatcher()
+    lateinit var app: AppState
+    app = AppState(
+        recent = RecentStore(dir),
+        opener = DocumentOpener(Files.createTempDirectory("pagepatch").toFile().apply { deleteOnExit() }, ::SkiaPageRenderer, InProcessGuard),
+        files = LocalFiles,
+        workspaces = Workspaces(File(dir, "workspaces")),
+        fonts = desktopFonts,
+        typeface = ::familyOf,
+        scope = scope,
+        io = Dispatchers.IO,
+        core = core,
+        render = render,
+        requestSaveAs = { name -> pickTarget(name).let { app.saveAs(it?.absolutePath, it?.name) } },
+        requestExport = { name, _ -> pickTarget(name).let { app.exportTo(it?.absolutePath, it?.name) } },
+        imageDecoder = SkiaImageDecoder,
+        signatureStore = SignatureStore(File(dir, "signatures")),
+        requestPrint = { _, job ->
+            printPdf(job) { scope.launch { (app.screen as? Screen.Viewer)?.state?.say(Res.string.print_failed) } }
+        },
+        requestFontFile = {
+            pickFiles(false, "ttf", "otf", "ttc", "otc").firstOrNull()?.let { file -> app.fontFilePicked(file.name, file.readBytes()) }
+        },
+        addFont = desktopFonts::add,
+        requestSignatureImage = {
+            pickFiles(false, "png", "gif", "jpg", "jpeg").firstOrNull()?.let { file ->
+                val format = when (file.extension.lowercase()) {
+                    "png" -> "png"
+                    "gif" -> "gif"
+                    else -> "jpeg"
+                }
+                app.signatureImagePicked(file.readBytes(), format)
             }
-        }
-        Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).onSizeChanged { barsHeight = it.height }) {
-            if (state.showBars) ViewerTopBar(state, onClose, unsaved = false, writing = false, onSave = {}, onShare = null, onPrint = null, onEdit = null, onSharePage = null)
-            if (state.findOpen) FindBar(state)
-        }
-        if (state.selection != null) SelectionBar(state, onCopy, Modifier.align(Alignment.BottomCenter))
-        if (!wideWindow && state.panel != Panel.NONE) SidePanel(state, Modifier.fillMaxSize())
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-    }
-    ViewerDialogs(state, onCopy, ::openUrl)
+        },
+    )
+    return app
 }
 
+/** The bundled Java runtime's licence, from the runtime's own legal/ folder; null when it has none. */
+private fun javaRuntimeLicence(): String? {
+    val dir = File(System.getProperty("java.home"), "legal/java.base")
+    val parts = listOf("LICENSE", "ASSEMBLY_EXCEPTION", "ADDITIONAL_LICENSE_INFO").map { File(dir, it) }.filter { it.isFile }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { it.readText() }
+}
+
+/** The shared licence screen with the Linux app's own parts: Compose and Kotlin, Skia, the Java runtime. */
 @Composable
-fun DesktopContent(app: DesktopApp) {
-    when (val s = app.screen) {
-        Screen.Launcher -> LauncherScreen(
-            app.recent,
-            onOpenPicker = { pickPdf()?.let(app::open) },
-            onOpenRecent = { app.open(File(it.uri)) },
-            onRemove = app::remove,
-            thumbnail = { app.thumbnailOf(it) },
-            onMerge = null,
-            onClearRecent = app::clearRecent,
-        )
-        is Screen.Opening -> OpeningScreen(s.name, null, app::cancelOpening)
-        is Screen.Password -> PasswordDialog(s.file.name, s.wrong, app::submitPassword, app::closeViewer)
-        is Screen.Damaged -> DamagedScreen(s.name, s.reason.text(), app::closeViewer)
-        is Screen.Viewer -> DesktopViewer(s.state, app::closeViewer)
-    }
+private fun DesktopLicences(onClose: () -> Unit) {
+    val version = System.getProperty("jpackage.app-version") ?: "dev"
+    LicencesDialog(version, {
+        val runtime = javaRuntimeLicence()
+        notices(desktopFonts, listOfNotNull(
+            Notice("Compose Multiplatform, Skiko, Kotlin, kotlinx.coroutines", Res.string.licence_androidx, resourceText("licence_apache_2_0.txt")),
+            Notice("Skia, Google", Res.string.licence_skia, resourceText("licence_skia.txt")),
+            runtime?.let { text -> Notice("OpenJDK ${System.getProperty("java.version")}", Res.string.licence_openjdk) { text } },
+        ))
+    }, onClose)
 }
 
-/** Light or dark as the desktop is. */
+/** Light or dark as the desktop is, with the licence screen. */
 @Composable
 fun DesktopTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-        Surface(content = content)
+        CompositionLocalProvider(LocalLicencesDialog provides { onClose -> DesktopLicences(onClose) }) {
+            Surface(content = content)
+        }
+    }
+}
+
+/**
+ * The PDFs among dropped, pasted or command-line files, as paths or `file:` URIs (what a file manager hands over).
+ * Other files are left out, as on Android.
+ */
+fun pdfFiles(items: List<String>): List<File> = items.mapNotNull { item ->
+    val file = if (item.startsWith("file:")) {
+        try {
+            File(java.net.URI(item))
+        } catch (e: IllegalArgumentException) {
+            return@mapNotNull null
+        } catch (e: java.net.URISyntaxException) {
+            return@mapNotNull null
+        }
+    } else File(item)
+    file.takeIf { it.extension.equals("pdf", ignoreCase = true) }
+}
+
+/** Ctrl+V with files copied in a file manager; false when the clipboard holds no PDF, so text fields get the paste. */
+private fun pasteFiles(app: AppState): Boolean {
+    val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+    val files = try {
+        if (!clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.javaFileListFlavor)) return false
+        (clipboard.getData(java.awt.datatransfer.DataFlavor.javaFileListFlavor) as List<*>).filterIsInstance<File>()
+    } catch (e: java.awt.datatransfer.UnsupportedFlavorException) {
+        return false
+    } catch (e: java.io.IOException) {
+        com.pagepatch.logWarning("Can't read the clipboard", e)
+        return false
+    } catch (e: IllegalStateException) {
+        // Another app holds the clipboard right now.
+        return false
+    }
+    val pdfs = pdfFiles(files.map { it.absolutePath })
+    if (pdfs.isEmpty()) return false
+    app.receive(pdfs.map(::sourceOf))
+    return true
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun DesktopContent(app: AppState) {
+    val clipboard = LocalClipboardManager.current
+    var dropping by remember { mutableStateOf(false) }
+    val drop = remember {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) { dropping = true }
+            override fun onExited(event: DragAndDropEvent) { dropping = false }
+            override fun onEnded(event: DragAndDropEvent) { dropping = false }
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                dropping = false
+                val files = (event.dragData() as? DragData.FilesList)?.readFiles().orEmpty()
+                val pdfs = pdfFiles(files)
+                if (pdfs.isEmpty()) return false
+                app.receive(pdfs.map(::sourceOf))
+                return true
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop)
+            .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.V && pasteFiles(app) },
+    ) {
+        App(
+            app,
+            onOpenPicker = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
+            onOpenUrl = ::openUrl,
+            onCopy = { clipboard.setText(AnnotatedString(it)) },
+            onMergePicker = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
+            onAddToMerge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.addToMerge(files.map(::sourceOf)) } },
+        )
+        if (dropping) DropHint()
     }
 }
 
 fun main(args: Array<String>) {
-    val first = args.firstOrNull()?.let { File(it) }
+    // A file manager's "Open with" passes one or more files; several open in Merge & Pages, as on Android.
+    val given = pdfFiles(args.toList())
     application {
         val scope = rememberCoroutineScope()
-        val app = remember { DesktopApp(scope, RecentStore(RecentStore.defaultDir())) }
-        LaunchedEffect(Unit) { first?.let(app::open) }
-        val title = (app.screen as? Screen.Viewer)?.file?.name?.let { "$it — PagePatch" } ?: "PagePatch"
+        val app = remember { desktopApp(scope, dataDir()) }
+        LaunchedEffect(Unit) { if (given.isNotEmpty()) app.receive(given.map(::sourceOf)) }
+        val title = (app.screen as? Screen.Viewer)?.state?.document?.name?.let { "$it — PagePatch" } ?: "PagePatch"
         Window(
-            onCloseRequest = { app.closeViewer(); exitApplication() },
+            onCloseRequest = { app.release(finishing = true); exitApplication() },
             state = rememberWindowState(width = 1100.dp, height = 800.dp),
             title = title,
             onPreviewKeyEvent = { e ->
                 // Ctrl+O opens a file from any screen; Ctrl+W closes the one shown.
                 when {
                     e.type != KeyEventType.KeyDown || !e.isCtrlPressed -> false
-                    e.key == Key.O -> { pickPdf()?.let(app::open); true }
+                    e.key == Key.O -> { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) }; true }
                     e.key == Key.W && app.screen is Screen.Viewer -> { app.closeViewer(); true }
                     else -> false
                 }

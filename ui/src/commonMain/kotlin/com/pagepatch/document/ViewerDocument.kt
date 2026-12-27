@@ -76,6 +76,8 @@ interface RenderGuard {
     fun key(bytes: ByteArray): String
     fun isCrashed(key: String): Boolean
     fun <T> guard(key: String, block: () -> T): T
+    /** "Try again": the file is rendered again. Disk I/O: off the main thread. */
+    fun forget(key: String)
 }
 
 /** Each call of [inner] runs inside the guard for the file [key] names. */
@@ -97,6 +99,9 @@ class DocumentOpener(
     private val rendererFactory: (File) -> PageRenderer,
     private val guard: RenderGuard,
 ) {
+    /** Takes a file that crashed the renderer off the guard's list (see [RenderGuard.forget]). */
+    fun forget(key: String) = guard.forget(key)
+
     /** `viewOnly`: a file core can't read, or whose pages it counts otherwise, opens as the renderer shows it. */
     fun open(name: String, bytes: ByteArray, password: String?, viewOnly: Boolean = false): OpenResult {
         val loaded = try {

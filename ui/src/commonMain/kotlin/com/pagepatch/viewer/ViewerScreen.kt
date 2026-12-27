@@ -1,7 +1,5 @@
 package com.pagepatch.viewer
 
-import android.app.Activity
-import android.graphics.Typeface
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Edit
 import com.pagepatch.AppState
@@ -16,8 +14,6 @@ import com.pagepatch.editor.TableOverlay
 import com.pagepatch.editor.EditorState
 import com.pagepatch.editor.editGestures
 import com.pagepatch.editor.expandedWindow
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -114,10 +110,8 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.drawText
@@ -130,9 +124,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.pagepatch.ui.res.*
 import com.pagepatch.core.viewer.OutlineItem
 import com.pagepatch.core.viewer.Quad
@@ -150,11 +141,12 @@ fun ViewerScreen(
     onCopy: (String) -> Unit,
     unsaved: Boolean = false,
     onSave: () -> Unit = {},
-    onShare: () -> Unit = {},
+    /** Share, Share page and Print are left out where they are null. */
+    onShare: (() -> Unit)? = {},
     /** The page on screen as a picture to the share sheet. */
-    onSharePage: () -> Unit = {},
+    onSharePage: (() -> Unit)? = {},
     /** The system print dialog for the document as Save would write it (Ctrl+P). */
-    onPrint: () -> Unit = {},
+    onPrint: (() -> Unit)? = {},
     /** Opens edit mode; null where the document can't be edited. */
     onEdit: (() -> Unit)? = null,
     /** Edit mode: the app state with the ops, the editor, the installed fonts, and the way back to viewing. */
@@ -170,12 +162,6 @@ fun ViewerScreen(
     // Two columns are for wide windows: a window made narrower goes back to one.
     val wide = com.pagepatch.editor.expandedWindow
     LaunchedEffect(wide) { if (!wide) state.showTwoPages(false) }
-    // Reading a page takes longer than the screen timeout.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
-    }
     val savedText = savedName?.let { stringResource(Res.string.saved_as, it) }
     LaunchedEffect(savedText) {
         if (savedText != null) {
@@ -194,7 +180,7 @@ fun ViewerScreen(
     var focused by remember { mutableStateOf(true) }
     LaunchedEffect(focused) { if (!focused) focus.requestFocus() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    ImmersiveBars(state)
+    com.pagepatch.ReadingWindow(state)
     var barsHeight by remember { mutableStateOf(0) }
 
     Box(
@@ -209,7 +195,7 @@ fun ViewerScreen(
                 e.type == KeyEventType.KeyDown &&
                     (
                         edit?.editor?.press(e.key, e.isCtrlPressed, e.isShiftPressed, state, e.utf16CodePoint) == true ||
-                            (edit?.editor?.typing != true || e.isCtrlPressed) && handleKey(state, e.key, e.isCtrlPressed, e.isShiftPressed, onCopy, onPrint)
+                            (edit?.editor?.typing != true || e.isCtrlPressed) && handleKey(state, e.key, e.isCtrlPressed, e.isShiftPressed, onCopy) { onPrint?.invoke() }
                         )
             },
     ) {
@@ -275,43 +261,8 @@ fun ViewerScreen(
     ViewerDialogs(state, onCopy, onOpenUrl)
 }
 
-private tailrec fun Context.activity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.activity()
-    else -> null
-}
-
-/**
- * Immersive reading: the system bars follow the app bars. With the default behaviour an edge swipe shows the
- * system bars for good (a transient swipe would leave the insets unchanged, so the app could not tell), and the
- * app bars then come back with them and hide again after BARS_AUTO_HIDE_MS.
- */
-@Composable
-private fun ImmersiveBars(state: ViewerState) {
-    val show = state.showBars
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val insets = WindowInsets.systemBars
-    val dir = LocalLayoutDirection.current
-    val visible = insets.getTop(density) > 0 || insets.getBottom(density) > 0 || insets.getLeft(density, dir) > 0 || insets.getRight(density, dir) > 0
-    LaunchedEffect(visible) { if (visible && !state.showBars) state.systemBarsRevealed() }
-    LaunchedEffect(state.barsRevealed) {
-        if (state.barsRevealed) {
-            delay(BARS_AUTO_HIDE_MS)
-            state.autoHideBars()
-        }
-    }
-    val window = view.context.activity()?.window ?: return
-    val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
-    LaunchedEffect(show) {
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-        if (show) controller.show(WindowInsetsCompat.Type.systemBars()) else controller.hide(WindowInsetsCompat.Type.systemBars())
-    }
-    DisposableEffect(controller) { onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) } }
-}
-
 const val BARS_AUTO_HIDE_MS = 3000L
 
 /** What the viewer needs for edit mode. */
-class EditMode(val app: AppState, val editor: EditorState, val fonts: List<FontFace>, val typeface: (FontFace) -> Typeface?, val onDone: () -> Unit)
+class EditMode(val app: AppState, val editor: EditorState, val fonts: List<FontFace>, val typeface: (FontFace) -> androidx.compose.ui.text.font.FontFamily?, val onDone: () -> Unit)
 

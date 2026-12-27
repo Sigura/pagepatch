@@ -26,15 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.core.content.FileProvider
 import android.view.DragEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.mimeTypes
@@ -45,8 +41,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.stringResource
 import com.pagepatch.document.isPdf
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.Incoming
@@ -167,7 +161,7 @@ class MainActivity : ComponentActivity() {
             files = ContentUris(),
             workspaces = Workspaces(File(filesDir, "workspaces")),
             fonts = fonts,
-            typeface = fonts::typeface,
+            typeface = { face -> fonts.typeface(face)?.let { androidx.compose.ui.text.font.FontFamily(it) } },
             scope = scope,
             io = Dispatchers.IO,
             core = coreThread.asCoroutineDispatcher(),
@@ -177,7 +171,10 @@ class MainActivity : ComponentActivity() {
             share = ::shareFile,
             shareDir = File(cacheDir, "share"),
             imageDecoder = com.pagepatch.render.BitmapImageDecoder,
-            requestPrint = { name, adapter -> getSystemService(android.print.PrintManager::class.java)?.print(name, adapter, null) },
+            requestPrint = { name, job ->
+                val adapter = com.pagepatch.print.PdfPrintAdapter(job.name, job.bytes, job.pageCount, scope, coreThread.asCoroutineDispatcher(), Dispatchers.IO)
+                getSystemService(android.print.PrintManager::class.java)?.print(name, adapter, null)
+            },
             signatureStore = com.pagepatch.editor.SignatureStore(File(filesDir, "signatures")),
             requestSignatureImage = { signaturePicker.launch(arrayOf("image/png", "image/gif", "image/jpeg")) },
             // Providers label fonts inconsistently, often as octet-stream; the file itself is checked when it's added.
@@ -211,11 +208,7 @@ class MainActivity : ComponentActivity() {
                         onMergePicker = { addingToMerge = false; mergePicker.launch(arrayOf("application/pdf")) },
                         onAddToMerge = { addingToMerge = true; mergePicker.launch(arrayOf("application/pdf")) },
                     )
-                    if (dropping) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).testTag("drop-target"), contentAlignment = Alignment.Center) {
-                            Text(stringResource(Res.string.drop_to_open), style = MaterialTheme.typography.titleLarge)
-                        }
-                    }
+                    if (dropping) DropHint()
                 }
             }
         }
@@ -392,7 +385,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Light or dark as the system is, in the wallpaper's colours on Android 12 and later. */
+/** Light or dark as the system is, in the wallpaper's colours on Android 12 and later; with the licence screen. */
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
@@ -403,5 +396,24 @@ fun AppTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalLicencesDialog provides { onClose -> AndroidLicences(onClose) }, content = content)
+    }
+}
+
+/** The shared licence screen with the app's version, the bundled fonts from the assets and AndroidX. */
+@Composable
+private fun AndroidLicences(onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version = androidx.compose.runtime.remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val fonts = androidx.compose.runtime.remember { AppFonts(context.assets, File(context.filesDir, "fonts"), File(context.filesDir, "font-index.json"), 0) }
+    com.pagepatch.launcher.LicencesDialog(version, {
+        com.pagepatch.launcher.notices(fonts, listOf(
+            com.pagepatch.launcher.Notice(
+                "AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines",
+                Res.string.licence_androidx,
+                com.pagepatch.launcher.resourceText("licence_apache_2_0.txt"),
+            ),
+        ))
+    }, onClose)
 }

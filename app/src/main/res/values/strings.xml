@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">PagePatch</string>
     <string name="shortcut_open_file">Open file</string>
-    <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="share">Share</string>
     <string name="share_with">Share with</string>
@@ -15,14 +14,6 @@
     <string name="crash_copy">Copy report</string>
     <string name="crash_copied">Copied</string>
     <string name="crash_no_details">No crash details were saved.</string>
-    <string name="about_licences">About and licences</string>
-    <string name="about_version">PagePatch %1$s</string>
-    <string name="licence_ofl">Bundled font, SIL Open Font License 1.1</string>
-    <string name="licence_pdf_lib">MIT. The PDF object model, parser and writer are ported from it.</string>
-    <string name="licence_standard_fonts">MIT. Metrics of the 14 standard PDF fonts.</string>
-    <string name="licence_fontkit">MIT. CFF standard strings and charsets, and glyph names.</string>
-    <string name="licence_pdfjs">Apache 2.0. Page labels, outlines, links and the text layer follow it.</string>
-    <string name="licence_androidx">Apache 2.0. Libraries the app runs on.</string>
     <string name="no_app_for_link">No app can open this link.</string>
     <string name="copied">Copied</string>
 </resources>
