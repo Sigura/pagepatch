@@ -11,6 +11,8 @@ echo "== Core unit tests"
 ./gradlew :core:test
 echo "== App unit tests (Robolectric)"
 ./gradlew :app:testDebugUnitTest
+echo "== Desktop rendering tests"
+./gradlew :desktop:test
 echo "== Debug APK"
 ./gradlew :app:assembleDebug
 echo "== All checks passed"

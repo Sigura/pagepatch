@@ -5,7 +5,7 @@ import java.io.ByteArrayOutputStream
 /**
  * @pdf-lib/fontkit 1.1.1's TTFSubset: glyph 0 first, then glyphs in the order they are included; composite
  * glyphs pull their components in while encoding. The program keeps head, hhea, loca, maxp, cvt, prep, glyf,
- * hmtx and fpgm, in that order, with zero checksums, as that subsetter writes it.
+ * hmtx and fpgm, in that order, with zero checksums, as that subsetter writes it. Glyphs are padded to an even length.
  */
 class TtfSubset(private val font: SfntFont) {
     val glyphs = ArrayList<Int>()
@@ -34,6 +34,9 @@ class TtfSubset(private val font: SfntFont) {
                     buffer[pos + 1] = id.toByte()
                 }
             }
+            // fontkit leaves odd lengths, and a short loca then stores the next glyph's start a byte low. Unlike
+            // fontkit, pad to an even length so every viewer finds the glyph.
+            if (buffer.size % 2 != 0) buffer = buffer.copyOf(buffer.size + 1)
             glyf.add(buffer)
             offsets.add(offset)
             metrics.add(font.advanceWidth(gid) to font.leftBearing(gid))

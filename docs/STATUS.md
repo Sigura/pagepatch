@@ -273,6 +273,21 @@ Seven items, in order, each with tests, `scripts/check.sh` and a note here. Also
 
 Verify on a device: the shortcuts on a long press of the app icon, the haptic tick, the screen staying on, and the share sheet with the PNG.
 
+### Linux .deb, first step (owner, 2026-12-26), done
+
+`desktop`: a Compose Multiplatform 1.8.2 module (the owner approved `org.jetbrains.compose` and its `compose.desktop.currentOs` and `compose.material3`) that uses `core` and builds a .deb with `scripts/build-deb.sh` (copied unchanged from ~/media_viewer). One window: the file from the first argument, read with `loadPdf` and `analyzeDocument` on `Dispatchers.Default`, its page count and page 1's text boxes as text. Parsing and analysis use no `FontSource` or `ImageDecoder`, so the module has neither yet. No page rendering. The app module is unchanged.
+- Checks (2026-12-26): `scripts/check.sh` passes. `xvfb-run -a ./gradlew :desktop:run --args="fixtures/latin-standard14.pdf"` prints "has 2 pages" (golden: 2). `scripts/build-deb.sh --variant release --smoke-test` builds `release/pagepatch_0.1.0-1_amd64.deb` (35 MB, 109 MB installed), and the packaged release app reads latin-standard14, forms and cyrillic-subset with the golden page counts, so ProGuard needs no rules yet. Skiko logs "Cannot create Linux GL context" under Xvfb and falls back to software drawing.
+- The container needs the full `openjdk-17-jdk` (the headless JDK has no `libawt_xawt.so`, and jpackage would bundle that runtime), plus `fakeroot`, and `xvfb` for the run without a display.
+- The package's Maintainer is "Artur <adudnik@gmail.com>" (`vendor` and `debMaintainer`, owner, 2026-12-27; checked with `dpkg-deb -f`).
+
+### Linux .deb, page rendering (2026-12-27)
+
+- `core/.../render/`: `PageDrawer` turns a page into drawing commands (paths, glyph outlines, images, colours) through `FontSource` and `ImageDecoder`, with `checkCancel`. `desktop` draws them with Skia (`SkiaPainter`), takes fonts from the bundled `fonts/` set (`DesktopFonts`) and decodes JPEG with ImageIO (`JpegDecoder`). The window shows every page in a scrolling column at the window width, drawn on one background thread.
+- `RenderTest` (`./gradlew :desktop:test`, run by `scripts/check.sh`): every fixture's first 3 pages draw (27 fixtures), all 79 text boxes of core's models have ink under them, and the 6 scans differ from pdf.js's `golden/renders` by 1.06 to 5.49 per channel (0–255). `scripts/check.sh` passes.
+- `forms.pdf`'s embedded NotoSans subset (written by the reference through pdf-lib and fontkit) has a short loca whose odd glyph starts are rounded down a byte, so glyphs 2 to 4 failed with "Offset is outside the bounds of the DataView". `SfntFont` now reads a glyph from the next byte when the header at the stored offset is implausible and the one after it isn't, which fontkit doesn't do. `RenderTest` fails on a broken glyph outline.
+- `TtfSubset.kt` copied the same fontkit bug, so a saved PDF that embeds a subset could lose glyphs in other viewers. With the owner's OK (2026-12-27), both writers now pad each glyph to an even length: `TtfSubset.kt`, and in the reference `packages/pdf-core/src/edit/apply.ts`, which wraps the fontkit it registers with pdf-lib. `export-goldens.sh` changed only the 6 edit PDFs that embed a subset, which still match byte for byte (`TtfSubsetTest`, `EditGoldenTest`). The reference's pdf-core tests (64) and `tsc` pass. The fixtures are unchanged: their builder in `export.mts` registers fontkit itself, so `forms.pdf` keeps the broken font that the reader fix above handles.
+- Renders weren't looked at by eye; they are written to `desktop/build/renders/`.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

@@ -53,7 +53,7 @@ private fun components(ctx: PdfContext, cs: PdfObject?): Int? {
 }
 
 /** Undoes PNG predictors (Predictor ≥ 10) of the decoded rows. */
-private fun unpredict(raw: ByteArray, rowBytes: Int, bpp: Int, h: Int): ByteArray? {
+internal fun unpredict(raw: ByteArray, rowBytes: Int, bpp: Int, h: Int): ByteArray? {
     val out = ByteArray(rowBytes * h)
     for (y in 0 until h) {
         val at = y * (rowBytes + 1)
