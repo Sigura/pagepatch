@@ -30,7 +30,8 @@ private fun formCalc(holder: XfaNode?): String? {
 /**
  * Runs the FormCalc scripts of a bound dynamic XFA form on its form nodes: the initialize events (when
  * [initialize]), then the [fills] (form node → value, as [xfaFormFills] gives them), then every calculate script
- * again until no value changes (at most 10 passes), then the validate scripts of the fields that have a value.
+ * again until no value changes (at most 10 passes), then the validate scripts and validate pictures of the fields
+ * that have a value.
  * JavaScript and other events don't run. [names] gives a field's name in the in-memory form.
  */
 fun runXfaScripts(form: XfaForm, fills: Map<XfaNode, String>, initialize: Boolean, names: (XfaNode) -> String?): XfaScriptRun {
@@ -38,11 +39,13 @@ fun runXfaScripts(form: XfaForm, fills: Map<XfaNode, String>, initialize: Boolea
     val touched = IdentityHashMap<XfaNode, Unit>()
     val calculates = ArrayList<Pair<XfaNode, String>>()
     val validates = ArrayList<Pair<XfaNode, String>>()
+    val pictureTests = ArrayList<XfaNode>()
     val inits = ArrayList<Pair<XfaNode, String>>()
     fun walk(n: XfaNode) {
         if (n.ns == XfaNs.TEMPLATE && n.name in NAMED) {
             formCalc(n.child("calculate"))?.let { calculates.add(n to it) }
             formCalc(n.child("validate"))?.let { validates.add(n to it) }
+            if (n.name == "field" && xfaPictures(n).validate != null) pictureTests.add(n)
             for (e in n.children("event")) if (e.attr("activity") == "initialize") formCalc(e)?.let { inits.add(n to it) }
         }
         if (n.ns == XfaNs.TEMPLATE && n.name in setOf("field", "draw")) return
@@ -75,16 +78,20 @@ fun runXfaScripts(form: XfaForm, fills: Map<XfaNode, String>, initialize: Boolea
     if (!stable) warnings.add("The calculations didn't settle after $CALCULATE_PASSES passes")
 
     val invalid = ArrayList<XfaInvalid>()
+    fun fail(owner: XfaNode, test: String) {
+        val name = names(owner) ?: return
+        if (invalid.any { it.name == name }) return
+        val message = owner.child("validate")?.child("message")?.children("text")?.firstOrNull { it.attr("name") == test }?.text()?.trim()
+        val caption = valueText(owner.child("caption")?.child("value"))?.trim()?.takeUnless { it.isEmpty() }
+        invalid.add(XfaInvalid(name, caption, message?.takeUnless { it.isEmpty() }))
+    }
     for ((owner, src) in validates) {
         if (owner.name != "field" || rawText(owner).isEmpty()) continue
         val v = run(owner, src, "validate") ?: continue
-        if (v != Fc.Null && fcNum(v) == 0.0) {
-            val name = names(owner) ?: continue
-            val message = owner.child("validate")?.child("message")?.children("text")?.firstOrNull { it.attr("name") == "scriptTest" }?.text()?.trim()
-            val caption = valueText(owner.child("caption")?.child("value"))?.trim()?.takeUnless { it.isEmpty() }
-            invalid.add(XfaInvalid(name, caption, message?.takeUnless { it.isEmpty() }))
-        }
+        if (v != Fc.Null && fcNum(v) == 0.0) fail(owner, "scriptTest")
     }
+    // The validate picture: a value that it can't format fails.
+    for (owner in pictureTests) if (!xfaPassesPicture(owner, rawText(owner), form.locales)) fail(owner, "formatTest")
     val values = IdentityHashMap<XfaNode, String>()
     for (n in touched.keys) values[n] = rawText(n)
     return XfaScriptRun(values, invalid, warnings)
@@ -99,6 +106,9 @@ private fun rawText(n: XfaNode): String {
 }
 
 private class XfaHost(private val form: XfaForm, private val owner: XfaNode, private val onSet: (XfaNode) -> Unit) : FcHost {
+    override val locales get() = form.locales
+    override val locale get() = xfaLocaleOf(owner)
+
     override fun resolve(steps: List<FcStep>): List<FcNode> {
         val first = steps[0]
         var nodes: List<XfaNode>
@@ -120,7 +130,7 @@ private class XfaHost(private val form: XfaForm, private val owner: XfaNode, pri
         }
         if (first.name.startsWith("$") && (first.index != null || first.all)) throw FormCalcError("\"${first.name}\" can't take an index")
         for (step in steps.drop(1)) {
-            if (step.name in VALUE_PROPERTIES && step == steps.last() && !dataSide) return nodes.map { node(it, dataSide) }
+            if (step.name in VALUE_PROPERTIES && step == steps.last() && !dataSide) return nodes.map { node(it, dataSide, step.name == "formattedValue") }
             nodes = nodes.flatMap { n ->
                 pick(when (step.kind) {
                     FcStepKind.CHILD -> if (dataSide) n.children(step.name) else named(n, step.name, false)
@@ -155,11 +165,16 @@ private class XfaHost(private val form: XfaForm, private val owner: XfaNode, pri
 
     private fun descendants(n: XfaNode): List<XfaNode> = n.children.flatMap { listOf(it) + descendants(it) }
 
-    private fun node(n: XfaNode, dataSide: Boolean): FcNode = object : FcNode {
-        override fun get(): Fc = if (dataSide) n.dataValueText()?.let { Fc.Str(it) } ?: Fc.Null else value(n)
+    // formattedValue reads the value through the field's display picture and sets it through its edit picture.
+    private fun node(n: XfaNode, dataSide: Boolean, formatted: Boolean = false): FcNode = object : FcNode {
+        override fun get(): Fc = when {
+            dataSide -> n.dataValueText()?.let { Fc.Str(it) } ?: Fc.Null
+            formatted && n.name == "field" -> rawText(n).takeUnless { it.isEmpty() }?.let { Fc.Str(xfaDisplayText(n, it, form.locales)) } ?: Fc.Null
+            else -> value(n)
+        }
         override fun set(v: Fc) {
             if (dataSide || (n.name != "field" && n.name != "exclGroup")) throw FormCalcError("Only a field's value can be set")
-            setValue(n, fcText(v))
+            setValue(n, if (formatted && n.name == "field") xfaInputValue(n, fcText(v), form.locales) else fcText(v))
             onSet(n)
         }
     }

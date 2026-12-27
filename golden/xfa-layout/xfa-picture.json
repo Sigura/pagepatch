@@ -1,0 +1,255 @@
+{
+ "pages": [
+  {
+   "width": 595,
+   "height": 841,
+   "items": [
+    {
+     "kind": "draw",
+     "path": "pictures[0].page1[0].heading[0]",
+     "box": [
+      42.52,
+      42.52,
+      510.23,
+      28.34
+     ],
+     "text": "Formats from picture clauses"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].start[0]",
+     "box": [
+      42.52,
+      76.53,
+      368.5,
+      25.5
+     ],
+     "caption": "Start",
+     "ui": [
+      159.34,
+      79.36,
+      248.84,
+      19.84
+     ],
+     "value": "2026-03-05"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].due[0]",
+     "box": [
+      42.52,
+      107.7,
+      368.5,
+      25.5
+     ],
+     "caption": "Due",
+     "ui": [
+      159.34,
+      110.53,
+      248.84,
+      19.84
+     ],
+     "value": "15.04.2026"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].days[0]",
+     "box": [
+      42.52,
+      138.89,
+      368.5,
+      25.5
+     ],
+     "caption": "Days",
+     "ui": [
+      159.34,
+      141.72,
+      248.84,
+      19.84
+     ],
+     "value": ""
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].weekLater[0]",
+     "box": [
+      42.52,
+      170.06,
+      368.5,
+      25.5
+     ],
+     "caption": "A week later",
+     "ui": [
+      159.34,
+      172.89,
+      248.84,
+      19.84
+     ],
+     "value": ""
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].meeting[0]",
+     "box": [
+      42.52,
+      201.25,
+      368.5,
+      25.5
+     ],
+     "caption": "Meeting",
+     "ui": [
+      159.34,
+      204.08,
+      248.84,
+      19.84
+     ],
+     "value": "14:30:00"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].amount[0]",
+     "box": [
+      42.52,
+      232.42,
+      368.5,
+      25.5
+     ],
+     "caption": "Amount",
+     "ui": [
+      159.34,
+      235.25,
+      248.84,
+      19.84
+     ],
+     "value": "1234.5"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].fee[0]",
+     "box": [
+      42.52,
+      263.61,
+      368.5,
+      25.5
+     ],
+     "caption": "Fee",
+     "ui": [
+      159.34,
+      266.44,
+      248.84,
+      19.84
+     ],
+     "value": "0"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].phone[0]",
+     "box": [
+      42.52,
+      294.78,
+      368.5,
+      25.5
+     ],
+     "caption": "Phone",
+     "ui": [
+      159.34,
+      297.61,
+      248.84,
+      19.84
+     ],
+     "value": "5551234567"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].postcode[0]",
+     "box": [
+      42.52,
+      325.97,
+      368.5,
+      25.5
+     ],
+     "caption": "Postcode",
+     "ui": [
+      159.34,
+      328.8,
+      248.84,
+      19.84
+     ],
+     "value": "1011"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].either[0]",
+     "box": [
+      42.52,
+      357.16,
+      368.5,
+      25.5
+     ],
+     "caption": "Either date",
+     "ui": [
+      159.34,
+      359.98,
+      248.84,
+      19.84
+     ],
+     "value": "2026-07-04"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].nlDate[0]",
+     "box": [
+      42.52,
+      388.34,
+      368.5,
+      25.5
+     ],
+     "caption": "Datum",
+     "ui": [
+      159.34,
+      391.17,
+      248.84,
+      19.84
+     ],
+     "value": "2026-12-27"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].nlAmount[0]",
+     "box": [
+      42.52,
+      419.52,
+      368.5,
+      25.5
+     ],
+     "caption": "Bedrag",
+     "ui": [
+      159.34,
+      422.34,
+      248.84,
+      19.84
+     ],
+     "value": "1234567.891"
+    },
+    {
+     "kind": "field",
+     "path": "pictures[0].page1[0].firstDay[0]",
+     "box": [
+      42.52,
+      450.7,
+      368.5,
+      25.5
+     ],
+     "caption": "First day",
+     "ui": [
+      159.34,
+      453.53,
+      248.84,
+      19.84
+     ],
+     "value": "2026-01-01"
+    }
+   ]
+  }
+ ]
+}

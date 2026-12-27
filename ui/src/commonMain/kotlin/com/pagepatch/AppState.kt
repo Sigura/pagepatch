@@ -773,6 +773,17 @@ class AppState(
         }
     }
 
+    /** The open document's file name; after Save as, the new file's. */
+    val documentName: String? get() = doc?.state?.name
+
+    /** Save as…: asks where to write the document, with or without changes. */
+    fun saveAsNew() {
+        val d = doc ?: return
+        if (writing) return
+        writing = true
+        requestSaveAs(editedName(d.state.name))
+    }
+
     /** The answer of the create-document dialog: null when the user cancelled it. */
     fun saveAs(uri: String?, name: String?) {
         val d = doc ?: run { writing = false; return }

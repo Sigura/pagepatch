@@ -3950,6 +3950,7 @@
     "fixtures": [
       "xfa-extras.pdf",
       "xfa-flow.pdf",
+      "xfa-picture.pdf",
       "xfa-position.pdf",
       "xfa-rich.pdf",
       "xfa-table.pdf"

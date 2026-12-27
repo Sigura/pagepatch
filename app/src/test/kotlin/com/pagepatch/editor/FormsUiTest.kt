@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -389,6 +390,45 @@ class FormsUiTest {
         assertTrue(saved, saved.contains("<address>12 Main St</address>"))
         assertTrue(saved, saved.contains("<fullName>Grace Hopper</fullName>"))
     }
+
+    /**
+     * M16: `xfa-picture` shows its values through their display pictures, the field bar edits them through the edit
+     * picture, the typed dates are saved in the data's own format, and a postcode its validate picture can't format
+     * shows the form's message.
+     */
+    private fun picturesByTouch(screenshot: String) {
+        val app = editingXfa("xfa-picture")
+        fun name(f: String) = "pictures[0].page1[0].$f[0]"
+        fun value(f: String) = app.fields.first { it.name == name(f) }.value
+        tap(app.centre(name("start")))
+        rule.onNodeWithTag("field-input").assertTextEquals("03/05/2026")
+        rule.onNodeWithTag("field-input").performTextReplacement("12/31/2026")
+        rule.onNodeWithTag("field-done").performClick()
+        applied(app, 1)
+        typeInto(app, name("due"), "2027-01-15", 2)
+        typeInto(app, name("amount"), "2500", 3)
+        // The calculates read the new dates: 15 days apart, and a week after the start.
+        assertEquals("15", value("days"))
+        assertEquals("7 January 2027", value("weekLater"))
+        assertEquals("12/31/2026", value("start"))
+        capture(screenshot)
+        typeInto(app, name("postcode"), "12a", 4)
+        rule.onNodeWithText("Enter four digits.").assertExists()
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("save").performClick()
+        rule.waitUntil(5_000) { !app.unsaved }
+        val saved = datasets(files.content.getValue("content://test/xfa-picture"))
+        for (part in listOf("<start>2026-12-31</start>", "<due>15.01.2027</due>", "<days>15</days>", "<amount>2500</amount>", "<postcode>12a</postcode>")) {
+            assertTrue(saved, saved.contains(part))
+        }
+    }
+
+    @Test fun xfaPicturesShowEditAndSaveTheirFormats() = picturesByTouch("forms-xfa-picture-360x800")
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaPicturesAtDesktopWidth() = picturesByTouch("forms-xfa-picture-1280x800")
 
     @Test fun anAgeUnder18ShowsItsValidateMessage() = aBadAgeIsMarked("forms-xfa-invalid-360x800")
 

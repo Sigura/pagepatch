@@ -1,13 +1,13 @@
 package com.pagepatch.core.xfa
 
 /** The bound form: the template's clone with data merged in (pdf.js's `root.form`), and what pdf.js would have warned. */
-class XfaForm(val doc: XfaDocument, val form: XfaNode, val warnings: List<String>)
+class XfaForm(val doc: XfaDocument, val form: XfaNode, val warnings: List<String>, val locales: XfaLocales = xfaLocales(doc))
 
 /** Binds the data to a clone of the template, as pdf.js's Binder does, setProperty and bindItems included. */
 fun bindXfa(doc: XfaDocument): XfaForm {
     val b = Binder(doc)
     b.bind()
-    return XfaForm(doc, b.form, b.warnings)
+    return XfaForm(doc, b.form, b.warnings, b.locales)
 }
 
 internal fun setValue(formNode: XfaNode, value: String) {
@@ -62,6 +62,7 @@ private class Binder(val doc: XfaDocument) {
     val emptyMerge = data.children.isEmpty()
     val form = doc.template.clone()
     val warnings = ArrayList<String>()
+    val locales = xfaLocales(doc)
     private var mergeMode: Boolean? = null
 
     private fun consumeData() = !emptyMerge && mergeMode == true
@@ -73,7 +74,7 @@ private class Binder(val doc: XfaDocument) {
         formNode.data = data
         if (hasSettableValue(formNode)) {
             when {
-                data.isDataValue() -> setValue(formNode, data.dataValueText().orEmpty())
+                data.isDataValue() -> setValue(formNode, data.dataValueText().orEmpty().let { if (formNode.name == "field") xfaFromData(formNode, it, locales) else it })
                 formNode.name == "field" && formNode.child("ui")?.child("choiceList")?.attr("open") == "multiSelect" ->
                     setValue(formNode, data.children.joinToString("\n") { it.content.orEmpty().trim() })
                 consumeData() -> warnings.add("XFA - Nodes haven't the same type.")

@@ -105,8 +105,8 @@ class XfaNode(val ns: XfaNs, val name: String, attributes: Map<String, String> =
     override fun toString() = "<$name>"
 }
 
-/** The parsed XFA packets: the template, the datasets and its data element (empty when the file has none). */
-class XfaDocument(val template: XfaNode, val datasets: XfaNode?, val data: XfaNode)
+/** The parsed XFA packets: the template, the datasets and its data element (empty when the file has none), and the localeSet. */
+class XfaDocument(val template: XfaNode, val datasets: XfaNode?, val data: XfaNode, val localeSet: XfaNode? = null)
 
 /**
  * The XFA packets of the AcroForm joined as pdf.js joins them (`_xfaStreams`, XFAFactory._createDocument): an array's
@@ -162,7 +162,7 @@ fun parseXfa(xml: String): XfaDocument? {
     val template = find(root, XfaNs.TEMPLATE, "template") ?: return null
     val datasets = find(root, XfaNs.DATASETS, "datasets")
     val data = datasets?.children?.firstOrNull { it.ns == XfaNs.DATASETS && it.name == "data" } ?: XfaNode(XfaNs.DATASETS, "data")
-    return XfaDocument(template, datasets, data)
+    return XfaDocument(template, datasets, data, find(root, XfaNs.LOCALE_SET, "localeSet"))
 }
 
 private val NO_WHITES = setOf("body", "html")

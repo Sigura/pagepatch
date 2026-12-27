@@ -10,6 +10,11 @@ import java.io.File
 
 /** M13 step 1: the template bound to its data gives every field the value, and every draw the text, pdf.js shows. */
 class XfaBindTest {
+    companion object {
+        /** M16: values that differ from pdf.js's because pdf.js ignores pictures. `due`'s data picture reads its data, 15.04.2026, as a date. */
+        val NOT_PDFJS = mapOf("pictures[0].page1[0].due[0]" to "2026-04-15")
+    }
+
     private val fixtures = Json.parse(File(Goldens.root, "scripts/golden-cases.json").readText()).obj.getValue("xfaLayout").obj.getValue("fixtures").arr.map { it.str }
 
     /** Named items as path → shown value (or text); a page-area draw repeats on every page with the same one. Unnamed draws as their texts in order. */
@@ -19,8 +24,8 @@ class XfaBindTest {
         val unnamed = ArrayList<String?>()
         for (p in pages) for (it in p.obj.getValue("items").arr) {
             val o = it.obj
-            val shown = (o["value"] ?: o["text"])?.let { v -> (v as? Json.Str)?.value }
             val path = (o["path"] as? Json.Str)?.value
+            val shown = NOT_PDFJS[path] ?: (o["value"] ?: o["text"])?.let { v -> (v as? Json.Str)?.value }
             if (path == null) unnamed.add(shown) else {
                 if (path in named) assertEquals("$fixture $path", named[path], shown)
                 named[path] = shown

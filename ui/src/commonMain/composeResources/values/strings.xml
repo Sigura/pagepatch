@@ -287,4 +287,15 @@
     <string name="licence_skia">BSD 3-Clause. The graphics library that draws the window and the pages.</string>
     <string name="licence_openjdk">GPL 2 with the Classpath Exception. The Java runtime the app comes with.</string>
     <string name="print_failed">The pages could not be sent to the printer.</string>
+    <string name="menu_file">File</string>
+    <string name="menu_view">View</string>
+    <string name="menu_help">Help</string>
+    <string name="menu_open">Open…</string>
+    <string name="menu_merge">Merge &amp; Pages…</string>
+    <string name="menu_save_as">Save as…</string>
+    <string name="menu_print">Print…</string>
+    <string name="menu_quit">Quit</string>
+    <string name="menu_zoom_in">Zoom in</string>
+    <string name="menu_zoom_out">Zoom out</string>
+    <string name="menu_zoom_actual">Actual size</string>
 </resources>

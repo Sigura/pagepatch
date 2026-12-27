@@ -40,7 +40,7 @@ class XfaLayoutTest {
                     val ui = o["ui"]
                     assertEquals("$where has a UI box", ui != null, it.ui != null)
                     if (ui != null && boxDiffers(it.ui!!, ui.arr)) failures.add("$where ui ${fmt(it.ui!!)} != ${ui.arr.map { b -> b.num }}")
-                    assertEquals(where, (o["value"] as? Json.Str)?.value, it.value)
+                    assertEquals(where, XfaBindTest.NOT_PDFJS[it.path] ?: (o["value"] as? Json.Str)?.value, it.value)
                     assertEquals(where, (o["text"] as? Json.Str)?.value, it.text)
                 }
             }

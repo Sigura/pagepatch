@@ -3,6 +3,8 @@ package com.pagepatch.core.xfa
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** A FormCalc value: null, a number or a string. Booleans are the numbers 1 and 0. */
 sealed class Fc {
@@ -28,6 +30,10 @@ interface FcNode {
 fun interface FcHost {
     /** The nodes a reference names, or an empty list; [steps] starts with a name, `$`, `$form`, `$data`, `$record` or `!`. */
     fun resolve(steps: List<FcStep>): List<FcNode>
+
+    /** The locales the date and picture functions read, and the script's own locale (null: the default). */
+    val locales: XfaLocales get() = XfaLocales(emptyMap())
+    val locale: String? get() = null
 }
 
 private val NUMBER_TEXT = Regex("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$")
@@ -418,6 +424,7 @@ class FormCalc(private val host: FcHost, private val stepLimit: Int = 100_000) {
             val a = c.args.singleOrNull() ?: throw FormCalcError("Exists takes 1 argument")
             return bool(a is Ref && (variable(a, s) != null || nodes(a, s).isNotEmpty()))
         }
+        DATE_BUILTINS[name]?.let { f -> return f(c.args.map { eval(it, s) }, host) }
         val fn = BUILTINS[name] ?: throw FormCalcError("The function ${c.name} isn't supported")
         val args = if (name in LIST_FUNCTIONS) c.args.flatMap { argValues(it, s) } else c.args.map { eval(it, s) }
         return fn(args)
@@ -567,5 +574,73 @@ private val BUILTINS: Map<String, (List<Fc>) -> Fc> = mapOf(
     "within" to { a ->
         arity("Within", a, 3)
         if (a[0] == Fc.Null) Fc.Null else bool(truthy(binary(">=", a[0], a[1])) && truthy(binary("<=", a[0], a[2])))
+    },
+)
+
+// Day 1 is 1 January 1900; a time number is the milliseconds after midnight plus 1. Times have no zone here: GMT and
+// local time are the same.
+private val EPOCH = LocalDate.of(1899, 12, 31)
+private const val DAY_MS = 86_400_000
+
+private fun localeName(args: List<Fc>, at: Int, host: FcHost) = args.getOrNull(at)?.takeIf { it != Fc.Null }?.let { fcText(it) } ?: host.locale
+
+private fun pattern(patterns: Map<String, String>, n: Int) = patterns[when (n) { 1 -> "short"; 3 -> "long"; 4 -> "full"; else -> "med" }].orEmpty()
+
+private fun fmtArg(args: List<Fc>, at: Int, host: FcHost, patterns: (XfaLocale) -> Map<String, String>): String =
+    args.getOrNull(at)?.takeIf { it != Fc.Null }?.let { fcText(it) } ?: pattern(patterns(host.locales[localeName(args, at + 1, host)]), 0)
+
+private fun dayNumber(canonical: String?): Fc.Num = Fc.Num(canonical?.let { canonicalDate(it) }?.let { ChronoUnit.DAYS.between(EPOCH, it).toDouble() }?.takeIf { it >= 1 } ?: 0.0)
+
+private fun timeNumber(canonical: String?): Fc.Num = Fc.Num(canonical?.let { canonicalTime(it) }?.let { it + 1.0 } ?: 0.0)
+
+private val ISO_PARTIAL_DATE = Regex("^(\\d{4})(?:-?(\\d{2}))?(?:-?(\\d{2}))?(?:T.*)?$")
+
+private fun num2time(name: String, a: List<Fc>, host: FcHost): Fc {
+    arity(name, a, 1, 3)
+    if (a[0] == Fc.Null) return Fc.Null
+    val n = fcNum(a[0])
+    if (n < 1) return Fc.Str("")
+    val f = fmtArg(a, 1, host) { it.timePatterns }
+    return Fc.Str(formatPicture(categoryPicture("time", f), timeText(((n.toLong() - 1) % DAY_MS).toInt()), host.locales, localeName(a, 2, host), XfaValueKind.TIME).orEmpty())
+}
+
+private val DATE_BUILTINS: Map<String, (List<Fc>, FcHost) -> Fc> = mapOf(
+    "date" to { a, _ -> arity("Date", a, 0); Fc.Num(ChronoUnit.DAYS.between(EPOCH, LocalDate.now()).toDouble()) },
+    "date2num" to { a, h ->
+        arity("Date2Num", a, 1, 3)
+        if (a[0] == Fc.Null) Fc.Null else dayNumber(parsePicture(categoryPicture("date", fmtArg(a, 1, h) { it.datePatterns }), fcText(a[0]), h.locales, localeName(a, 2, h), XfaValueKind.DATE))
+    },
+    "datefmt" to { a, h -> arity("DateFmt", a, 0, 2); Fc.Str(pattern(h.locales[localeName(a, 1, h)].datePatterns, a.getOrNull(0)?.let { fcNum(it).toInt() } ?: 0)) },
+    "localdatefmt" to { a, h -> arity("LocalDateFmt", a, 0, 2); Fc.Str(pattern(h.locales[localeName(a, 1, h)].datePatterns, a.getOrNull(0)?.let { fcNum(it).toInt() } ?: 0)) },
+    "isodate2num" to { a, _ ->
+        arity("IsoDate2Num", a, 1)
+        if (a[0] == Fc.Null) Fc.Null else ISO_PARTIAL_DATE.matchEntire(fcText(a[0]).trim())?.let { m ->
+            dayNumber("${m.groupValues[1]}-${m.groupValues[2].ifEmpty { "01" }}-${m.groupValues[3].ifEmpty { "01" }}")
+        } ?: Fc.Num(0.0)
+    },
+    "num2date" to { a, h ->
+        arity("Num2Date", a, 1, 3)
+        if (a[0] == Fc.Null) Fc.Null else {
+            val n = fcNum(a[0])
+            if (n < 1) Fc.Str("") else Fc.Str(formatPicture(categoryPicture("date", fmtArg(a, 1, h) { it.datePatterns }), dateText(EPOCH.plusDays(n.toLong())), h.locales, localeName(a, 2, h), XfaValueKind.DATE).orEmpty())
+        }
+    },
+    "time" to { a, _ -> arity("Time", a, 0); Fc.Num(System.currentTimeMillis().toDouble()) },
+    "time2num" to { a, h ->
+        arity("Time2Num", a, 1, 3)
+        if (a[0] == Fc.Null) Fc.Null else timeNumber(parsePicture(categoryPicture("time", fmtArg(a, 1, h) { it.timePatterns }), fcText(a[0]), h.locales, localeName(a, 2, h), XfaValueKind.TIME))
+    },
+    "timefmt" to { a, h -> arity("TimeFmt", a, 0, 2); Fc.Str(pattern(h.locales[localeName(a, 1, h)].timePatterns, a.getOrNull(0)?.let { fcNum(it).toInt() } ?: 0)) },
+    "localtimefmt" to { a, h -> arity("LocalTimeFmt", a, 0, 2); Fc.Str(pattern(h.locales[localeName(a, 1, h)].timePatterns, a.getOrNull(0)?.let { fcNum(it).toInt() } ?: 0)) },
+    "isotime2num" to { a, _ -> arity("IsoTime2Num", a, 1); if (a[0] == Fc.Null) Fc.Null else timeNumber(fcText(a[0]).substringAfter('T')) },
+    "num2time" to { a, h -> num2time("Num2Time", a, h) },
+    "num2gmtime" to { a, h -> num2time("Num2GMTime", a, h) },
+    "format" to { a, h ->
+        if (a.size < 2) throw FormCalcError("Format takes 2 or more arguments")
+        Fc.Str(formatPicture(fcText(a[0]), fcText(a[1]), h.locales, h.locale, null).orEmpty())
+    },
+    "parse" to { a, h ->
+        arity("Parse", a, 2)
+        Fc.Str(parsePicture(fcText(a[0]), fcText(a[1]), h.locales, h.locale, null).orEmpty())
     },
 )

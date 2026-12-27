@@ -70,6 +70,9 @@ sealed class Json {
 
     private class Parser(val s: String) {
         var i = 0
+        // Text cut short is a parse error, as other bad input is.
+        fun cur(): Char { require(i < s.length) { "unexpected end" }; return s[i] }
+        fun take(): Char = cur().also { i++ }
         fun ws() { while (i < s.length && s[i] in " \t\r\n") i++ }
         fun value(): Json {
             ws()
@@ -79,10 +82,10 @@ sealed class Json {
                     i++
                     val m = LinkedHashMap<String, Json>()
                     ws()
-                    if (s[i] == '}') { i++; return Obj(m) }
+                    if (cur() == '}') { i++; return Obj(m) }
                     while (true) {
                         ws(); val k = string(); ws(); expect(':'); m[k] = value(); ws()
-                        if (s[i] == ',') { i++; continue }
+                        if (cur() == ',') { i++; continue }
                         expect('}'); return Obj(m)
                     }
                     @Suppress("UNREACHABLE_CODE") Null
@@ -91,10 +94,10 @@ sealed class Json {
                     i++
                     val l = ArrayList<Json>()
                     ws()
-                    if (s[i] == ']') { i++; return Arr(l) }
+                    if (cur() == ']') { i++; return Arr(l) }
                     while (true) {
                         l.add(value()); ws()
-                        if (s[i] == ',') { i++; continue }
+                        if (cur() == ',') { i++; continue }
                         expect(']'); return Arr(l)
                     }
                     @Suppress("UNREACHABLE_CODE") Null
@@ -117,12 +120,12 @@ sealed class Json {
             expect('"')
             val sb = StringBuilder()
             while (true) {
-                val c = s[i++]
+                val c = take()
                 when (c) {
                     '"' -> return sb.toString()
-                    '\\' -> when (val e = s[i++]) {
+                    '\\' -> when (val e = take()) {
                         'n' -> sb.append('\n'); 't' -> sb.append('\t'); 'r' -> sb.append('\r'); 'b' -> sb.append('\b')
-                        'f' -> sb.append('\u000c'); 'u' -> { sb.append(s.substring(i, i + 4).toInt(16).toChar()); i += 4 }
+                        'f' -> sb.append('\u000c'); 'u' -> { require(i + 4 <= s.length) { "unexpected end" }; sb.append(s.substring(i, i + 4).toInt(16).toChar()); i += 4 }
                         else -> sb.append(e)
                     }
                     else -> sb.append(c)

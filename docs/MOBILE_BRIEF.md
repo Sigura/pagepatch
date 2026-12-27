@@ -296,6 +296,21 @@ Added by the owner on 2026-12-26, after M14.
 
 Gate: as M13's on `xfa-extras`: every field's and draw's page, box (within 0.5 pt), name and value equal pdf.js's; check.sh passes.
 
+### M16: XFA picture clauses
+
+Added by the owner on 2026-12-27, after M15. pdf.js ignores pictures, so the expected values are written in the tests.
+
+- `core` formats and parses `date{}`, `time{}`, `num{}` and `text{}` pictures, with alternatives, `null{}`, `zero{}` and the locale's own patterns.
+- A field's pictures: display (format) on the page, edit (ui) in the field bar, data (bind) between the field and the datasets, validate (formatTest) marking a bad value. Typed text that no picture reads is kept as typed.
+- Locales from the form's localeSet, en_US built in for a form without one (owner, 2026-12-27).
+- FormCalc's date, time and picture functions: Date, Date2Num, DateFmt, IsoDate2Num, Num2Date, Time, Time2Num, TimeFmt, Num2Time, Format, Parse, and `formattedValue` (owner, 2026-12-27).
+- A new fixture, `xfa-picture`, uses all of these (owner's OK, 2026-12-27).
+
+Gate:
+- `core`: every symbol formats and parses; the FormCalc reference's date examples pass; `xfa-picture`'s boxes are within 0.5 pt of pdf.js's, its fields show and edit the formatted values, and a fill saves the expected data as an incremental update.
+- Compose UI tests (Robolectric) with touch input at 360×800 and 1280×800 dp: a date edits in its edit format, typed values recalculate and save in the data's format, a bad postcode shows its message. Roborazzi screenshots.
+- check.sh passes.
+
 ## Out of scope
 
 - OCR of scanned pages (as in the web version).
