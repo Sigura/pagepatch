@@ -76,6 +76,26 @@ class LoadSaveTest {
         }
     }
 
+    @Test
+    fun aesEncryptedFilesOpenWithTheUserOrOwnerPassword() {
+        for (name in listOf("latin-standard14", "cyrillic-subset", "table")) for (bits in listOf(128, 256)) for (objectStreams in listOf(false, true)) {
+            val case = "$name AES-$bits${if (objectStreams) " with object streams" else ""}"
+            val enc = encryptAes(Goldens.fixture(name).readBytes(), "user-pw", "owner-pw", bits, objectStreams)
+            assertEquals(case, objectStreams, "/ObjStm" in String(enc, Charsets.ISO_8859_1))
+            assertError(PdfError.Code.ENCRYPTED) { loadPdf(enc) }
+            assertError(PdfError.Code.BAD_PASSWORD) { loadPdf(enc, "nope") }
+            for (password in listOf("user-pw", "owner-pw")) {
+                val a = analyzePdf(enc, password)
+                assertTrue(a.decrypted)
+                val pages = Json.parse(Json.Arr(a.pages.map { it.toJson() }).stringify())
+                assertEquals("$case ($password)", Goldens.model(name).obj["pages"], pages)
+                val plain = loadPdf(assertNotNullAnd(a.decryptedBytes))
+                assertEquals(false, plain.decrypted)
+                assertEquals("$case decrypted copy", Goldens.model(name), modelsJson(plain.doc))
+            }
+        }
+    }
+
     private fun <T> assertNotNullAnd(v: T?): T { assertNotNull(v); return v!! }
 
     private fun assertError(code: PdfError.Code, f: () -> Unit) {
