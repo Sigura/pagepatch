@@ -280,6 +280,12 @@ Verify on a device: the shortcuts on a long press of the app icon, the haptic ti
 - The container needs the full `openjdk-17-jdk` (the headless JDK has no `libawt_xawt.so`, and jpackage would bundle that runtime), plus `fakeroot`, and `xvfb` for the run without a display.
 - Open: `debMaintainer` has no e-mail, so the package says "Unknown <Artur Dudnik>".
 
+### Linux .deb, page rendering (2026-12-27)
+
+- `core/.../render/`: `PageDrawer` turns a page into drawing commands (paths, glyph outlines, images, colours) through `FontSource` and `ImageDecoder`, with `checkCancel`. `desktop` draws them with Skia (`SkiaPainter`), takes fonts from the bundled `fonts/` set (`DesktopFonts`) and decodes JPEG with ImageIO (`JpegDecoder`). The window shows every page in a scrolling column at the window width, drawn on one background thread.
+- `RenderTest` (`./gradlew :desktop:test`, not part of `scripts/check.sh`): every fixture's first 3 pages draw (27 fixtures), all 79 text boxes of core's models have ink under them, and the 6 scans differ from pdf.js's `golden/renders` by 1.06 to 5.49 per channel (0–255). `scripts/check.sh` passes.
+- Open: `forms.pdf` page 1 warns "a glyph outline is broken: Offset is outside the bounds of the DataView". Renders weren't looked at by eye; they are written to `desktop/build/renders/`.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

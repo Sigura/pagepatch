@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    testImplementation(libs.junit)
 }
 
 compose.desktop {
@@ -43,6 +44,14 @@ compose.desktop {
 }
 
 // A relative path in --args is read from the repository root, where the command is typed, not from desktop/.
+// The bundled font set in fonts/ stands in for fonts that PDFs don't embed.
 tasks.withType<JavaExec>().configureEach {
     workingDir = rootDir
+    systemProperty("pagepatch.fonts", rootDir.resolve("fonts").absolutePath)
+}
+
+tasks.test {
+    systemProperty("pagepatch.root", rootDir.absolutePath)
+    systemProperty("pagepatch.fonts", rootDir.resolve("fonts").absolutePath)
+    testLogging { events("failed"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
