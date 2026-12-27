@@ -1,6 +1,8 @@
 package com.pagepatch
 
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.Color
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.OpenResult
@@ -40,20 +42,20 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
 
     override fun pageSize(pageIndex: Int) = 612.0 to 792.0
 
-    override fun render(pageIndex: Int, width: Int, height: Int): Bitmap {
+    override fun render(pageIndex: Int, width: Int, height: Int): ImageBitmap {
         check(!closed) { "render after close" }
         rendered.add(pageIndex)
         fail[pageIndex]?.let { throw it }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         val bar = IntArray(width * 6) { Color.GRAY }
         if (bars) for (y in 24 until height - 6 step 24) bitmap.setPixels(bar, 0, width, 0, y, width, 6)
-        return bitmap
+        return bitmap.asImageBitmap()
     }
 
-    override fun renderRegion(pageIndex: Int, pageWidth: Int, pageHeight: Int, left: Int, top: Int, width: Int, height: Int): Bitmap {
+    override fun renderRegion(pageIndex: Int, pageWidth: Int, pageHeight: Int, left: Int, top: Int, width: Int, height: Int): ImageBitmap {
         check(!closed) { "render after close" }
         regions.add(listOf(pageIndex, pageWidth, pageHeight, left, top, width, height))
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }.asImageBitmap()
     }
 
     override fun close() {
@@ -67,7 +69,7 @@ class FakeRenderer(override val pageCount: Int, private val bars: Boolean = true
 class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap(), rendererPages: Int? = null) {
     val renderers = ArrayList<FakeRenderer>()
     private val dir: File = Files.createTempDirectory("pagepatch-test").toFile()
-    val opener = DocumentOpener(dir) { file ->
+    val opener = DocumentOpener(dir, { file ->
         // The fake counts pages the way the real renderer would, from the private copy.
         val pages = rendererPages ?: try {
             com.pagepatch.core.loadPdf(file.readBytes()).doc.pages().size
@@ -75,7 +77,7 @@ class FakeOpener(bars: Boolean = true, fail: Map<Int, Throwable> = emptyMap(), r
             throw IOException("file not in PDF format")
         }
         FakeRenderer(pages, bars, fail).also { renderers.add(it) }
-    }
+    }, com.pagepatch.crash.PdfGuard)
 
     fun open(name: String, password: String? = null): ViewerDocument =
         (opener.open(name, Fixtures.bytes(name), password) as OpenResult.Opened).document

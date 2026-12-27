@@ -5,6 +5,8 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
+enum class Mode { VIEW, EDIT }
+
 /**
  * One document being read or edited: where it came from, the op list and where the reader is. The private copy
  * of the source sits next to it; together they restore the document after process death.

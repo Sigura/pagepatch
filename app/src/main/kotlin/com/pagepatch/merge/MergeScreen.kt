@@ -90,12 +90,12 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.Source
 import com.pagepatch.core.PageItem
 import com.pagepatch.launcher.PasswordDialog
@@ -126,7 +126,7 @@ fun MergeScreen(
     // Once a long press selects, taps add to the selection until it is cleared.
     var touchSelecting by remember { mutableStateOf(false) }
     val sel = state.selected
-    val title = stringResource(R.string.merge_title)
+    val title = stringResource(Res.string.merge_title)
     BoxWithConstraints(
         Modifier.fillMaxSize().testTag("merge").focusRequester(focus).focusable().semantics { contentDescription = title }.onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -147,48 +147,48 @@ fun MergeScreen(
         val compact = maxWidth < 600.dp
         Column(Modifier.fillMaxSize()) {
             TopAppBar(
-                title = { Text(if (sel.isEmpty()) stringResource(R.string.merge_title) else stringResource(R.string.merge_selected, sel.size)) },
+                title = { Text(if (sel.isEmpty()) stringResource(Res.string.merge_title) else stringResource(Res.string.merge_selected, sel.size)) },
                 navigationIcon = {
-                    if (sel.isEmpty()) IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    else IconButton(onClick = { state.clearSelection(); touchSelecting = false }, Modifier.testTag("merge-clear")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.merge_clear)) }
+                    if (sel.isEmpty()) IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back)) }
+                    else IconButton(onClick = { state.clearSelection(); touchSelecting = false }, Modifier.testTag("merge-clear")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.merge_clear)) }
                 },
                 actions = {
                     if (!compact && sel.isNotEmpty()) SelectionActions(state, sel)
-                    TextButton(onClick = state::undo, enabled = state.canUndo, modifier = Modifier.testTag("merge-undo")) { Text(stringResource(R.string.undo)) }
-                    TextButton(onClick = onAdd, modifier = Modifier.testTag("merge-add")) { Text(stringResource(R.string.merge_add)) }
+                    TextButton(onClick = state::undo, enabled = state.canUndo, modifier = Modifier.testTag("merge-undo")) { Text(stringResource(Res.string.undo)) }
+                    TextButton(onClick = onAdd, modifier = Modifier.testTag("merge-add")) { Text(stringResource(Res.string.merge_add)) }
                     TextButton(
                         onClick = { onExport(state.exports(every)[0]) },
                         enabled = state.hasPages && !state.busy,
                         modifier = Modifier.testTag("merge-save"),
-                    ) { Text(stringResource(R.string.save)) }
+                    ) { Text(stringResource(Res.string.save)) }
                     Box {
-                        IconButton(onClick = { menu = true }, Modifier.testTag("merge-menu")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                        IconButton(onClick = { menu = true }, Modifier.testTag("merge-menu")) { Icon(Icons.Default.MoreVert, stringResource(Res.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             val (_, selected, files, _) = state.exports(every)
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.merge_export_selected, sel.size)) },
+                                text = { Text(stringResource(Res.string.merge_export_selected, sel.size)) },
                                 enabled = state.pages.any { !it.blank && it.key in sel } && !state.busy,
                                 onClick = { menu = false; onExport(selected) },
                                 modifier = Modifier.testTag("export-selected"),
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.merge_export_files)) },
+                                text = { Text(stringResource(Res.string.merge_export_files)) },
                                 enabled = state.hasPages && !state.busy,
                                 onClick = { menu = false; onExport(files) },
                                 modifier = Modifier.testTag("export-files"),
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.merge_export_split)) },
+                                text = { Text(stringResource(Res.string.merge_export_split)) },
                                 enabled = state.hasPages && !state.busy,
                                 onClick = { menu = false; askEvery = true },
                                 modifier = Modifier.testTag("export-split"),
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.merge_blank_first)) },
+                                text = { Text(stringResource(Res.string.merge_blank_first)) },
                                 onClick = { menu = false; state.insertBlank(-1) },
                                 modifier = Modifier.testTag("blank-first"),
                             )
-                            DropdownMenuItem(text = { Text(stringResource(R.string.merge_select_all)) }, onClick = { menu = false; state.selectAll() })
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.merge_select_all)) }, onClick = { menu = false; state.selectAll() })
                         }
                     }
                 },
@@ -197,11 +197,11 @@ fun MergeScreen(
             if (state.busy) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     LinearProgressIndicator(Modifier.weight(1f).testTag("merge-busy"))
-                    TextButton(onClick = state::cancel) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = state::cancel) { Text(stringResource(Res.string.cancel)) }
                 }
             }
             if (askEvery) SplitBar(every, onCancel = { askEvery = false }) { n -> askEvery = false; every = n; onExport(state.exports(n)[3]) }
-            if (state.skipped > 0) Text(stringResource(R.string.merge_skipped, state.skipped), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (state.skipped > 0) Text(stringResource(Res.string.merge_skipped, state.skipped), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             if (state.sources.size > 1) FileLegend(state)
             PageGrid(state, Modifier.weight(1f), touchSelecting) { touchSelecting = it }
             if (compact && sel.isNotEmpty()) {
@@ -217,16 +217,16 @@ fun MergeScreen(
             onDismissRequest = state::dismissErrors,
             modifier = Modifier.testTag("merge-errors"),
             text = { Text(state.errors.map { it.text() }.joinToString("\n")) },
-            confirmButton = { TextButton(onClick = state::dismissErrors) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = state::dismissErrors) { Text(stringResource(Res.string.ok)) } },
         )
     }
     exported?.let { src ->
         AlertDialog(
             onDismissRequest = onDismissExported,
             modifier = Modifier.testTag("merge-exported"),
-            text = { Text(stringResource(R.string.merge_saved, src.name)) },
-            confirmButton = { TextButton(onClick = { onDismissExported(); onOpenExported(src) }, Modifier.testTag("open-exported")) { Text(stringResource(R.string.open)) } },
-            dismissButton = { TextButton(onClick = onDismissExported) { Text(stringResource(R.string.close)) } },
+            text = { Text(stringResource(Res.string.merge_saved, src.name)) },
+            confirmButton = { TextButton(onClick = { onDismissExported(); onOpenExported(src) }, Modifier.testTag("open-exported")) { Text(stringResource(Res.string.open)) } },
+            dismissButton = { TextButton(onClick = onDismissExported) { Text(stringResource(Res.string.close)) } },
         )
     }
 }
@@ -238,25 +238,25 @@ private fun SplitBar(every: Int, onCancel: () -> Unit, onGo: (Int) -> Unit) {
     val n = text.toIntOrNull()?.takeIf { it >= 1 }
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth().testTag("split-bar")) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.merge_every), Modifier.padding(end = 12.dp))
+            Text(stringResource(Res.string.merge_every), Modifier.padding(end = 12.dp))
             OutlinedTextField(
                 text, { text = it.filter(Char::isDigit).take(5) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f).testTag("split-every"),
             )
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            TextButton(onClick = { onGo(n!!) }, enabled = n != null, modifier = Modifier.testTag("split-go")) { Text(stringResource(R.string.save)) }
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { onGo(n!!) }, enabled = n != null, modifier = Modifier.testTag("split-go")) { Text(stringResource(Res.string.save)) }
         }
     }
 }
 
 @Composable
 private fun SelectionActions(state: MergeState, sel: List<String>) {
-    IconButton(onClick = { state.nudge(sel, -1) }, Modifier.testTag("page-earlier")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.merge_earlier)) }
-    IconButton(onClick = { state.nudge(sel, 1) }, Modifier.testTag("page-later")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.merge_later)) }
-    IconButton(onClick = { state.rotate(sel, 90) }, Modifier.testTag("page-rotate")) { Icon(Icons.Default.Refresh, stringResource(R.string.merge_rotate)) }
-    TextButton(onClick = { state.duplicate(sel) }, Modifier.testTag("page-duplicate")) { Text(stringResource(R.string.merge_duplicate)) }
-    IconButton(onClick = { state.insertBlank(state.pages.indexOfLast { it.key in sel }) }, Modifier.testTag("page-blank")) { Icon(Icons.Default.Add, stringResource(R.string.merge_blank)) }
-    IconButton(onClick = { state.remove(sel) }, Modifier.testTag("page-delete")) { Icon(Icons.Default.Delete, stringResource(R.string.merge_delete)) }
+    IconButton(onClick = { state.nudge(sel, -1) }, Modifier.testTag("page-earlier")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.merge_earlier)) }
+    IconButton(onClick = { state.nudge(sel, 1) }, Modifier.testTag("page-later")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.merge_later)) }
+    IconButton(onClick = { state.rotate(sel, 90) }, Modifier.testTag("page-rotate")) { Icon(Icons.Default.Refresh, stringResource(Res.string.merge_rotate)) }
+    TextButton(onClick = { state.duplicate(sel) }, Modifier.testTag("page-duplicate")) { Text(stringResource(Res.string.merge_duplicate)) }
+    IconButton(onClick = { state.insertBlank(state.pages.indexOfLast { it.key in sel }) }, Modifier.testTag("page-blank")) { Icon(Icons.Default.Add, stringResource(Res.string.merge_blank)) }
+    IconButton(onClick = { state.remove(sel) }, Modifier.testTag("page-delete")) { Icon(Icons.Default.Delete, stringResource(Res.string.merge_delete)) }
 }
 
 @Composable
@@ -346,7 +346,7 @@ private fun PageGrid(state: MergeState, modifier: Modifier, touchSelecting: Bool
 @Composable
 private fun PageTile(state: MergeState, index: Int, p: PageItem, thumbPx: Int, selected: Boolean, modifier: Modifier) {
     val (w, h) = state.shownSize(index)
-    val label = if (p.blank) stringResource(R.string.merge_blank_page) else stringResource(R.string.merge_page_of, p.pageIndex + 1, state.sources[p.file].name)
+    val label = if (p.blank) stringResource(Res.string.merge_blank_page) else stringResource(Res.string.merge_page_of, p.pageIndex + 1, state.sources[p.file].name)
     Column(modifier.testTag("merge-page-$index"), horizontalAlignment = Alignment.CenterHorizontally) {
         val outline = if (selected) MaterialTheme.colorScheme.primary else Color(0x33000000)
         Box(
@@ -360,7 +360,7 @@ private fun PageTile(state: MergeState, index: Int, p: PageItem, thumbPx: Int, s
                     val turned = p.rotate % 180 != 0
                     val aspect = bmp.width.toFloat() / bmp.height
                     Image(
-                        bmp.asImageBitmap(), label,
+                        bmp, label,
                         Modifier.then(if (turned) Modifier.fillMaxSize().aspectRatio(aspect, matchHeightConstraintsFirst = true) else Modifier.fillMaxSize()).rotate(p.rotate.toFloat()),
                     )
                 }

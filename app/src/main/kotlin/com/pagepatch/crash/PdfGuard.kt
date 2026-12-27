@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong
  * again", so there is no crash loop. The renderer reads a private copy whose path changes on every open, so a file
  * is known by the SHA-256 of the bytes it renders; a changed file is tried again.
  */
-object PdfGuard {
+object PdfGuard : com.pagepatch.document.RenderGuard {
     private const val TAG = "PagePatch"
     private val next = AtomicLong()
 
@@ -34,7 +34,7 @@ object PdfGuard {
     }
 
     /** The key the guard knows a file by. Reads all of [bytes]: off the main thread. */
-    fun key(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    override fun key(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** The list, with markers left by the last process moved into it. Disk I/O: never on the main thread. */
     @Synchronized
@@ -84,7 +84,7 @@ object PdfGuard {
         }
     }
 
-    fun isCrashed(key: String): Boolean = key in list()
+    override fun isCrashed(key: String): Boolean = key in list()
 
     /** Called by the crash handler: an uncaught Java exception says nothing about the PDFs being rendered. */
     fun clearMarkers() {
@@ -99,7 +99,7 @@ object PdfGuard {
     }
 
     /** Runs [block], a renderer call on the file [key] names, with its marker on disk. */
-    fun <T> guard(key: String, block: () -> T): T {
+    override fun <T> guard(key: String, block: () -> T): T {
         list()
         val d = dir ?: return block()
         val marker = File(d, "${next.incrementAndGet()}-${android.os.Process.myPid()}.open")

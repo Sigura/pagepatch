@@ -50,13 +50,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pagepatch.AppState
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.Rect
 import com.pagepatch.core.forms.placedSignatures
 import com.pagepatch.core.forms.signatureImageSize
@@ -145,7 +145,7 @@ class SignatureTool(private val app: AppState, private val editor: EditorState) 
     /** A picked PNG or GIF (its transparency kept) or JPEG, its paper taken out when the switch is on, becomes the signature to place, and is kept for next time. */
     fun useImage(bytes: ByteArray, format: String) {
         if (signatureImageSize(format, bytes) == null) {
-            editor.message = R.string.signature_unreadable
+            editor.message = Res.string.signature_unreadable
             return
         }
         val sig = Json.obj("image" to imageJson(format, Base64.getEncoder().encodeToString(bytes)))
@@ -163,7 +163,7 @@ class SignatureTool(private val app: AppState, private val editor: EditorState) 
             else -> return
         }
         chosen = signature
-        editor.message = R.string.signature_place_hint
+        editor.message = Res.string.signature_place_hint
     }
 
     fun clearPad() = strokes.clear()
@@ -252,7 +252,7 @@ private fun SignaturePreview(signature: Json, modifier: Modifier) {
 @Composable
 fun SignSheet(app: AppState, editor: EditorState) {
     val s = editor.signing
-    val padLabel = stringResource(R.string.signature_pad)
+    val padLabel = stringResource(Res.string.signature_pad)
     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var current by remember { mutableStateOf<List<Double>?>(null) }
         Canvas(
@@ -278,25 +278,25 @@ fun SignSheet(app: AppState, editor: EditorState) {
             ))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = s::clearPad, enabled = s.strokes.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("signature-clear")) { Text(stringResource(R.string.signature_clear)) }
-            TextButton(onClick = { s.useInk(); editor.sheet = Sheet.NONE }, enabled = s.strokes.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("signature-use")) { Text(stringResource(R.string.signature_use)) }
+            TextButton(onClick = s::clearPad, enabled = s.strokes.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("signature-clear")) { Text(stringResource(Res.string.signature_clear)) }
+            TextButton(onClick = { s.useInk(); editor.sheet = Sheet.NONE }, enabled = s.strokes.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("signature-use")) { Text(stringResource(Res.string.signature_use)) }
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TextButton(onClick = app::requestSignatureImage, modifier = Modifier.heightIn(min = 48.dp).testTag("signature-pick")) { Text(stringResource(R.string.signature_pick)) }
+            TextButton(onClick = app::requestSignatureImage, modifier = Modifier.heightIn(min = 48.dp).testTag("signature-pick")) { Text(stringResource(Res.string.signature_pick)) }
             Row(
                 Modifier.heightIn(min = 48.dp).toggleable(s.whiteToTransparent, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = s::switchWhiteToTransparent)
                     .padding(horizontal = 8.dp).testTag("signature-white"),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.Switch(checked = s.whiteToTransparent, onCheckedChange = null)
-                Text(stringResource(R.string.signature_white), Modifier.padding(start = 8.dp))
+                Text(stringResource(Res.string.signature_white), Modifier.padding(start = 8.dp))
             }
         }
         if (app.savedSignatures.isNotEmpty()) {
-            Text(stringResource(R.string.signature_kept), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.signature_kept), style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(app.savedSignatures, key = { it.id }) { saved ->
-                    val label = stringResource(R.string.signature_kept_item)
+                    val label = stringResource(Res.string.signature_kept_item)
                     Box {
                         SignaturePreview(
                             saved.signature,
@@ -304,7 +304,7 @@ fun SignSheet(app: AppState, editor: EditorState) {
                                 .semantics { contentDescription = label }.testTag("signature-saved:${saved.id}"),
                         )
                         IconButton(onClick = { app.deleteSavedSignature(saved.id) }, modifier = Modifier.offset(108.dp, (-8).dp).testTag("signature-forget:${saved.id}")) {
-                            Icon(Icons.Default.Close, stringResource(R.string.signature_forget))
+                            Icon(Icons.Default.Close, stringResource(Res.string.signature_forget))
                         }
                     }
                 }
@@ -341,7 +341,7 @@ fun SignaturesOverlay(app: AppState, editor: EditorState, state: ViewerState) {
         val isSelected = s.selected == placed.id
         var drag by remember(placed.id, placed.rect) { mutableStateOf(Offset.Zero) }
         var grow by remember(placed.id, placed.rect) { mutableStateOf(Offset.Zero) }
-        val label = stringResource(R.string.signature_placed)
+        val label = stringResource(Res.string.signature_placed)
         with(density) {
             // The box takes at least 48 dp for touch; the outline is the signature's own rect.
             val minPx = 48.dp.toPx()
@@ -385,7 +385,7 @@ fun SignaturesOverlay(app: AppState, editor: EditorState, state: ViewerState) {
                     Modifier.offset { IntOffset((r.left + drag.x).roundToInt(), (r.top + drag.y - 52.dp.toPx()).roundToInt()) },
                     shape = RoundedCornerShape(8.dp), tonalElevation = 4.dp, shadowElevation = 4.dp,
                 ) {
-                    IconButton(onClick = { s.delete(placed.id) }, modifier = Modifier.testTag("signature-delete")) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                    IconButton(onClick = { s.delete(placed.id) }, modifier = Modifier.testTag("signature-delete")) { Icon(Icons.Default.Delete, stringResource(Res.string.delete)) }
                 }
             }
         }
@@ -394,10 +394,10 @@ fun SignaturesOverlay(app: AppState, editor: EditorState, state: ViewerState) {
         AlertDialog(
             onDismissRequest = { s.confirmFlatten = false },
             modifier = Modifier.testTag("flatten-dialog"),
-            title = { Text(stringResource(R.string.flatten_form)) },
-            text = { Text(stringResource(R.string.flatten_explain)) },
-            confirmButton = { TextButton(onClick = s::flatten, modifier = Modifier.testTag("flatten-confirm")) { Text(stringResource(R.string.flatten)) } },
-            dismissButton = { TextButton(onClick = { s.confirmFlatten = false }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(Res.string.flatten_form)) },
+            text = { Text(stringResource(Res.string.flatten_explain)) },
+            confirmButton = { TextButton(onClick = s::flatten, modifier = Modifier.testTag("flatten-confirm")) { Text(stringResource(Res.string.flatten)) } },
+            dismissButton = { TextButton(onClick = { s.confirmFlatten = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }

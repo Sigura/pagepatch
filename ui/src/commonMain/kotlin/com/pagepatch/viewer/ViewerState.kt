@@ -1,14 +1,15 @@
 package com.pagepatch.viewer
 
-import android.graphics.Bitmap
-import android.util.Log
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.pagepatch.R
+import com.pagepatch.ui.res.Res
+import com.pagepatch.ui.res.link_unsupported
+import org.jetbrains.compose.resources.StringResource
 import com.pagepatch.core.Rect
 import com.pagepatch.core.mul
 import com.pagepatch.core.viewer.ContinuousLayout
@@ -24,6 +25,8 @@ import com.pagepatch.core.viewer.pageToPixels
 import com.pagepatch.core.viewer.resolvePageInput
 import com.pagepatch.core.viewer.PagePoint
 import com.pagepatch.document.ViewerDocument
+import com.pagepatch.imageFromArgb
+import com.pagepatch.logWarning
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +49,7 @@ import kotlin.math.sqrt
  * A rendered page: `scale` is the pixels per point it was rendered at, `night` whether the filter ran on it.
  * `stale`: drawn from the document before an edit, until the edited page is rendered.
  */
-class PageBitmap(val bitmap: Bitmap, val scale: Double, val night: Boolean, val stale: Boolean = false)
+class PageBitmap(val bitmap: ImageBitmap, val scale: Double, val night: Boolean, val stale: Boolean = false)
 
 /** Why a page has no bitmap: the renderer couldn't read it, or it didn't fit in memory. */
 enum class PageFailure { UNREADABLE, TOO_LARGE }
@@ -58,7 +61,7 @@ data class DetailArea(val scale: Double, val night: Boolean, val left: Int, val 
 }
 
 /** The sharp part of a page whose whole bitmap is capped by MAX_PIXELS, at the layout's scale, drawn over the page bitmap. */
-class PageDetail(val bitmap: Bitmap, val area: DetailArea, val stale: Boolean = false)
+class PageDetail(val bitmap: ImageBitmap, val area: DetailArea, val stale: Boolean = false)
 
 /** Selected text on one page, from `anchor` to `focus` in either order. */
 class Selection(val text: PageText, val anchor: Int, val focus: Int) {
@@ -168,10 +171,10 @@ class ViewerState(
     var pendingUrl by mutableStateOf<String?>(null)
         private set
     /** A string resource to show once, as a snackbar. */
-    var message by mutableStateOf<Int?>(null)
+    var message by mutableStateOf<StringResource?>(null)
         private set
 
-    fun say(message: Int) {
+    fun say(message: StringResource) {
         this.message = message
     }
 
@@ -195,7 +198,7 @@ class ViewerState(
     var selection by mutableStateOf<Selection?>(null)
         private set
 
-    val thumbnails = mutableStateMapOf<Int, Bitmap>()
+    val thumbnails = mutableStateMapOf<Int, ImageBitmap>()
     private val thumbnailJobs = HashMap<Int, Job>()
 
     /** Find, a selection, a panel and dialogs keep the bars on screen. */
@@ -379,7 +382,7 @@ class ViewerState(
             target.action == "PrevPage" -> goToPosition(layout.position(currentPage) - 1)
             target.action == "FirstPage" -> goToPosition(0)
             target.action == "LastPage" -> goToPosition(layout.shownCount - 1)
-            else -> message = R.string.link_unsupported
+            else -> message = Res.string.link_unsupported
         }
     }
 
@@ -653,10 +656,10 @@ class ViewerState(
         } catch (e: CancellationException) {
             throw e
         } catch (e: OutOfMemoryError) {
-            Log.w(TAG, "The $what of page ${pageIndex + 1} didn't fit in memory", e)
+            logWarning("The $what of page ${pageIndex + 1} didn't fit in memory", e)
             failed(PageFailure.TOO_LARGE)
         } catch (e: RuntimeException) {
-            Log.w(TAG, "The $what of page ${pageIndex + 1} failed", e)
+            logWarning("The $what of page ${pageIndex + 1} failed", e)
             failed(PageFailure.UNREADABLE)
         }
     }
@@ -671,15 +674,15 @@ class ViewerState(
         val g = document.geometry[pageIndex]
         val w = a.right - a.left
         val h = a.bottom - a.top
-        val bitmap = withContext(render) { document.renderer.renderRegion(pageIndex, pw, ph, a.left, a.top, w, h) }
+        var bitmap = withContext(render) { document.renderer.renderRegion(pageIndex, pw, ph, a.left, a.top, w, h) }
         if (a.night) {
             val areas = withContext(core) { document.imageAreas(pageIndex, cancel) }
-            withContext(render) {
+            bitmap = withContext(render) {
                 val pixels = IntArray(w * h)
-                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                bitmap.readPixels(pixels)
                 val toPart = doubleArrayOf(1.0, 0.0, 0.0, 1.0, -a.left.toDouble(), -a.top.toDouble())
                 applyNightFilter(pixels, w, h, areas, mul(pageToPixels(g.view, g.rotate.toDouble(), a.scale), toPart), cancel)
-                bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+                imageFromArgb(pixels, w, h)
             }
         }
         details[pageIndex] = PageDetail(bitmap, a)
@@ -696,14 +699,14 @@ class ViewerState(
         val g = document.geometry[pageIndex]
         val w = max(1, (g.width * scale).roundToInt())
         val h = max(1, (g.height * scale).roundToInt())
-        val bitmap = withContext(render) { document.renderer.render(pageIndex, w, h) }
+        var bitmap = withContext(render) { document.renderer.render(pageIndex, w, h) }
         if (night) {
             val areas = withContext(core) { document.imageAreas(pageIndex, cancel) }
-            withContext(render) {
+            bitmap = withContext(render) {
                 val pixels = IntArray(w * h)
-                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                bitmap.readPixels(pixels)
                 applyNightFilter(pixels, w, h, areas, pageToPixels(g.view, g.rotate.toDouble(), scale), cancel)
-                bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+                imageFromArgb(pixels, w, h)
             }
         }
         bitmaps[pageIndex] = PageBitmap(bitmap, scale, night)
@@ -767,7 +770,6 @@ class ViewerState(
         /** Part of the viewport rendered past each edge of a page's sharp part. */
         const val DETAIL_MARGIN = 0.25
         const val MAX_THUMBNAILS = 60
-        private const val TAG = "Pagepatch"
         /** Part of the viewport width left on each side of a column zoomed to by a double tap. */
         const val COLUMN_MARGIN = 0.04
     }

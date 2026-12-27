@@ -4,8 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 
-enum class Mode { VIEW, EDIT }
-
 /** What an intent hands the app, per the intent table of the brief. */
 sealed interface Incoming {
     class Open(val uri: Uri, val mode: Mode, val writable: Boolean) : Incoming

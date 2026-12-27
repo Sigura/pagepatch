@@ -1,5 +1,6 @@
 package com.pagepatch.editor
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +55,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -63,7 +64,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pagepatch.AppState
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.Rect
 import com.pagepatch.core.edit.CellPick
 import com.pagepatch.core.edit.MEASURE_PX_PER_PT
@@ -461,7 +462,7 @@ fun regionOf(document: com.pagepatch.document.ViewerDocument, pageIndex: Int, re
     val f = regionFrame(g.view, g.rotate.toDouble(), rect, pxPerPt)
     val w = max(1, f.width)
     val h = max(1, f.height)
-    val bmp = document.renderer.renderRegion(pageIndex, f.pageWidth, f.pageHeight, f.left, f.top, w, h)
+    val bmp = document.renderer.renderRegion(pageIndex, f.pageWidth, f.pageHeight, f.left, f.top, w, h).asAndroidBitmap()
     val px = IntArray(w * h)
     bmp.getPixels(px, 0, w, 0, 0, w, h)
     bmp.recycle()
@@ -589,8 +590,8 @@ fun TableOverlay(app: AppState, editor: EditorState, state: ViewerState) {
             val text = if (drag.kind == DragKind.TABLE_MOVE) "x %.1f  y %.1f pt".format(t.bbox.x0 + drag.dx, t.bbox.y1 + drag.dy)
             else tables.readout(drag)!!.let { (axis, size, min) ->
                 val why = if (t.setup?.origin == "raster") "ink" else "image"
-                if (min > MIN_CELL && size <= min + 1e-6) stringResource(R.string.table_size_min, axis, drag.index, "%.1f".format(size), "%.1f".format(min), why)
-                else stringResource(R.string.table_size_readout, axis, drag.index, "%.1f".format(size))
+                if (min > MIN_CELL && size <= min + 1e-6) stringResource(Res.string.table_size_min, axis, drag.index, "%.1f".format(size), "%.1f".format(min), why)
+                else stringResource(Res.string.table_size_readout, axis, drag.index, "%.1f".format(size))
             }
             Text(
                 text, color = Color.White, fontSize = 11.sp,
@@ -602,7 +603,7 @@ fun TableOverlay(app: AppState, editor: EditorState, state: ViewerState) {
     val selTable = tables.table(tables.cell?.tableId)
     if (selTable != null && editor.tool == Tool.SELECT && tables.editing == null && drag == null) {
         val r = viewRect(state, selTable.pageIndex, selTable.bbox)
-        val label = stringResource(R.string.table_move_grip)
+        val label = stringResource(Res.string.table_move_grip)
         // The grip: 48 dp to touch, drawn smaller, at the table's top-left corner; the drag itself goes through the pages' gestures.
         Box(
             Modifier.offset { IntOffset((r.left - 20.dp.toPx() - 24.dp.toPx()).roundToInt(), (r.top - 20.dp.toPx() - 24.dp.toPx()).roundToInt()) }
@@ -616,9 +617,9 @@ fun TableOverlay(app: AppState, editor: EditorState, state: ViewerState) {
         AlertDialog(
             onDismissRequest = { tables.colFit = null },
             modifier = Modifier.testTag("col-fit"),
-            text = { Text(stringResource(R.string.table_col_fit, "%.1f".format(by))) },
-            confirmButton = { TextButton(onClick = tables::shrinkColumn, modifier = Modifier.testTag("prompt-shrink")) { Text(stringResource(R.string.table_shrink)) } },
-            dismissButton = { TextButton(onClick = { tables.colFit = null }, modifier = Modifier.testTag("prompt-cancel")) { Text(stringResource(R.string.cancel)) } },
+            text = { Text(stringResource(Res.string.table_col_fit, "%.1f".format(by))) },
+            confirmButton = { TextButton(onClick = tables::shrinkColumn, modifier = Modifier.testTag("prompt-shrink")) { Text(stringResource(Res.string.table_shrink)) } },
+            dismissButton = { TextButton(onClick = { tables.colFit = null }, modifier = Modifier.testTag("prompt-cancel")) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -636,20 +637,20 @@ private fun CellToolbar(tables: TableTool, t: Table, ref: CellPick, r: androidx.
         shape = RoundedCornerShape(8.dp), tonalElevation = 3.dp, shadowElevation = 4.dp,
     ) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.table_cell, ref.row + 1, ref.col + 1), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
+            Text(stringResource(Res.string.table_cell, ref.row + 1, ref.col + 1), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
             @Composable
-            fun btn(label: String, desc: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+            fun btn(label: String, desc: org.jetbrains.compose.resources.StringResource, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
                 val d = stringResource(desc)
                 TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).testTag(tag).semantics { contentDescription = d }) { Text(label) }
             }
-            btn("✎", R.string.table_edit_cell, "cell-edit") { tables.editCell(ref) }
-            btn("+↑", R.string.table_row_above, "row-above") { tables.run(op("tableInsertRow", ref.row, "above")) }
-            btn("+↓", R.string.table_row_below, "row-below") { tables.run(op("tableInsertRow", ref.row, "below")) }
-            btn("−row", R.string.table_row_delete, "row-delete", t.rows.size >= 2) { tables.run(op("tableDeleteRow", ref.row)) }
-            btn("+←", R.string.table_col_left, "col-left") { tables.run(op("tableInsertCol", ref.col, "left")) }
-            btn("+→", R.string.table_col_right, "col-right") { tables.run(op("tableInsertCol", ref.col, "right")) }
-            btn("−col", R.string.table_col_delete, "col-delete", t.cols.size >= 2) { tables.run(op("tableDeleteCol", ref.col)) }
-            btn("✕", R.string.table_delete, "table-delete") { tables.run(Json.obj("type" to Json.Str("deleteElement"), "elementId" to id)) }
+            btn("✎", Res.string.table_edit_cell, "cell-edit") { tables.editCell(ref) }
+            btn("+↑", Res.string.table_row_above, "row-above") { tables.run(op("tableInsertRow", ref.row, "above")) }
+            btn("+↓", Res.string.table_row_below, "row-below") { tables.run(op("tableInsertRow", ref.row, "below")) }
+            btn("−row", Res.string.table_row_delete, "row-delete", t.rows.size >= 2) { tables.run(op("tableDeleteRow", ref.row)) }
+            btn("+←", Res.string.table_col_left, "col-left") { tables.run(op("tableInsertCol", ref.col, "left")) }
+            btn("+→", Res.string.table_col_right, "col-right") { tables.run(op("tableInsertCol", ref.col, "right")) }
+            btn("−col", Res.string.table_col_delete, "col-delete", t.cols.size >= 2) { tables.run(op("tableDeleteCol", ref.col)) }
+            btn("✕", Res.string.table_delete, "table-delete") { tables.run(Json.obj("type" to Json.Str("deleteElement"), "elementId" to id)) }
         }
     }
 }
@@ -673,22 +674,22 @@ private fun SetupBar(tables: TableTool, s: Setup, state: ViewerState) {
         val m = s.mesh
         if (m == null) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.setup_step1), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.setup_step1), style = MaterialTheme.typography.titleSmall)
                 var cols by remember(s) { mutableStateOf(s.cols.toString()) }
                 var rows by remember(s) { mutableStateOf(s.rows.toString()) }
                 var border by remember(s) { mutableStateOf(com.pagepatch.core.json.Json.Num(s.borderWidth).stringify()) }
                 var header by remember(s) { mutableStateOf(s.headerRows.toString()) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(tables, stringResource(R.string.setup_cols), cols, "setup-cols", Modifier.weight(1f)) { cols = it; it.toIntOrNull()?.let { n -> s.cols = n } }
-                    NumberField(tables, stringResource(R.string.setup_rows), rows, "setup-rows", Modifier.weight(1f)) { rows = it; it.toIntOrNull()?.let { n -> s.rows = n } }
+                    NumberField(tables, stringResource(Res.string.setup_cols), cols, "setup-cols", Modifier.weight(1f)) { cols = it; it.toIntOrNull()?.let { n -> s.cols = n } }
+                    NumberField(tables, stringResource(Res.string.setup_rows), rows, "setup-rows", Modifier.weight(1f)) { rows = it; it.toIntOrNull()?.let { n -> s.rows = n } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(tables, stringResource(R.string.setup_border), border, "setup-border", Modifier.weight(1f), decimal = true) { border = it; it.replace(',', '.').toDoubleOrNull()?.let { n -> s.borderWidth = n } }
-                    NumberField(tables, stringResource(R.string.setup_header), header, "setup-header", Modifier.weight(1f)) { header = it; it.toIntOrNull()?.let { n -> s.headerRows = n } }
+                    NumberField(tables, stringResource(Res.string.setup_border), border, "setup-border", Modifier.weight(1f), decimal = true) { border = it; it.replace(',', '.').toDoubleOrNull()?.let { n -> s.borderWidth = n } }
+                    NumberField(tables, stringResource(Res.string.setup_header), header, "setup-header", Modifier.weight(1f)) { header = it; it.toIntOrNull()?.let { n -> s.headerRows = n } }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = tables::cancelSetup, modifier = Modifier.heightIn(min = 48.dp).testTag("setup-cancel")) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = { tables.step1(state) }, enabled = s.step1Valid, modifier = Modifier.heightIn(min = 48.dp).testTag("setup-ok")) { Text(stringResource(R.string.setup_next)) }
+                    TextButton(onClick = tables::cancelSetup, modifier = Modifier.heightIn(min = 48.dp).testTag("setup-cancel")) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = { tables.step1(state) }, enabled = s.step1Valid, modifier = Modifier.heightIn(min = 48.dp).testTag("setup-ok")) { Text(stringResource(Res.string.setup_next)) }
                 }
             }
             return@Surface
@@ -700,32 +701,32 @@ private fun SetupBar(tables: TableTool, s: Setup, state: ViewerState) {
         val yellow = unsnappedVertices(m)
         Column(Modifier.padding(4.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.setup_size, rows, cols), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
+                Text(stringResource(Res.string.setup_size, rows, cols), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 6.dp))
                 var border by remember(s) { mutableStateOf(Json.Num(s.borderWidth).stringify()) }
                 var header by remember(s) { mutableStateOf(s.headerRows.toString()) }
-                NumberField(tables, stringResource(R.string.setup_border), border, "setup-border", Modifier.widthIn(max = 110.dp), decimal = true) { border = it; it.replace(',', '.').toDoubleOrNull()?.let { n -> s.borderWidth = max(0.0, n) } }
-                NumberField(tables, stringResource(R.string.setup_header), header, "setup-header", Modifier.widthIn(max = 90.dp).padding(start = 4.dp)) { header = it; it.toIntOrNull()?.let { n -> s.headerRows = max(0, n) } }
+                NumberField(tables, stringResource(Res.string.setup_border), border, "setup-border", Modifier.widthIn(max = 110.dp), decimal = true) { border = it; it.replace(',', '.').toDoubleOrNull()?.let { n -> s.borderWidth = max(0.0, n) } }
+                NumberField(tables, stringResource(Res.string.setup_header), header, "setup-header", Modifier.widthIn(max = 90.dp).padding(start = 4.dp)) { header = it; it.toIntOrNull()?.let { n -> s.headerRows = max(0, n) } }
                 @Composable
-                fun btn(label: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+                fun btn(label: org.jetbrains.compose.resources.StringResource, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
                     TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(label)) }
-                btn(R.string.setup_row_add, "setup-row-add") { tables.changeRow(state, 1) }
-                btn(R.string.setup_row_join, "setup-row-join", rows >= 2) { tables.changeRow(state, -1) }
-                btn(R.string.setup_col_add, "setup-col-add") { tables.changeCol(state, 1) }
-                btn(R.string.setup_col_join, "setup-col-join", cols >= 2) { tables.changeCol(state, -1) }
+                btn(Res.string.setup_row_add, "setup-row-add") { tables.changeRow(state, 1) }
+                btn(Res.string.setup_row_join, "setup-row-join", rows >= 2) { tables.changeRow(state, -1) }
+                btn(Res.string.setup_col_add, "setup-col-add") { tables.changeCol(state, 1) }
+                btn(Res.string.setup_col_join, "setup-col-join", cols >= 2) { tables.changeCol(state, -1) }
                 Row(Modifier.heightIn(min = 48.dp).clickable { s.range = !s.range }.padding(end = 8.dp).testTag("setup-range"), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = s.range, onCheckedChange = { s.range = it })
-                    Text(stringResource(R.string.setup_range))
+                    Text(stringResource(Res.string.setup_range))
                 }
-                btn(R.string.setup_merge, "setup-merge", sel != null && (sel[0] != sel[2] || sel[1] != sel[3])) { tables.merge() }
-                btn(R.string.setup_split, "setup-split", sel != null) { tables.split(state) }
-                btn(R.string.setup_reset, "setup-reset") { tables.reset(state) }
-                btn(R.string.cancel, "setup-cancel") { tables.cancelSetup() }
-                btn(R.string.setup_confirm, "setup-confirm") { tables.confirm(state) }
+                btn(Res.string.setup_merge, "setup-merge", sel != null && (sel[0] != sel[2] || sel[1] != sel[3])) { tables.merge() }
+                btn(Res.string.setup_split, "setup-split", sel != null) { tables.split(state) }
+                btn(Res.string.setup_reset, "setup-reset") { tables.reset(state) }
+                btn(Res.string.cancel, "setup-cancel") { tables.cancelSetup() }
+                btn(Res.string.setup_confirm, "setup-confirm") { tables.confirm(state) }
             }
-            if (off > 0) Text(stringResource(R.string.setup_off_band, off), color = Off, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp).testTag("setup-warnings"))
+            if (off > 0) Text(stringResource(Res.string.setup_off_band, off), color = Off, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp).testTag("setup-warnings"))
             if (yellow.isNotEmpty()) {
                 val list = yellow.take(8).joinToString(", ") { (r, c) -> "R${r + 1}C${c + 1}" } + if (yellow.size > 8) " +${yellow.size - 8}" else ""
-                Text(stringResource(R.string.setup_unsnapped, list), color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp))
+                Text(stringResource(Res.string.setup_unsnapped, list), color = Color(0xFFB45309), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp))
             }
         }
     }
@@ -762,13 +763,13 @@ fun CellBar(app: AppState, tables: TableTool, modifier: Modifier = Modifier) {
                             else -> false
                         }
                     },
-                label = { Text(stringResource(R.string.table_cell_text, ref.row + 1, ref.col + 1)) },
+                label = { Text(stringResource(Res.string.table_cell_text, ref.row + 1, ref.col + 1)) },
             )
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 var size by remember(ref.tableId, ref.row, ref.col) { mutableStateOf(auto.fontSize?.let { "%.1f".format(it) } ?: "") }
                 OutlinedTextField(
                     value = size, onValueChange = { size = it; it.replace(',', '.').toDoubleOrNull()?.takeIf { v -> v in 1.0..400.0 }?.let { v -> tables.cellSize = v } },
-                    label = { Text(stringResource(R.string.font_size)) }, singleLine = true,
+                    label = { Text(stringResource(Res.string.font_size)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { tables.applyCell() }),
                     modifier = Modifier.widthIn(max = 96.dp).testTag("cell-size"),
@@ -789,10 +790,10 @@ fun CellBar(app: AppState, tables: TableTool, modifier: Modifier = Modifier) {
                 }
                 Row(Modifier.heightIn(min = 48.dp).testTag("cell-fill"), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = bg != null, onCheckedChange = { on -> tables.cellBackground = if (on) (auto.background ?: com.pagepatch.core.Color("gray", listOf(1.0))).toJson() else Json.Null })
-                    Text(stringResource(R.string.table_fill))
+                    Text(stringResource(Res.string.table_fill))
                 }
                 for (f in FILLS) {
-                    val label = stringResource(R.string.table_fill_colour)
+                    val label = stringResource(Res.string.table_fill_colour)
                     Box(
                         Modifier.size(48.dp).clickable { tables.cellBackground = com.pagepatch.core.Color("rgb", f).toJson() }.padding(10.dp)
                             .background(Color(f[0].toFloat(), f[1].toFloat(), f[2].toFloat()), RoundedCornerShape(4.dp))
@@ -802,9 +803,9 @@ fun CellBar(app: AppState, tables: TableTool, modifier: Modifier = Modifier) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = tables::cancelCell, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-cancel")) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { tables.nextCell(false) }, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-next")) { Text(stringResource(R.string.table_next_cell)) }
-                TextButton(onClick = { tables.applyCell() }, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-done")) { Text(stringResource(R.string.done)) }
+                TextButton(onClick = tables::cancelCell, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-cancel")) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { tables.nextCell(false) }, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-next")) { Text(stringResource(Res.string.table_next_cell)) }
+                TextButton(onClick = { tables.applyCell() }, modifier = Modifier.heightIn(min = 48.dp).testTag("cell-done")) { Text(stringResource(Res.string.done)) }
             }
         }
     }

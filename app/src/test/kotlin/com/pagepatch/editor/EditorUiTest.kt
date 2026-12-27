@@ -27,7 +27,7 @@ import com.pagepatch.AppState
 import com.pagepatch.FakeFiles
 import com.pagepatch.FakeOpener
 import com.pagepatch.Fixtures
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.Screen
 import com.pagepatch.Source
 import com.pagepatch.document.Mode
@@ -217,7 +217,7 @@ class EditorUiTest {
         val app = editing()
         app.fontFilePicked("notes.ttf", "not a font".toByteArray())
         rule.waitForIdle()
-        assertEquals(R.string.font_unreadable, app.editor.message)
+        assertEquals(Res.string.font_unreadable, app.editor.message)
         assertEquals("Helvetica", app.editor.fontFamily)
         assertTrue(app.installedFonts.none { it.source == "local" })
     }

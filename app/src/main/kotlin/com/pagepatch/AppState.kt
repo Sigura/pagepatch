@@ -1,5 +1,6 @@
 package com.pagepatch
 
+import com.pagepatch.ui.res.*
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import com.pagepatch.core.fonts.FontFace
@@ -10,13 +11,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import com.pagepatch.core.PdfError
 import com.pagepatch.core.edit.ApplyResult
 import com.pagepatch.core.edit.EditOp
@@ -154,7 +156,7 @@ class AppState(
     var saveFailure by mutableStateOf<SaveFailure?>(null)
         private set
     /** A short message for the user, as a string resource. */
-    var notice by mutableStateOf<Int?>(null)
+    var notice by mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null)
         private set
     /** The name of the file a save has just written, for the "Saved" snackbar. */
     var savedName by mutableStateOf<String?>(null)
@@ -296,12 +298,12 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_unreadable))
+                screen = Screen.Damaged(source.name, UiText.of(e.message, Res.string.error_unreadable))
                 return@launch
             } catch (e: SecurityException) {
                 // The grant was revoked between the pick and the read.
                 workspaces.delete(id)
-                screen = Screen.Damaged(source.name, UiText.of(e.message, R.string.error_inaccessible))
+                screen = Screen.Damaged(source.name, UiText.of(e.message, Res.string.error_inaccessible))
                 return@launch
             }
             show(state, copied)
@@ -531,7 +533,7 @@ class AppState(
         } catch (e: RuntimeException) {
             if (e is CancellationException) throw e
             // A form core can't read: the document stays, without fields to fill.
-            if (doc === d) notice = R.string.edit_failed
+            if (doc === d) notice = Res.string.edit_failed
             return
         }
         if (doc !== d) return
@@ -540,7 +542,7 @@ class AppState(
         xfaForm = form
         if (always) hasForm = had
         // A dynamic XFA form has nothing to fill here: said once, on entering edit mode.
-        if (always && xfaOnly) notice = R.string.form_xfa_only
+        if (always && xfaOnly) notice = Res.string.form_xfa_only
         if (always) xfaScripts = scripts
         newlyInvalid?.let { xfaInvalid = it }
     }
@@ -549,7 +551,7 @@ class AppState(
 
     /** A picked PNG or JPEG: it becomes the signature to place. `format` is "png" or "jpeg". */
     fun signatureImagePicked(bytes: ByteArray?, format: String?) {
-        if (bytes == null || format == null) editor.message = R.string.signature_unreadable
+        if (bytes == null || format == null) editor.message = Res.string.signature_unreadable
         else editor.signing.useImage(bytes, format)
     }
 
@@ -561,7 +563,7 @@ class AppState(
     fun fontFilePicked(displayName: String?, bytes: ByteArray?) {
         val add = addFont ?: return
         if (bytes == null) {
-            editor.message = R.string.font_unreadable
+            editor.message = Res.string.font_unreadable
             return
         }
         scope.launch {
@@ -569,17 +571,17 @@ class AppState(
                 withContext(io) { add(displayName ?: "font.ttf", bytes) }
             } catch (e: com.pagepatch.core.fonts.UnsupportedFontException) {
                 editor.message = when (e.reason) {
-                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.CFF_OUTLINES -> R.string.font_cff
-                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.UNREADABLE -> R.string.font_unreadable
+                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.CFF_OUTLINES -> Res.string.font_cff
+                    com.pagepatch.core.fonts.UnsupportedFontException.Reason.UNREADABLE -> Res.string.font_unreadable
                 }
                 return@launch
             } catch (e: java.io.IOException) {
-                editor.message = R.string.font_unreadable
+                editor.message = Res.string.font_unreadable
                 return@launch
             }
             installedFonts = withContext(io) { fonts.list() }.sortedBy { it.postscriptName.lowercase() }
             val face = added.firstOrNull { it.embeddable }
-            if (face != null) editor.pickFont(face.postscriptName, null) else editor.message = R.string.font_not_embeddable
+            if (face != null) editor.pickFont(face.postscriptName, null) else editor.message = Res.string.font_not_embeddable
         }
     }
 
@@ -664,7 +666,7 @@ class AppState(
         // Core can't encrypt again: an edited protected file is saved without its password, and the user is told once.
         if (next.ops.isNotEmpty() && d.encrypted && !d.warned) {
             d.warned = true
-            notice = R.string.edit_encrypted
+            notice = Res.string.edit_encrypted
         }
         val before = history
         history = next
@@ -695,7 +697,7 @@ class AppState(
                     history = before
                     d.redo = before.redo
                     busy = false
-                    notice = R.string.edit_failed
+                    notice = Res.string.edit_failed
                 }
                 return@launch
             }
@@ -875,12 +877,12 @@ class AppState(
                 if (g == null || document.isClosed || g.width <= 0.0 || g.height <= 0.0) return@withContext null
                 val scale = SHARE_PAGE_SIZE / maxOf(g.width, g.height)
                 com.pagepatch.render.renderOrNull("The page to share") {
-                    val bitmap = document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1))
+                    val bitmap = document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1)).asAndroidBitmap()
                     ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                 }
             }
             if (png == null) {
-                v.say(R.string.share_page_failed)
+                v.say(Res.string.share_page_failed)
                 return@writeJob
             }
             val name = "${document.name.removeSuffix(".pdf").removeSuffix(".PDF")}-p${page + 1}.png"
@@ -980,7 +982,7 @@ class AppState(
         val base = d.base ?: return
         val current = com.pagepatch.core.edit.deskewOf(history.ops, k)
         if (com.pagepatch.core.edit.hasPageEdits(history.ops, pages.orEmpty(), origPages, k)) {
-            notice = R.string.straighten_blocked
+            notice = Res.string.straighten_blocked
             return
         }
         val model = origPages.getOrNull(k) ?: pages?.getOrNull(k) ?: return
@@ -1001,12 +1003,12 @@ class AppState(
             }
             if (doc !== d) return@launch
             if (op == null) {
-                notice = R.string.straighten_no_ink
+                notice = Res.string.straighten_no_ink
                 return@launch
             }
             val was = (current?.obj?.get("angle") as? Json.Num)?.value ?: 0.0
             if (angle == null && abs(op.obj.getValue("angle").num - was) < 0.05) {
-                notice = R.string.straighten_already
+                notice = Res.string.straighten_already
                 return@launch
             }
             change(history.deskew(listOf(op)))
@@ -1035,10 +1037,10 @@ class AppState(
                 throw e
             } catch (e: IOException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_unreadable))
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, Res.string.error_files_unreadable))
             } catch (e: SecurityException) {
                 dir.deleteRecursively()
-                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, R.string.error_files_inaccessible))
+                screen = Screen.Damaged(sources.joinToString { it.name }, UiText.of(e.message, Res.string.error_files_inaccessible))
             }
         }
     }
@@ -1066,10 +1068,10 @@ class AppState(
                     sources.map { s -> MergeFile(s.name, File.createTempFile("add-", ".pdf", dir).also { f -> copy(s.uri, f) {} }) }
                 }
             } catch (e: IOException) {
-                m.state.errors.add(UiText.of(e.message, R.string.error_files_unreadable))
+                m.state.errors.add(UiText.of(e.message, Res.string.error_files_unreadable))
                 return@launch
             } catch (e: SecurityException) {
-                m.state.errors.add(UiText.of(e.message, R.string.error_files_inaccessible))
+                m.state.errors.add(UiText.of(e.message, Res.string.error_files_inaccessible))
                 return@launch
             }
             if (screen === m) m.state.add(copies)
@@ -1209,7 +1211,7 @@ class AppState(
                 val w = THUMB_WIDTH
                 val h = (w * g.height / g.width).roundToInt().coerceIn(1, 4 * w)
                 com.pagepatch.render.renderOrNull("The recent-files thumbnail") {
-                    val page = document.renderer.render(0, w, h)
+                    val page = document.renderer.render(0, w, h).asAndroidBitmap()
                     val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
                     ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                 }
@@ -1267,6 +1269,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             recoverable = app.recoverable,
             onRestore = { app.restore(it.id) },
             onDiscard = { app.discardRecoverable(it.id) },
+            licencesDialog = { onClose -> com.pagepatch.launcher.LicencesDialog(onClose) },
         )
         is Screen.Opening -> {
             BackHandler(onBack = app::cancelOpening)
@@ -1312,12 +1315,12 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         AlertDialog(
             onDismissRequest = app::confirmCancel,
             modifier = Modifier.testTag("unsaved-dialog"),
-            title = { Text(stringResource(R.string.unsaved_title)) },
-            text = { Text(stringResource(R.string.unsaved_text)) },
-            confirmButton = { TextButton(onClick = app::confirmSave) { Text(stringResource(R.string.save)) } },
+            title = { Text(stringResource(Res.string.unsaved_title)) },
+            text = { Text(stringResource(Res.string.unsaved_text)) },
+            confirmButton = { TextButton(onClick = app::confirmSave) { Text(stringResource(Res.string.save)) } },
             dismissButton = {
-                TextButton(onClick = app::confirmDiscard) { Text(stringResource(R.string.discard)) }
-                TextButton(onClick = app::confirmCancel) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = app::confirmDiscard) { Text(stringResource(Res.string.discard)) }
+                TextButton(onClick = app::confirmCancel) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -1325,29 +1328,29 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
         AlertDialog(
             onDismissRequest = app::dismissNotice,
             text = { Text(stringResource(n)) },
-            confirmButton = { TextButton(onClick = app::dismissNotice) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = app::dismissNotice) { Text(stringResource(Res.string.ok)) } },
         )
     }
     if (app.notice == null && app.xfaScripts > 0) {
         AlertDialog(
             onDismissRequest = app::dismissXfaScripts,
-            text = { Text(pluralStringResource(R.plurals.form_scripts, app.xfaScripts, app.xfaScripts)) },
-            confirmButton = { TextButton(onClick = app::dismissXfaScripts) { Text(stringResource(R.string.ok)) } },
+            text = { Text(pluralStringResource(Res.plurals.form_scripts, app.xfaScripts, app.xfaScripts)) },
+            confirmButton = { TextButton(onClick = app::dismissXfaScripts) { Text(stringResource(Res.string.ok)) } },
         )
     }
     if (app.notice == null && app.xfaScripts == 0) app.xfaInvalid?.let { v ->
         AlertDialog(
             onDismissRequest = app::dismissXfaInvalid,
-            text = { Text(v.message ?: stringResource(R.string.form_invalid, v.caption ?: v.name)) },
-            confirmButton = { TextButton(onClick = app::dismissXfaInvalid) { Text(stringResource(R.string.ok)) } },
+            text = { Text(v.message ?: stringResource(Res.string.form_invalid, v.caption ?: v.name)) },
+            confirmButton = { TextButton(onClick = app::dismissXfaInvalid) { Text(stringResource(Res.string.ok)) } },
         )
     }
     app.saveFailure?.let { f ->
         AlertDialog(
             onDismissRequest = app::dismissSaveFailure,
-            title = { Text(stringResource(R.string.save_failed_title)) },
-            text = { Text(stringResource(if (f.restored) R.string.save_failed_restored else R.string.save_failed_text, f.name, f.reason)) },
-            confirmButton = { TextButton(onClick = app::dismissSaveFailure) { Text(stringResource(R.string.ok)) } },
+            title = { Text(stringResource(Res.string.save_failed_title)) },
+            text = { Text(stringResource(if (f.restored) Res.string.save_failed_restored else Res.string.save_failed_text, f.name, f.reason)) },
+            confirmButton = { TextButton(onClick = app::dismissSaveFailure) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }
