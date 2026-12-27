@@ -43,6 +43,7 @@ class RenderTest {
                     val ms = (System.nanoTime() - started) / 1_000_000
                     if (i == 0) File(out, "${f.nameWithoutExtension}-p1.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
                     println("${f.name} p${i + 1}: ${d.commands.size} commands, $ms ms${if (d.warnings.isEmpty()) "" else ", warnings: " + d.warnings.joinToString("; ")}")
+                    d.warnings.filter { it.startsWith("a glyph outline is broken") }.forEach { failures.add("${f.name} p${i + 1}: $it") }
                 } catch (e: Exception) {
                     failures.add("${f.name} p${i + 1}: $e")
                 }

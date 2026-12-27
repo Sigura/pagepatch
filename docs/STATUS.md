@@ -283,8 +283,10 @@ Verify on a device: the shortcuts on a long press of the app icon, the haptic ti
 ### Linux .deb, page rendering (2026-12-27)
 
 - `core/.../render/`: `PageDrawer` turns a page into drawing commands (paths, glyph outlines, images, colours) through `FontSource` and `ImageDecoder`, with `checkCancel`. `desktop` draws them with Skia (`SkiaPainter`), takes fonts from the bundled `fonts/` set (`DesktopFonts`) and decodes JPEG with ImageIO (`JpegDecoder`). The window shows every page in a scrolling column at the window width, drawn on one background thread.
-- `RenderTest` (`./gradlew :desktop:test`, not part of `scripts/check.sh`): every fixture's first 3 pages draw (27 fixtures), all 79 text boxes of core's models have ink under them, and the 6 scans differ from pdf.js's `golden/renders` by 1.06 to 5.49 per channel (0–255). `scripts/check.sh` passes.
-- Open: `forms.pdf` page 1 warns "a glyph outline is broken: Offset is outside the bounds of the DataView". Renders weren't looked at by eye; they are written to `desktop/build/renders/`.
+- `RenderTest` (`./gradlew :desktop:test`, run by `scripts/check.sh`): every fixture's first 3 pages draw (27 fixtures), all 79 text boxes of core's models have ink under them, and the 6 scans differ from pdf.js's `golden/renders` by 1.06 to 5.49 per channel (0–255). `scripts/check.sh` passes.
+- `forms.pdf`'s embedded NotoSans subset (written by the reference through pdf-lib and fontkit) has a short loca whose odd glyph starts are rounded down a byte, so glyphs 2 to 4 failed with "Offset is outside the bounds of the DataView". `SfntFont` now reads a glyph from the next byte when the header at the stored offset is implausible and the one after it isn't, which fontkit doesn't do. `RenderTest` fails on a broken glyph outline.
+- Open: `TtfSubset.kt` copies the same fontkit bug (short loca, glyphs not padded), so a saved PDF that embeds a subset can lose glyphs in other viewers. Waiting for the owner's decision on fixing the writer.
+- Renders weren't looked at by eye; they are written to `desktop/build/renders/`.
 
 ## Open items for the owner
 

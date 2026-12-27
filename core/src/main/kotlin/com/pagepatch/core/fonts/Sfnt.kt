@@ -66,6 +66,9 @@ class SfntFont(private val b: ByteArray) {
         if (glyfPos == nextPos) return emptyList()
         val glyf = table("glyf")
         var p = glyf.offset + (glyfPos ?: 0).toInt()
+        // fontkit's subsetter (and pdf-lib's, which uses it) writes a short loca without padding glyphs, so an
+        // odd start is rounded down a byte. Unlike fontkit, read such a glyph from the next byte.
+        if (indexToLocFormat == 0 && !plausibleGlyph(p) && plausibleGlyph(p + 1)) p++
         val numberOfContours = i16(p)
         p += 10
         val points = ArrayList<Point>()
@@ -130,6 +133,16 @@ class SfntFont(private val b: ByteArray) {
             }
         }
         return out
+    }
+
+    private val maxContours: Int? by lazy { tables["maxp"]?.takeIf { it.length >= 10 && u32(it.offset) == 0x10000L }?.let { u16(it.offset + 8) } }
+
+    /** A glyph header at [at]: a contour count maxp allows and an ordered bounding box. */
+    private fun plausibleGlyph(at: Int): Boolean {
+        if (at < 0 || at + 10 > b.size) return false
+        val n = i16(at)
+        if (n < -1 || n > (maxContours ?: Short.MAX_VALUE.toInt())) return false
+        return i16(at + 2) <= i16(at + 6) && i16(at + 4) <= i16(at + 8)
     }
 
     /** TTFGlyph._parseGlyphCoord: the new value and the next read position. */
