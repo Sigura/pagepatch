@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
             files = ContentUris(),
             workspaces = Workspaces(File(filesDir, "workspaces")),
             fonts = fonts,
-            typeface = fonts::typeface,
+            typeface = { face -> fonts.typeface(face)?.let { androidx.compose.ui.text.font.FontFamily(it) } },
             scope = scope,
             io = Dispatchers.IO,
             core = coreThread.asCoroutineDispatcher(),
@@ -177,7 +177,10 @@ class MainActivity : ComponentActivity() {
             share = ::shareFile,
             shareDir = File(cacheDir, "share"),
             imageDecoder = com.pagepatch.render.BitmapImageDecoder,
-            requestPrint = { name, adapter -> getSystemService(android.print.PrintManager::class.java)?.print(name, adapter, null) },
+            requestPrint = { name, job ->
+                val adapter = com.pagepatch.print.PdfPrintAdapter(job.name, job.bytes, job.pageCount, scope, coreThread.asCoroutineDispatcher(), Dispatchers.IO)
+                getSystemService(android.print.PrintManager::class.java)?.print(name, adapter, null)
+            },
             signatureStore = com.pagepatch.editor.SignatureStore(File(filesDir, "signatures")),
             requestSignatureImage = { signaturePicker.launch(arrayOf("image/png", "image/gif", "image/jpeg")) },
             // Providers label fonts inconsistently, often as octet-stream; the file itself is checked when it's added.
@@ -392,7 +395,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Light or dark as the system is, in the wallpaper's colours on Android 12 and later. */
+/** Light or dark as the system is, in the wallpaper's colours on Android 12 and later; with the licence screen. */
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
@@ -403,5 +406,7 @@ fun AppTheme(content: @Composable () -> Unit) {
         dark -> darkColorScheme()
         else -> lightColorScheme()
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalLicencesDialog provides { onClose -> com.pagepatch.launcher.LicencesDialog(onClose) }, content = content)
+    }
 }

@@ -1,17 +1,13 @@
 package com.pagepatch
 
 import com.pagepatch.ui.res.*
-import android.graphics.Bitmap
-import android.graphics.Typeface
 import com.pagepatch.core.fonts.FontFace
 import com.pagepatch.editor.EditorState
 import com.pagepatch.viewer.EditMode
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,11 +44,10 @@ import com.pagepatch.merge.MergeFile
 import com.pagepatch.merge.MergeScreen
 import com.pagepatch.merge.MergeState
 import com.pagepatch.recent.RecentFile
-import com.pagepatch.recent.RecentFiles
+import com.pagepatch.recent.RecentList
 import com.pagepatch.viewer.Panel
 import com.pagepatch.viewer.ViewerScreen
 import com.pagepatch.viewer.ViewerState
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -101,6 +96,9 @@ sealed interface Pending {
     class Merge(val sources: List<Source>, val skipped: Int) : Pending
 }
 
+/** A document for the print dialog: its name, the bytes Save would write, and their page count. */
+class PrintJob(val name: String, val bytes: ByteArray, val pageCount: Int)
+
 /** Why a save did not happen. `restored`: the source got its original bytes back after a failed overwrite. */
 class SaveFailure(val name: String, val reason: String, val restored: Boolean)
 
@@ -110,7 +108,7 @@ class SaveFailure(val name: String, val reason: String, val restored: Boolean)
  * after each change, so it can be restored after the activity or the process is gone.
  */
 class AppState(
-    private val recent: RecentFiles,
+    private val recent: RecentList,
     private val opener: DocumentOpener,
     private val files: UriAccess,
     private val workspaces: Workspaces,
@@ -123,18 +121,18 @@ class AppState(
     private val requestSaveAs: (suggestedName: String) -> Unit = {},
     /** Asks where to write a Merge & Pages export (a PDF, or a zip when `zip`); the answer comes to `exportTo`. */
     private val requestExport: (suggestedName: String, zip: Boolean) -> Unit = { _, _ -> },
-    /** Sends a file to other apps. */
-    private val share: (file: File, name: String) -> Unit = { _, _ -> },
+    /** Sends a file to other apps; null where there is no share sheet, and Share is left out. */
+    private val share: ((file: File, name: String) -> Unit)? = null,
     private val shareDir: File? = null,
     /** The recent list after each change: the app icon's shortcuts. */
     private val onRecentChanged: (List<RecentFile>) -> Unit = {},
-    /** An installed face as an Android typeface, for the font picker's samples. */
-    val typeface: (FontFace) -> Typeface? = { null },
+    /** An installed face as a font family, for the font picker's samples. */
+    val typeface: (FontFace) -> androidx.compose.ui.text.font.FontFamily? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
     /** JPEG data for the pieces a scanned or image table is cut into. */
     private val imageDecoder: com.pagepatch.core.edit.ImageDecoder? = null,
-    /** Opens the system print dialog for a job name and the adapter that writes its pages. */
-    private val requestPrint: (jobName: String, adapter: android.print.PrintDocumentAdapter) -> Unit = { _, _ -> },
+    /** Opens the system print dialog for a job name and the document to print; null where printing isn't offered. */
+    private val requestPrint: ((jobName: String, job: PrintJob) -> Unit)? = null,
     /** Signatures kept for later (M12); none are kept without it. */
     private val signatureStore: com.pagepatch.editor.SignatureStore? = null,
     /** Opens the system picker for a PNG or JPEG signature; the answer comes to `signatureImagePicked`. */
@@ -165,6 +163,12 @@ class AppState(
     fun dismissSaved() {
         savedName = null
     }
+
+    /** Share and Share page are offered (Android's share sheet). */
+    val canShare: Boolean get() = share != null
+
+    /** Print is offered (Android's print dialog). */
+    val canPrint: Boolean get() = requestPrint != null
 
     /** Save, Share or Print is writing the document (or the save dialog is open): the others wait. */
     var writing by mutableStateOf(false)
@@ -337,7 +341,7 @@ class AppState(
         val d = doc ?: return
         screen = Screen.Opening(d.state.name, null)
         scope.launch {
-            withContext(io) { com.pagepatch.crash.PdfGuard.forget(key) }
+            withContext(io) { opener.forget(key) }
             display(d)
         }
     }
@@ -859,7 +863,7 @@ class AppState(
                 failed(SaveFailure(d.state.name, e.message ?: e.toString(), restored = false))
                 return@writeJob
             }
-            share(file, d.state.name)
+            share?.invoke(file, d.state.name)
         }
     }
 
@@ -877,8 +881,7 @@ class AppState(
                 if (g == null || document.isClosed || g.width <= 0.0 || g.height <= 0.0) return@withContext null
                 val scale = SHARE_PAGE_SIZE / maxOf(g.width, g.height)
                 com.pagepatch.render.renderOrNull("The page to share") {
-                    val bitmap = document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1)).asAndroidBitmap()
-                    ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                    encodePng(document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1)))
                 }
             }
             if (png == null) {
@@ -895,7 +898,7 @@ class AppState(
                 failed(SaveFailure(name, e.message ?: e.toString(), restored = false))
                 return@writeJob
             }
-            share(file, name)
+            share?.invoke(file, name)
         }
     }
 
@@ -909,7 +912,7 @@ class AppState(
             val bytes = savedBytes(d)
             val count = withContext(core) { loadPdf(bytes).doc.pageCount() }
             if (doc !== d) return@writeJob
-            requestPrint(d.state.name.removeSuffix(".pdf"), com.pagepatch.print.PdfPrintAdapter(d.state.name, bytes, count, scope, core, io))
+            requestPrint?.invoke(d.state.name.removeSuffix(".pdf"), PrintJob(d.state.name, bytes, count))
         }
     }
 
@@ -1211,9 +1214,8 @@ class AppState(
                 val w = THUMB_WIDTH
                 val h = (w * g.height / g.width).roundToInt().coerceIn(1, 4 * w)
                 com.pagepatch.render.renderOrNull("The recent-files thumbnail") {
-                    val page = document.renderer.render(0, w, h).asAndroidBitmap()
-                    val tile = if (h > w * 4 / 3) Bitmap.createBitmap(page, 0, 0, w, w * 4 / 3) else page
-                    ByteArrayOutputStream().also { tile.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                    val page = document.renderer.render(0, w, h)
+                    encodePng(if (h > w * 4 / 3) cropImage(page, 0, 0, w, w * 4 / 3) else page)
                 }
             } ?: return@launch
             withContext(io) { recent.saveThumbnail(uri, png) }
@@ -1254,9 +1256,19 @@ class AppState(
     }
 }
 
+/** The licence screen with its way back, which each app's theme provides; without one the menu item is left out. */
+val LocalLicencesDialog = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (onClose: () -> Unit) -> Unit)?> { null }
+
 /** The screen for the app's state; the activity supplies the file picker, other apps for links and the clipboard. */
 @Composable
-fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, onCopy: (String) -> Unit, onMergePicker: () -> Unit = {}, onAddToMerge: () -> Unit = {}) {
+fun App(
+    app: AppState,
+    onOpenPicker: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    onMergePicker: () -> Unit = {},
+    onAddToMerge: () -> Unit = {},
+) {
     when (val s = app.screen) {
         Screen.Launcher -> LauncherScreen(
             app.recentFiles,
@@ -1269,7 +1281,7 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
             recoverable = app.recoverable,
             onRestore = { app.restore(it.id) },
             onDiscard = { app.discardRecoverable(it.id) },
-            licencesDialog = { onClose -> com.pagepatch.launcher.LicencesDialog(onClose) },
+            licencesDialog = LocalLicencesDialog.current,
         )
         is Screen.Opening -> {
             BackHandler(onBack = app::cancelOpening)
@@ -1295,8 +1307,8 @@ fun App(app: AppState, onOpenPicker: () -> Unit, onOpenUrl: (String) -> Unit, on
                 }
             }
             ViewerScreen(
-                v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = app::shareDocument, onPrint = app::print,
-                onSharePage = app::sharePage,
+                v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = if (app.canShare) app::shareDocument else null, onPrint = if (app.canPrint) app::print else null,
+                onSharePage = if (app.canShare) app::sharePage else null,
                 onEdit = if (v.document.viewOnly == null) ({ app.setMode(Mode.EDIT) }) else null,
                 edit = if (editing) EditMode(app, app.editor, app.installedFonts, app.typeface) { app.setMode(Mode.VIEW) } else null,
                 writing = app.writing, savedName = app.savedName, onSavedShown = app::dismissSaved,

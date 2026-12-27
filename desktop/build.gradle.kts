@@ -28,6 +28,9 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.pagepatch.desktop.MainKt"
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("rules.pro"))
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
             packageName = "pagepatch"

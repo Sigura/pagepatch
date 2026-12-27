@@ -240,11 +240,11 @@ private fun SignaturePreview(signature: Json, modifier: Modifier) {
     val ink = signature.obj["ink"]
     val image = signature.obj["image"]
     val bitmap = remember(image) {
-        image?.obj?.getValue("data")?.str?.let { d -> Base64.getDecoder().decode(d).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }
+        image?.obj?.getValue("data")?.str?.let { d -> com.pagepatch.decodeImageBytes(Base64.getDecoder().decode(d)) }
     }
     Box(modifier.background(Color.White, RoundedCornerShape(4.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))) {
         if (ink != null) Canvas(Modifier.fillMaxSize().padding(4.dp)) { drawInk(ink) }
-        else if (bitmap != null) androidx.compose.foundation.Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize().padding(4.dp))
+        else if (bitmap != null) androidx.compose.foundation.Image(bitmap, null, Modifier.fillMaxSize().padding(4.dp))
     }
 }
 

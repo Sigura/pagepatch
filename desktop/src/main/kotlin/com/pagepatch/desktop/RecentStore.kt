@@ -3,41 +3,44 @@ package com.pagepatch.desktop
 import com.pagepatch.core.json.Json
 import com.pagepatch.logWarning
 import com.pagepatch.recent.RecentFile
+import com.pagepatch.recent.RecentList
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
 /**
  * The launcher's list, newest first, in `<dir>/recent.json`, with one PNG thumbnail per entry in `<dir>/thumbs/`.
- * An entry's `uri` is the file's absolute path; `available` is false once the file is gone.
+ * An entry's `uri` is the file's absolute path; `available` is false once the file is gone. `<dir>/saved.txt` lists
+ * the SHA-256 of the files this app saved, newest first.
  */
-class RecentStore(private val dir: File, private val max: Int = 30) {
+class RecentStore(private val dir: File, private val max: Int = 30, private val maxSaved: Int = 200) : RecentList {
     private val file = File(dir, "recent.json")
     private val thumbDir = File(dir, "thumbs")
+    private val savedFile = File(dir, "saved.txt")
 
-    fun list(): List<RecentFile> = read().map { it.copy(available = File(it.uri).isFile) }
+    override fun list(): List<RecentFile> = read().map { it.copy(available = File(it.uri).isFile) }
 
-    fun find(path: String): RecentFile? = read().firstOrNull { it.uri == path }
+    override fun find(uri: String): RecentFile? = read().firstOrNull { it.uri == uri }
 
-    fun opened(path: String, name: String, now: Long, pages: Int) {
-        val old = find(path)
-        write(listOf(RecentFile(path, name, old?.lastPage ?: 0, old?.zoom ?: 1.0, now, pages = pages, bookmarks = old?.bookmarks.orEmpty())) + read().filter { it.uri != path })
+    override fun opened(uri: String, name: String, now: Long, pages: Int) {
+        val old = find(uri)
+        write(listOf(RecentFile(uri, name, old?.lastPage ?: 0, old?.zoom ?: 1.0, now, pages = pages, bookmarks = old?.bookmarks.orEmpty())) + read().filter { it.uri != uri })
     }
 
-    fun savePosition(path: String, page: Int, zoom: Double) = write(read().map { if (it.uri == path) it.copy(lastPage = page, zoom = zoom) else it })
+    override fun savePosition(uri: String, page: Int, zoom: Double) = write(read().map { if (it.uri == uri) it.copy(lastPage = page, zoom = zoom) else it })
 
-    fun setBookmarks(path: String, pages: List<Int>) = write(read().map { if (it.uri == path) it.copy(bookmarks = pages.distinct().sorted()) else it })
+    override fun setBookmarks(uri: String, pages: List<Int>) = write(read().map { if (it.uri == uri) it.copy(bookmarks = pages.distinct().sorted()) else it })
 
-    fun remove(path: String) = write(read().filter { it.uri != path })
+    override fun remove(uri: String) = write(read().filter { it.uri != uri })
 
-    fun clear() = write(emptyList())
+    override fun clear() = write(emptyList())
 
-    fun thumbnail(path: String): File? = thumbFile(path).takeIf { it.exists() }
+    override fun thumbnail(uri: String): File? = thumbFile(uri).takeIf { it.exists() }
 
     /** Stores a thumbnail for a listed entry; call off the main thread. */
-    fun saveThumbnail(path: String, png: ByteArray) {
-        if (read().none { it.uri == path }) return
-        val f = thumbFile(path)
+    override fun saveThumbnail(uri: String, png: ByteArray) {
+        if (read().none { it.uri == uri }) return
+        val f = thumbFile(uri)
         thumbDir.mkdirs()
         val tmp = File.createTempFile("thumb", ".tmp", thumbDir)
         tmp.writeBytes(png)
@@ -88,11 +91,19 @@ class RecentStore(private val dir: File, private val max: Int = 30) {
         for (path in dropped) thumbFile(path).delete()
     }
 
-    companion object {
-        /** `$XDG_DATA_HOME/pagepatch`, by default `~/.local/share/pagepatch`. */
-        fun defaultDir(): File {
-            val data = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: (System.getProperty("user.home") + "/.local/share")
-            return File(data, "pagepatch")
-        }
+    override fun savedHere(bytes: ByteArray) {
+        val hash = sha256(bytes)
+        val kept = listOf(hash) + savedHashes().filter { it != hash }.take(maxSaved - 1)
+        dir.mkdirs()
+        val tmp = File.createTempFile("saved", ".tmp", dir)
+        tmp.writeText(kept.joinToString("\n"))
+        if (!tmp.renameTo(savedFile)) throw IOException("Could not write $savedFile")
     }
+
+    override fun wasSavedHere(bytes: ByteArray): Boolean = sha256(bytes) in savedHashes()
+
+
+    private fun savedHashes(): List<String> = if (savedFile.exists()) savedFile.readLines().filter { it.isNotBlank() } else emptyList()
+
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

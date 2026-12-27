@@ -66,3 +66,30 @@ object JpegDecoder : ImageDecoder {
         }
     }
 }
+
+/** Edit mode's decoder: JPEG pieces of scanned tables as [JpegDecoder] reads them, and PNG or GIF signatures through Skia. */
+object SkiaImageDecoder : ImageDecoder {
+    override fun decode(bytes: ByteArray, filter: String): DecodedImage? {
+        if (filter != "PNG" && filter != "GIF") return JpegDecoder.decode(bytes, filter)
+        val image = try {
+            org.jetbrains.skia.Image.makeFromEncoded(bytes)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        val w = image.width
+        val h = image.height
+        val bitmap = org.jetbrains.skia.Bitmap()
+        bitmap.allocPixels(org.jetbrains.skia.ImageInfo(w, h, org.jetbrains.skia.ColorType.RGBA_8888, org.jetbrains.skia.ColorAlphaType.UNPREMUL))
+        if (!image.readPixels(bitmap)) return null
+        val rgba = bitmap.readPixels() ?: return null
+        val data = ByteArray(w * h * 3)
+        val alpha = ByteArray(w * h)
+        for (i in 0 until w * h) {
+            data[i * 3] = rgba[i * 4]
+            data[i * 3 + 1] = rgba[i * 4 + 1]
+            data[i * 3 + 2] = rgba[i * 4 + 2]
+            alpha[i] = rgba[i * 4 + 3]
+        }
+        return DecodedImage(w, h, 3, data, alpha)
+    }
+}

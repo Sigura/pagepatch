@@ -144,7 +144,8 @@ fun testApp(
 ) = AppState(
     recent, opener.opener, files, workspaces, fonts,
     scope, io, Dispatchers.Unconfined, Dispatchers.Unconfined,
-    requestSaveAs = requestSaveAs, requestExport = requestExport, clock = clock, requestPrint = requestPrint,
+    requestSaveAs = requestSaveAs, requestExport = requestExport, clock = clock,
+    requestPrint = { name, job -> requestPrint(name, com.pagepatch.print.PdfPrintAdapter(job.name, job.bytes, job.pageCount, scope, Dispatchers.Unconfined, io)) },
     signatureStore = signatureStore, requestSignatureImage = requestSignatureImage, imageDecoder = imageDecoder,
     requestFontFile = requestFontFile, addFont = fonts::add, share = share, shareDir = shareDir,
 )

@@ -18,22 +18,22 @@ class RecentFiles(
     /** Where thumbnails are kept, one PNG per entry; null keeps none. */
     private val thumbDir: File? = null,
     private val maxSaved: Int = 200,
-) {
-    fun list(): List<RecentFile> {
+) : RecentList {
+    override fun list(): List<RecentFile> {
         val granted = grantedUris()
         return read().map { it.copy(available = it.uri in granted) }
     }
 
-    fun opened(uri: String, name: String, now: Long, pages: Int = 0) {
+    override fun opened(uri: String, name: String, now: Long, pages: Int) {
         val old = read().firstOrNull { it.uri == uri }
         write(listOf(RecentFile(uri, name, old?.lastPage ?: 0, old?.zoom ?: 1.0, now, pages = if (pages > 0) pages else old?.pages ?: 0, bookmarks = old?.bookmarks.orEmpty())) + read().filter { it.uri != uri })
     }
 
     /** The entry's thumbnail, if one was saved. */
-    fun thumbnail(uri: String): File? = thumbFile(uri)?.takeIf { it.exists() }
+    override fun thumbnail(uri: String): File? = thumbFile(uri)?.takeIf { it.exists() }
 
     /** Stores a thumbnail for a listed entry; call off the main thread. */
-    fun saveThumbnail(uri: String, png: ByteArray) {
+    override fun saveThumbnail(uri: String, png: ByteArray) {
         val f = thumbFile(uri) ?: return
         if (read().none { it.uri == uri }) return
         f.parentFile?.mkdirs()
@@ -48,30 +48,30 @@ class RecentFiles(
         return File(dir, "$hash.png")
     }
 
-    fun find(uri: String): RecentFile? = read().firstOrNull { it.uri == uri }
+    override fun find(uri: String): RecentFile? = read().firstOrNull { it.uri == uri }
 
-    fun savePosition(uri: String, page: Int, zoom: Double) {
+    override fun savePosition(uri: String, page: Int, zoom: Double) {
         write(read().map { if (it.uri == uri) it.copy(lastPage = page, zoom = zoom) else it })
     }
 
-    fun remove(uri: String) = write(read().filter { it.uri != uri })
+    override fun remove(uri: String) = write(read().filter { it.uri != uri })
 
     /** The pages the reader bookmarked in a listed file, by page index. */
-    fun setBookmarks(uri: String, pages: List<Int>) {
+    override fun setBookmarks(uri: String, pages: List<Int>) {
         write(read().map { if (it.uri == uri) it.copy(bookmarks = pages.distinct().sorted()) else it })
     }
 
-    fun clear() = write(emptyList())
+    override fun clear() = write(emptyList())
 
     /** Notes a file this app saved, by the SHA-256 of its bytes; the newest [maxSaved] are kept. Call off the main thread. */
-    fun savedHere(bytes: ByteArray) {
+    override fun savedHere(bytes: ByteArray) {
         val hash = sha256(bytes)
         val kept = listOf(hash) + savedHashes().filter { it != hash }.take(maxSaved - 1)
         prefs.edit().putString(SAVED_KEY, JSONArray(kept).toString()).apply()
     }
 
     /** Whether these bytes are a file this app saved (see [savedHere]). Call off the main thread. */
-    fun wasSavedHere(bytes: ByteArray): Boolean = sha256(bytes) in savedHashes()
+    override fun wasSavedHere(bytes: ByteArray): Boolean = sha256(bytes) in savedHashes()
 
     private fun savedHashes(): List<String> {
         val arr = JSONArray(prefs.getString(SAVED_KEY, "[]"))

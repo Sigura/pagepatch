@@ -93,7 +93,7 @@ object PdfGuard : com.pagepatch.document.RenderGuard {
 
     /** "Try again" on the message. */
     @Synchronized
-    fun forget(key: String) {
+    override fun forget(key: String) {
         val set = list()
         if (set.remove(key)) dir?.let { save(File(it, "crashed.txt"), set) }
     }
