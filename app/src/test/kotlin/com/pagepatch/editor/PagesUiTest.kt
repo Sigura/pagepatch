@@ -149,6 +149,32 @@ class PagesUiTest {
         assertEquals(listOf(1, 2, 0, 3), (app.screen as Screen.Viewer).state.displayOrder)
     }
 
+    @Test fun holdingADragAtTheBottomEdgeScrollsTheList() {
+        val app = editing("merged-300")
+        rule.onNodeWithTag("tool-pages").performScrollTo().performClick()
+        rule.waitForIdle()
+        val list = rule.onNodeWithTag("page-list").fetchSemanticsNode().boundsInRoot
+        val row = rule.onNodeWithTag("page-row:0").fetchSemanticsNode().boundsInRoot
+        val shown = (list.height / row.height).toInt()
+        // The list keeps scrolling while the finger stays at the edge, so the clock is driven by hand.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("page-row:0").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithTag("page-row:0").performTouchInput {
+            val dy = list.bottom - 4 - row.center.y
+            repeat(10) { moveBy(Offset(0f, dy / 10)) }
+        }
+        // Two seconds held at the edge, letting each frame's scroll run.
+        repeat(120) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        rule.onNodeWithTag("page-list").performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { !app.busy }
+        rule.waitForIdle()
+        val order = (app.screen as Screen.Viewer).state.displayOrder!!
+        assertTrue("page 0 landed at ${order.indexOf(0)}, $shown rows fit", order.indexOf(0) > 2 * shown)
+        assertEquals((1 until app.pages!!.size).toList(), order - 0)
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun aMouseDragsAPageWithoutALongPress() {
         val app = editing("labelled")

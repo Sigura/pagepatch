@@ -1,6 +1,21 @@
 package com.pagepatch.merge
 
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.layout.LocalPinnableContainer
 import kotlinx.coroutines.coroutineScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.isPrimaryPressed
@@ -280,65 +295,95 @@ private fun PageGrid(state: MergeState, modifier: Modifier, touchSelecting: Bool
     val grid = rememberLazyGridState()
     val lineColor = MaterialTheme.colorScheme.primary
     // A long press picks the page up (with the selection, if it is selected); it lands on the tile under its centre.
+    // finger is in the grid's item coordinates, grab in the tile's own: they hold while the grid scrolls. The tile
+    // stays in its place, faded, and a copy follows the finger above the grid, since its place may scroll away.
     var dragged by remember { mutableStateOf<String?>(null) }
-    var dragBy by remember { mutableStateOf(Offset.Zero) }
+    var finger by remember { mutableStateOf(Offset.Zero) }
+    var grab by remember { mutableStateOf(Offset.Zero) }
+    var dragSize by remember { mutableStateOf(IntSize.Zero) }
+    // From the grid's item coordinates to the box's, fixed while the grid scrolls.
+    var itemToBox by remember { mutableStateOf(Offset.Zero) }
     var target by remember { mutableStateOf<Int?>(null) }
-    fun dropPlace(key: String): Int? {
-        val info = grid.layoutInfo.visibleItemsInfo
-        val me = info.firstOrNull { it.key == key } ?: return target
-        val c = Offset(me.offset.x + me.size.width / 2f, me.offset.y + me.size.height / 2f) + dragBy
-        return info.firstOrNull { c.x >= it.offset.x && c.x < it.offset.x + it.size.width && c.y >= it.offset.y && c.y < it.offset.y + it.size.height }?.index ?: target
+    var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    fun dropPlace(): Int? {
+        val c = finger - grab + Offset(dragSize.width / 2f, dragSize.height / 2f)
+        return grid.layoutInfo.visibleItemsInfo.firstOrNull { c.x >= it.offset.x && c.x < it.offset.x + it.size.width && c.y >= it.offset.y && c.y < it.offset.y + it.size.height }?.index ?: target
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(132.dp),
-        state = grid,
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.testTag("merge-grid").pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) keys = awaitPointerEvent(PointerEventPass.Initial).keyboardModifiers
-            }
-        },
-    ) {
-        itemsIndexed(state.pages, key = { _, p -> p.key }) { i, p ->
-            val from = state.pages.indexOfFirst { it.key == dragged }
-            val line = target.takeIf { dragged != null && dragged != p.key && it == i }?.let { if (it > from) 1 else -1 }
-            PageTile(
-                state, i, p, thumbPx, selected = p.key in state.selected,
-                modifier = Modifier.then(if (dragged == p.key) Modifier.zIndex(1f).graphicsLayer { translationX = dragBy.x; translationY = dragBy.y; shadowElevation = 8f } else Modifier.animateItem())
-                    .drawWithContent {
-                        drawContent()
-                        // Before the tile when moving back, after it when moving forward.
-                        if (line != null) drawRect(lineColor, Offset(if (line > 0) size.width - 3.dp.toPx() else 0f, 0f), Size(3.dp.toPx(), size.height))
-                    }
-                    .combinedClickable(
-                    onClick = {
-                        val mode = when {
-                            keys.isShiftPressed -> SelectMode.RANGE
-                            keys.isCtrlPressed || (touchSelecting && state.selected.isNotEmpty()) -> SelectMode.TOGGLE
-                            else -> SelectMode.ONLY
+    val edgePx = with(LocalDensity.current) { DRAG_EDGE.toPx() }
+    LaunchedEffect(dragged) {
+        if (dragged == null) return@LaunchedEffect
+        autoScrollWhileDragging(grid, edgePx, { finger.y }, { grid.layoutInfo.let { it.viewportStartOffset to it.viewportEndOffset } }) { target = dropPlace() }
+    }
+    Box(modifier.onPlaced { box = it }) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(132.dp),
+            state = grid,
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.testTag("merge-grid").pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) keys = awaitPointerEvent(PointerEventPass.Initial).keyboardModifiers
+                }
+            },
+        ) {
+            itemsIndexed(state.pages, key = { _, p -> p.key }) { i, p ->
+                val from = state.pages.indexOfFirst { it.key == dragged }
+                val line = target.takeIf { dragged != null && dragged != p.key && it == i }?.let { if (it > from) 1 else -1 }
+                KeepComposedWhile(dragged == p.key)
+                val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                PageTile(
+                    state, i, p, thumbPx, selected = p.key in state.selected,
+                    modifier = Modifier.onPlaced { placed[0] = it }.then(if (dragged == p.key) Modifier.alpha(0.4f) else Modifier.animateItem())
+                        .drawWithContent {
+                            drawContent()
+                            // Before the tile when moving back, after it when moving forward.
+                            if (line != null) drawRect(lineColor, Offset(if (line > 0) size.width - 3.dp.toPx() else 0f, 0f), Size(3.dp.toPx(), size.height))
                         }
-                        state.select(p.key, mode)
-                    },
-                    onLongClick = {
-                        if (p.key !in state.selected) state.select(p.key, SelectMode.TOGGLE)
-                        setTouchSelecting(true)
-                    },
-                ).pointerInput(p.key) {
-                    fun reset() { dragged = null; target = null; dragBy = Offset.Zero }
-                    detectReorderDrag(
-                        onDragStart = { dragged = p.key; dragBy = Offset.Zero; target = null },
-                        onDrag = { change, d -> change.consume(); dragBy += d; target = dropPlace(p.key) },
-                        onDragEnd = {
-                            val t = target
-                            if (t != null) state.move(if (p.key in state.selected) state.selected else setOf(p.key), t)
-                            reset()
+                        .combinedClickable(
+                        onClick = {
+                            val mode = when {
+                                keys.isShiftPressed -> SelectMode.RANGE
+                                keys.isCtrlPressed || (touchSelecting && state.selected.isNotEmpty()) -> SelectMode.TOGGLE
+                                else -> SelectMode.ONLY
+                            }
+                            state.select(p.key, mode)
                         },
-                        onDragCancel = { reset() },
-                    )
-                },
-            )
+                        onLongClick = {
+                            if (p.key !in state.selected) state.select(p.key, SelectMode.TOGGLE)
+                            setTouchSelecting(true)
+                        },
+                    ).pointerInput(p.key) {
+                        fun reset() { dragged = null; target = null }
+                        detectReorderDrag(
+                            onDragStart = { at ->
+                                val slot = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == p.key }
+                                val o = slot?.offset?.let { Offset(it.x.toFloat(), it.y.toFloat()) } ?: Offset.Zero
+                                val inBox = placed[0]?.let { me -> box?.localPositionOf(me, Offset.Zero) } ?: o
+                                grab = at; finger = o + at; itemToBox = inBox - o; dragSize = slot?.size ?: size; target = null; dragged = p.key
+                            },
+                            onDrag = { change, d -> change.consume(); finger += d; target = dropPlace() },
+                            onDragEnd = {
+                                val t = target
+                                if (t != null) state.move(if (p.key in state.selected) state.selected else setOf(p.key), t)
+                                reset()
+                            },
+                            onDragCancel = { reset() },
+                        )
+                    },
+                )
+            }
+        }
+        val shownAt = state.pages.indexOfFirst { it.key == dragged }
+        if (shownAt >= 0) {
+            val page = state.pages[shownAt]
+            val density = LocalDensity.current
+            Box(
+                Modifier.offset { (finger - grab + itemToBox).round() }.size(with(density) { DpSize(dragSize.width.toDp(), dragSize.height.toDp()) })
+                    .zIndex(1f).graphicsLayer { shadowElevation = 8f }.clearAndSetSemantics { },
+            ) {
+                PageTile(state, shownAt, page, thumbPx, selected = page.key in state.selected, modifier = Modifier.background(MaterialTheme.colorScheme.surface))
+            }
         }
     }
 }
@@ -379,22 +424,61 @@ private fun PageTile(state: MergeState, index: Int, p: PageItem, thumbPx: Int, s
  * passes the touch slop, as lists do on desktops.
  */
 suspend fun PointerInputScope.detectReorderDrag(
-    onDragStart: () -> Unit,
+    onDragStart: (Offset) -> Unit,
     onDrag: (PointerInputChange, Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) = coroutineScope {
-    launch { detectDragGesturesAfterLongPress({ onDragStart() }, onDragEnd, onDragCancel, onDrag) }
+    launch { detectDragGesturesAfterLongPress(onDragStart, onDragEnd, onDragCancel, onDrag) }
     launch {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (down.type != PointerType.Mouse || !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
             var over = Offset.Zero
             val start = awaitTouchSlopOrCancellation(down.id) { change, slop -> change.consume(); over = slop } ?: return@awaitEachGesture
-            onDragStart()
+            onDragStart(down.position)
             onDrag(start, over)
             val done = drag(start.id) { onDrag(it, it.positionChange()); it.consume() }
             if (done) onDragEnd() else onDragCancel()
         }
+    }
+}
+
+/** How close to the list's top or bottom a dragged item has to be for the list to scroll. */
+val DRAG_EDGE = 56.dp
+
+/**
+ * Scrolls [list] each frame while [along] (the finger, in the list's item coordinates) is within [edgePx] of the
+ * viewport's start or end, faster the closer it gets, up to a third of the edge per frame. Runs until cancelled.
+ * It asks for frames only while there is something to scroll, so a drag held still lets the UI go idle.
+ */
+suspend fun autoScrollWhileDragging(list: ScrollableState, edgePx: Float, along: () -> Float, viewport: () -> Pair<Int, Int>, onScrolled: () -> Unit) {
+    fun depth(): Float {
+        val y = along()
+        val (start, end) = viewport()
+        return when {
+            y < start + edgePx -> -(start + edgePx - y)
+            y > end - edgePx -> y - (end - edgePx)
+            else -> 0f
+        }.coerceIn(-edgePx, edgePx)
+    }
+    while (true) {
+        snapshotFlow { depth() }.first { it != 0f }
+        withFrameNanos { }
+        val d = depth()
+        if (d == 0f) continue
+        if (list.dispatchRawDelta(d / 3) != 0f) onScrolled()
+        // At the end of the list: wait for the finger to move before trying again.
+        else snapshotFlow { depth() }.first { it != d }
+    }
+}
+
+/** Keeps a lazy list's item composed while it is dragged, even once its own place has scrolled out of view. */
+@Composable
+fun KeepComposedWhile(pinned: Boolean) {
+    val container = LocalPinnableContainer.current
+    DisposableEffect(pinned, container) {
+        val handle = if (pinned) container?.pin() else null
+        onDispose { handle?.release() }
     }
 }

@@ -14,7 +14,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.runtime.mutableIntStateOf
 import com.pagepatch.merge.detectReorderDrag
+import com.pagepatch.merge.DRAG_EDGE
+import com.pagepatch.merge.KeepComposedWhile
+import com.pagepatch.merge.autoScrollWhileDragging
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -717,82 +725,113 @@ private fun PageList(app: AppState, state: ViewerState) {
     val listState = rememberLazyListState()
     val current by rememberUpdatedState(list)
     // A long press picks a page up; it lands where its centre is dropped, among the arranged pages.
+    // fingerY is in the list's item coordinates, grabY in the row's own: they hold while the list scrolls. The row
+    // stays in its place, faded, and a copy of its top follows the finger above the list, since its place may scroll away.
     var dragged by remember { mutableStateOf<Int?>(null) }
-    var dragY by remember { mutableFloatStateOf(0f) }
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var grabY by remember { mutableFloatStateOf(0f) }
+    var dragHeight by remember { mutableIntStateOf(0) }
+    // From the list's item coordinates to the box's, fixed while the list scrolls.
+    var itemToBox by remember { mutableFloatStateOf(0f) }
     var target by remember { mutableStateOf<Int?>(null) }
-    fun dropPlace(k: Int): Int? {
-        val info = listState.layoutInfo.visibleItemsInfo
-        val me = info.firstOrNull { it.key == k } ?: return target
-        val centre = me.offset + dragY + me.size / 2
-        val over = info.firstOrNull { centre >= it.offset && centre < it.offset + it.size } ?: return target
+    var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    fun dropPlace(): Int? {
+        val centre = fingerY - grabY + dragHeight / 2
+        val over = listState.layoutInfo.visibleItemsInfo.firstOrNull { centre >= it.offset && centre < it.offset + it.size } ?: return target
         return over.index.coerceAtMost(current.order.count { it < current.base } - 1)
     }
-    LazyColumn(Modifier.testTag("page-list"), state = listState) {
-        itemsIndexed(list.order, key = { _, k -> k }) { i, k ->
-            val own = k < list.base
-            val m = pages[k]
-            LaunchedEffect(k) { if (k < state.pageCount) state.requestThumbnail(k, widthPx) }
-            val changes = ops.count { opPage(it, pages, app.origPages) == k }
-            val line = target.takeIf { dragged != null && dragged != k && it == i }?.let { if (it > current.order.indexOf(dragged!!)) 1 else -1 }
-            Column(
-                Modifier.fillMaxWidth().zIndex(if (dragged == k) 1f else 0f)
-                    .graphicsLayer { if (dragged == k) { translationY = dragY; shadowElevation = 8f } }
-                    .drawWithContent {
-                        drawContent()
-                        if (line != null) drawRect(lineColor, Offset(0f, if (line > 0) size.height - 3.dp.toPx() else 0f), Size(size.width, 3.dp.toPx()))
-                    }
-                    .then(
-                        if (!own) Modifier else Modifier.pointerInput(k) {
-                            fun reset() { dragged = null; target = null; dragY = 0f }
-                            detectReorderDrag(
-                                onDragStart = { if (!app.busy) { dragged = k; dragY = 0f; target = current.order.indexOf(k) } },
-                                onDrag = { change, d -> if (dragged == k) { change.consume(); dragY += d.y; target = dropPlace(k) } },
-                                onDragEnd = { val t = target; if (dragged == k && t != null) current.moveTo(k, t)?.let { app.edit(it) }; reset() },
-                                onDragCancel = { reset() },
-                            )
-                        },
-                    )
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable { if (k < state.pageCount) state.goToPage(k) }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("page-row:$k"),
+    val edgePx = with(LocalDensity.current) { DRAG_EDGE.toPx() }
+    LaunchedEffect(dragged) {
+        if (dragged == null) return@LaunchedEffect
+        autoScrollWhileDragging(listState, edgePx, { fingerY }, { listState.layoutInfo.let { it.viewportStartOffset to it.viewportEndOffset } }) { target = dropPlace() }
+    }
+    @Composable
+    fun summary(k: Int, i: Int) {
+        val m = pages[k]
+        val changes = ops.count { opPage(it, pages, app.origPages) == k }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val g = state.document.geometry.getOrNull(k)
+            Canvas(
+                Modifier.width(56.dp).aspectRatio(((g?.width ?: 1.0) / (g?.height ?: 1.0)).toFloat()).background(Color.White)
+                    .graphicsLayer { rotationZ = list.rotation(k).toFloat() },
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val g = state.document.geometry.getOrNull(k)
-                    Canvas(
-                        Modifier.width(56.dp).aspectRatio(((g?.width ?: 1.0) / (g?.height ?: 1.0)).toFloat()).background(Color.White)
-                            .graphicsLayer { rotationZ = list.rotation(k).toFloat() },
-                    ) {
-                        state.thumbnails[k]?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(stringResource(if (m.added == true) Res.string.page_added_n else Res.string.page_n, i + 1))
-                        val notes = listOfNotNull(
-                            list.rotation(k).takeIf { it != 0 }?.let { "$it°" },
-                            changes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.unsaved_changes, it, it) },
-                            deskewOf(ops, k)?.let { stringResource(Res.string.straightened, String.format(java.util.Locale.ROOT, "%.2f", it.obj.getValue("angle").num)) },
+                state.thumbnails[k]?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) }
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stringResource(if (m.added == true) Res.string.page_added_n else Res.string.page_n, i + 1))
+                val notes = listOfNotNull(
+                    list.rotation(k).takeIf { it != 0 }?.let { "$it°" },
+                    changes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.unsaved_changes, it, it) },
+                    deskewOf(ops, k)?.let { stringResource(Res.string.straightened, String.format(java.util.Locale.ROOT, "%.2f", it.obj.getValue("angle").num)) },
+                )
+                if (notes.isNotEmpty()) Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    Box(Modifier.onPlaced { box = it }) {
+        LazyColumn(Modifier.testTag("page-list"), state = listState) {
+            itemsIndexed(list.order, key = { _, k -> k }) { i, k ->
+                val own = k < list.base
+                val m = pages[k]
+                LaunchedEffect(k) { if (k < state.pageCount) state.requestThumbnail(k, widthPx) }
+                val line = target.takeIf { dragged != null && dragged != k && it == i }?.let { if (it > current.order.indexOf(dragged!!)) 1 else -1 }
+                KeepComposedWhile(dragged == k)
+                val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                Column(
+                    Modifier.fillMaxWidth().onPlaced { placed[0] = it }.then(if (dragged == k) Modifier.alpha(0.4f) else Modifier)
+                        .drawWithContent {
+                            drawContent()
+                            if (line != null) drawRect(lineColor, Offset(0f, if (line > 0) size.height - 3.dp.toPx() else 0f), Size(size.width, 3.dp.toPx()))
+                        }
+                        .then(
+                            if (!own) Modifier else Modifier.pointerInput(k) {
+                                fun reset() { dragged = null; target = null }
+                                detectReorderDrag(
+                                    onDragStart = { at ->
+                                        if (!app.busy) {
+                                            val o = (listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == k }?.offset ?: 0).toFloat()
+                                            itemToBox = (placed[0]?.let { me -> box?.localPositionOf(me, Offset.Zero)?.y } ?: o) - o
+                                            grabY = at.y; fingerY = o + at.y; dragHeight = size.height; target = current.order.indexOf(k); dragged = k
+                                        }
+                                    },
+                                    onDrag = { change, d -> if (dragged == k) { change.consume(); fingerY += d.y; target = dropPlace() } },
+                                    onDragEnd = { val t = target; if (dragged == k && t != null) current.moveTo(k, t)?.let { app.edit(it) }; reset() },
+                                    onDragCancel = { reset() },
+                                )
+                            },
                         )
-                        if (notes.isNotEmpty()) Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (own) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        val enabled = !app.busy
-                        @Composable
-                        fun tool(label: org.jetbrains.compose.resources.StringResource, tag: String, on: Boolean = enabled, onClick: () -> Unit) =
-                            TextButton(onClick = onClick, enabled = on, modifier = Modifier.heightIn(min = 48.dp).testTag("$tag:$k")) { Text(stringResource(label)) }
-                        tool(Res.string.merge_earlier, "page-up", enabled && i > 0) { list.moveBy(k, -1)?.let { app.edit(it) } }
-                        tool(Res.string.merge_later, "page-down", enabled && i < list.order.count { it < list.base } - 1) { list.moveBy(k, 1)?.let { app.edit(it) } }
-                        tool(Res.string.merge_rotate, "page-rotate") { app.edit(list.rotate(k)) }
-                        tool(Res.string.merge_blank, "page-blank") { app.edit(list.insertBlank(k)) }
-                        tool(Res.string.merge_duplicate, "page-duplicate") { app.edit(list.duplicate(k)) }
-                        tool(Res.string.merge_delete, "page-delete", enabled && list.order.count { it < list.base } > 1) { list.remove(k)?.let { app.edit(it) } }
-                        if (isScan(m)) {
-                            tool(Res.string.straighten, "page-straighten") { app.straighten(k) }
-                            if (deskewOf(ops, k) != null) tool(Res.string.straighten_reset, "page-straighten-reset") { app.straighten(k, 0.0) }
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable { if (k < state.pageCount) state.goToPage(k) }.padding(horizontal = 12.dp, vertical = 6.dp).testTag("page-row:$k"),
+                ) {
+                    summary(k, i)
+                    if (own) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                            val enabled = !app.busy
+                            @Composable
+                            fun tool(label: org.jetbrains.compose.resources.StringResource, tag: String, on: Boolean = enabled, onClick: () -> Unit) =
+                                TextButton(onClick = onClick, enabled = on, modifier = Modifier.heightIn(min = 48.dp).testTag("$tag:$k")) { Text(stringResource(label)) }
+                            tool(Res.string.merge_earlier, "page-up", enabled && i > 0) { list.moveBy(k, -1)?.let { app.edit(it) } }
+                            tool(Res.string.merge_later, "page-down", enabled && i < list.order.count { it < list.base } - 1) { list.moveBy(k, 1)?.let { app.edit(it) } }
+                            tool(Res.string.merge_rotate, "page-rotate") { app.edit(list.rotate(k)) }
+                            tool(Res.string.merge_blank, "page-blank") { app.edit(list.insertBlank(k)) }
+                            tool(Res.string.merge_duplicate, "page-duplicate") { app.edit(list.duplicate(k)) }
+                            tool(Res.string.merge_delete, "page-delete", enabled && list.order.count { it < list.base } > 1) { list.remove(k)?.let { app.edit(it) } }
+                            if (isScan(m)) {
+                                tool(Res.string.straighten, "page-straighten") { app.straighten(k) }
+                                if (deskewOf(ops, k) != null) tool(Res.string.straighten_reset, "page-straighten-reset") { app.straighten(k, 0.0) }
+                            }
                         }
                     }
                 }
+                HorizontalDivider()
             }
-            HorizontalDivider()
+        }
+        val k = dragged
+        if (k != null) {
+            Box(
+                Modifier.offset { IntOffset(0, (fingerY - grabY + itemToBox).roundToInt()) }.fillMaxWidth().zIndex(1f).graphicsLayer { shadowElevation = 8f }
+                    .background(MaterialTheme.colorScheme.surface).clearAndSetSemantics { }.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) { summary(k, list.order.indexOf(k)) }
         }
     }
 }
