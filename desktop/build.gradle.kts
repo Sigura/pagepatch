@@ -33,8 +33,9 @@ compose.desktop {
             packageName = "pagepatch"
             packageVersion = "0.1.0"
             description = "PDF viewer and editor"
+            vendor = "Artur"
             linux {
-                debMaintainer = "Artur Dudnik"
+                debMaintainer = "adudnik@gmail.com"
                 menuGroup = "Office"
                 appCategory = "office"
                 shortcut = true
