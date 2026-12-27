@@ -2,12 +2,12 @@ package com.pagepatch.core.edit
 
 import com.pagepatch.core.Color
 import com.pagepatch.core.Rect
+import com.pagepatch.core.jsHypot
 import com.pagepatch.core.json.Json
 import com.pagepatch.core.model.PageModel
 import com.pagepatch.core.model.TextBox
 import com.pagepatch.core.model.toJson
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -251,7 +251,7 @@ fun savedBytes(edited: ByteArray, ops: List<Json>, pages: List<PageModel>): Byte
 
 /** The box under (x, y), else the nearest one within `slop` points; the smallest box wins where boxes overlap. */
 fun boxAt(model: PageModel, x: Double, y: Double, slop: Double): TextBox? {
-    fun distance(r: Rect) = hypot(max(0.0, max(r.x0 - x, x - r.x1)), max(0.0, max(r.y0 - y, y - r.y1)))
+    fun distance(r: Rect) = jsHypot(max(0.0, max(r.x0 - x, x - r.x1)), max(0.0, max(r.y0 - y, y - r.y1)))
     val inside = model.textBoxes.filter { distance(it.bbox) == 0.0 }
     if (inside.isNotEmpty()) return inside.minBy { (it.bbox.x1 - it.bbox.x0) * (it.bbox.y1 - it.bbox.y0) }
     return model.textBoxes.filter { distance(it.bbox) <= slop }.minByOrNull { distance(it.bbox) }
@@ -394,7 +394,7 @@ fun addTextOp(model: PageModel, id: String, bbox: Rect, text: String, fontSize: 
 /** A copy of a box as new text just below it, in the box's first font and size. */
 fun duplicateOp(model: PageModel, box: TextBox, id: String, ring: ((Rect) -> Color?)?): Json {
     val run = box.runs.first()
-    val size = touchPt(run.fontSize * hypot(run.matrix[2], run.matrix[3]))
+    val size = touchPt(run.fontSize * jsHypot(run.matrix[2], run.matrix[3]))
     val h = box.bbox.y1 - box.bbox.y0
     val shift = min(h + size * 0.6, box.bbox.y0 - model.view.y0).coerceAtLeast(0.0)
     val bbox = Rect(box.bbox.x0, box.bbox.y0 - shift, box.bbox.x1, box.bbox.y1 - shift)
@@ -430,7 +430,7 @@ class FontChoice(val name: String, val fontSize: Double?, val sample: com.pagepa
 fun documentFonts(pages: List<PageModel>): List<FontChoice> {
     val seen = LinkedHashMap<String, com.pagepatch.core.model.TextRun>()
     for (p in pages) for (b in p.textBoxes) for (r in b.runs) if (r.decodable && r.text.trim().length > 1 && r.fontName !in seen) seen[r.fontName] = r
-    return seen.map { (name, run) -> FontChoice(name, touchPt(run.fontSize * hypot(run.matrix[2], run.matrix[3])), run) } +
+    return seen.map { (name, run) -> FontChoice(name, touchPt(run.fontSize * jsHypot(run.matrix[2], run.matrix[3])), run) } +
         listOf("Helvetica", "Times-Roman", "Courier").filter { it !in seen }.map { FontChoice(it, null, null) }
 }
 

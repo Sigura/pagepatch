@@ -49,6 +49,15 @@ class XfaLayoutTest {
     }
 
     /** M15: captions, accessible labels and list options, which setProperty and bindItems set from the data. */
+    @Test fun turnsPastAFullCircleOrNegativeLayOutAsTheirQuarterTurn() {
+        val doc = loadPdf(Goldens.fixture("xfa-rotate").readBytes()).doc
+        val xml = xfaPackets(doc)!!
+        fun boxes(x: String) = layoutXfa(bindXfa(parseXfa(x)!!), xfaFonts(doc)).pages.flatMap { p -> p.items.map { "${it.path} ${fmt(it.box)}" } }
+        val turned = xml.replace("rotate=\"90\"", "rotate=\"450\"").replace("rotate=\"180\"", "rotate=\"540\"").replace("rotate=\"270\"", "rotate=\"-90\"")
+        assertTrue(turned != xml)
+        assertEquals(boxes(xml), boxes(turned))
+    }
+
     @Test fun captionsLabelsAndOptionsAreThoseOfPdfJs() {
         var compared = 0
         for (f in fixtures) {

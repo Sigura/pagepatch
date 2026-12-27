@@ -83,7 +83,8 @@ private class Props(n: XfaNode) {
     val presence = option(n.attr("presence"), "visible", "hidden", "inactive", "invisible")
     val hAlign = option(n.attr("hAlign"), "left", "center", "justify", "justifyAll", "radix", "right")
     val anchorType = option(n.attr("anchorType"), "topLeft", "bottomCenter", "bottomLeft", "bottomRight", "middleCenter", "middleLeft", "middleRight", "topCenter", "topRight")
-    val rotate = n.attr("rotate")?.trim()?.toIntOrNull()?.takeIf { it % 90 == 0 } ?: 0
+    // pdf.js keeps any multiple of 90, so 360, 450 or -90 give NaN boxes there; here they are the quarter turn they are.
+    val rotate = n.attr("rotate")?.trim()?.toIntOrNull()?.takeIf { it % 90 == 0 }?.let { it.mod(360) } ?: 0
     val colSpan = n.attr("colSpan")?.trim()?.let { Regex("^[+-]?\\d+").find(it)?.value?.toIntOrNull() }?.takeIf { it >= 1 || it == -1 } ?: 1
     val columnWidths: List<Double> = n.attr("columnWidths").orEmpty().trim().split(Regex("\\s+")).map { if (it == "-1") -1.0 else measurement(it) }
     var extra: Extra? = null

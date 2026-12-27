@@ -126,6 +126,32 @@ class MergeUiTest {
         assertEquals(listOf(keys[1], keys[2], keys[0]) + keys.drop(3), m.pages.map { it.key })
     }
 
+    @Test fun holdingADragAtTheBottomEdgeScrollsTheGrid() {
+        val app = merging("merged-300")
+        val m = app.merge
+        val keys = m.pages.map { it.key }
+        val grid = rule.onNodeWithTag("merge-grid").fetchSemanticsNode().boundsInRoot
+        val tile = rule.onNodeWithTag("merge-page-0").fetchSemanticsNode().boundsInRoot
+        // Two columns at 360 dp.
+        val shown = 2 * (grid.height / tile.height).toInt()
+        // The list keeps scrolling while the finger stays at the edge, so the clock is driven by hand.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("merge-page-0").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithTag("merge-page-0").performTouchInput {
+            val dy = grid.bottom - 4 - tile.center.y
+            repeat(10) { moveBy(Offset(0f, dy / 10)) }
+        }
+        // Two seconds held at the edge, letting each frame's scroll run.
+        repeat(120) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        rule.onNodeWithTag("merge-grid").performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        val order = m.pages.map { it.key }
+        assertTrue("tile 0 landed at ${order.indexOf(keys[0])}, $shown tiles fit", order.indexOf(keys[0]) > 2 * shown)
+        assertEquals(keys.drop(1), order - keys[0])
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun aMouseDragsATileWithoutALongPress() {
         val app = merging("latin-standard14", "table", "labelled")

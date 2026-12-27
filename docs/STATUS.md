@@ -24,7 +24,7 @@ On top of D1–D8 in the brief:
 - Verified 2026-12-25, once the other devbox's Gradle daemon had stopped: `scripts/check.sh` passes (core tests, the Robolectric tests with `ManifestTest`, the debug APK), and a temporary `import android.os.Bundle` in `core` fails `:core:compileKotlin` with "Unresolved reference 'android'".
 - `scripts/build-apk.sh` checks the JDK and SDK and builds `release/pagepatch-debug.apk` (9.4 MB on 2026-12-25).
 
-## M1: read engine, in progress
+## M1: read engine, gate met
 
 The gate is in the brief: `core`'s page models equal `golden/models` for every fixture; the `parser.test.ts`, `model.test.ts` and `ranges.test.ts` ports pass; an untouched file written by the full writer re-parses to equal models; the time on the 300-page file is recorded. All four are met, and pass through Gradle in `scripts/check.sh`.
 
@@ -33,8 +33,8 @@ The gate is in the brief: `core`'s page models equal `golden/models` for every f
 | Object model, parser, filters (pdf-lib) | Ported. All 17 fixtures load with the right page count |
 | `content/parser.ts` | Ported. The `parser.test.ts` port passes (3 tests) |
 | `fonts/encodings.ts`, `cmap.ts`, `type1.ts`, `cff.ts` (read part), `pdfFont.ts` | Ported. Covered by the model goldens |
-| `fonts/program.ts` | Ported. Type1, bare CFF (Type2 charstrings, added in M3) and TrueType through the sfnt reader. OpenType with CFF outlines still throws: no fixture or bundled font has one |
-| `crypto/standard.ts`, `load.ts`, `document.ts` (`analyzePdf`) | Ported (`crypto/Standard.kt`, `Load.kt`, `Document.kt`). `LoadSaveTest` encrypts 3 fixtures with RC4-128 (a port of the reference's `encryptRc4` test helper): the user and the owner password open them with models equal to the goldens, no password gives `ENCRYPTED`, a wrong one `BAD_PASSWORD`. Not covered by any test, in the reference or here: AES-128, AES-256 (R5, R6) and encrypted object streams |
+| `fonts/program.ts` | Ported. Type1, bare CFF (Type2 charstrings, added in M3) and TrueType through the sfnt reader. OpenType with CFF outlines draws through the same charstring reader, scaled by unitsPerEm (2026-12-28; `SfntCffTest` wraps `type1-cff`'s bare CFF in an OpenType font and compares every glyph). CFF2 still warns, and embedding a CFF-based face in an edit is not ported |
+| `crypto/standard.ts`, `load.ts`, `document.ts` (`analyzePdf`) | Ported (`crypto/Standard.kt`, `Load.kt`, `Document.kt`). `LoadSaveTest` encrypts 3 fixtures with RC4-128 (a port of the reference's `encryptRc4` test helper): the user and the owner password open them with models equal to the goldens, no password gives `ENCRYPTED`, a wrong one `BAD_PASSWORD`. AES-128 (R4) and AES-256 (R6), each with and without encrypted object streams, are tested with `encryptAes` (2026-12-28), a test helper the reference has no counterpart for: 12 cases on the same 3 fixtures open with either password to the golden models. R5 is not tested |
 | `math.ts`, `model/interpreter.ts` | Ported (`Geometry.kt`, `model/Interpreter.kt`). `hypot`, `atan2`, `sin` and `cos` copy V8 (see below) |
 | `model/group.ts`, `tables.ts`, `tablePattern.ts`, `pieceInfo.ts` (read side), `extract.ts`, the `shared/tableMesh.ts` parts the read engine uses | Ported (`model/*.kt`) |
 | Golden model comparison (`ModelGoldenTest`) | Passes: all 17 fixtures, `merged-300.pdf` included, equal `golden/models` as parsed JSON (verified with Gradle). A test change to `horizontalScale` made 3 fixtures fail, so the comparison does catch differences |
@@ -88,7 +88,7 @@ The owner OK'd on 2026-12-25 a `golden/viewer/` set taken from pdf.js.
 - Deep zoom, done (2026-12-26): a page whose bitmap is capped at 16 million pixels (`MAX_PIXELS`) also gets its part on screen rendered sharp at the layout's scale, with a quarter of the viewport past each edge (`DETAIL_MARGIN`), by `renderRegion` (PdfRenderer with a matrix), and drawn pixel for pixel over the page bitmap. A scroll inside the margin reuses it. During a pinch the page bitmap shows alone, scaled, and the part renders again when the pinch ends. Night reading filters the part with the page's image areas, shifted to its corner. An edit keeps the old part on screen until the new one renders. On a 360 dp phone at density 3 an A4 page needs it from about 370 % zoom (16 MP at 6.7 px/pt). The sharp part is at most 1.5 viewports wide and tall: 1620 × 3600 px, 5.8 MP, about 23 MB. Tests: `ViewerStateTest.atDeepZoomThePartOnScreenRendersSharpOverTheCappedPage` (area, reuse inside the margin, night, gone at fit width) and `atDeepZoomNightReadingLeavesTheImagesOfTheSharpPart` (fails without the shift to the part's corner). Verify on a device: sharpness at 400 % and 800 %, and no flicker while scrolling at deep zoom. Not done: the page bitmaps are still capped at 16 MP each, up to 3 at a time. Now that the sharp part exists the cap could come down to save memory, which would need a device to judge. A selection stays on one page.
 - The owner added immersive reading and the scroll handle to the M2 list in the brief on 2026-12-25, then selection handles on find results and night reading that leaves images uninverted. Night reading is part of the M2 gate (owner, 2026-12-25): its filter goes in `core` on `IntArray` pixels, with the image areas from the interpreter.
 
-## M3: edit engine, in progress (core side meets the gate)
+## M3: edit engine, gate tests pass
 
 The gate's three checks pass on the JVM: `:core:test` 73 tests and `:app:testDebugUnitTest` 39 tests, 0 failures; `scripts/check.sh` passes.
 
@@ -96,12 +96,12 @@ The gate's three checks pass on the JVM: `:core:test` 73 tests and `:app:testDeb
 - `edit.test.ts`: the 19 text-box cases are ported (`EditTest`). The reference reads its output back with pdf.js, which we don't have, so our analyzer does it: text boxes for lines, and text runs for positions and for invisible (`3 Tr`) text. Its font set is pdf.js's Liberation fonts; ours is `fonts/`, so `LiberationSans` becomes `Arimo` (same metrics). The table and paging cases move to M6 and M7.
 - Page cache: `EditSession` keeps the original's page models from the first apply. Later applies analyse only the pages their ops touch. On `merged-300.pdf`, the first apply analyses all 301 pages in 544 ms and the second only its page in 117 ms (JVM, on this machine). The output equals a full analysis byte for byte.
 - Ported in `core`: `edit/` (reduce, layout, apply, coverage, emulate, embedder), `save/Incremental.kt`, the sfnt reader (`fonts/Sfnt.kt`: cmap, glyf, name, OS/2, post), `fonts/Lookup.kt` (`FontSource`, `describeFace`, `findSubstitute`, `findFallback`), the TrueType subsetter (`fonts/TtfSubset.kt`, @pdf-lib/fontkit's table set) and the CFF Type2 charstring interpreter. Embedded fonts follow pdf-lib's object order and the reference's `ABCDEF+Name` tag.
-- Not ported: page-flow overflow planning (no case here overflows), tables, `arrangePages`, deskew. They throw UNSUPPORTED. Name records in legacy CJK encodings fall back to Latin-1, and fontkit leaves them undecoded too.
+- Tables came in M6; page-flow overflow planning, `arrangePages` and deskew in M7. Name records in legacy CJK encodings fall back to Latin-1, and fontkit leaves them undecoded too.
 - App: `fonts/AppFonts.kt` is the `FontSource`. It ranks fonts the user added (a folder in app storage) first, then the bundled set, then system fonts (`SystemFonts` on API 29+, `/system/fonts` before). `fonts/` ships as APK assets, one folder per family (D4: 8 families, 32 faces; 22 families, 88 faces since the owner's font decision of 2026-12-26 below). Each file is described once and the index is cached as JSON. A file is described again when its size or date changes; bundled fonts are described again when the app version changes. Files that can't be read are listed in `unreadable` for the font picker. `AppFontsTest` (Robolectric): the bundled faces (now 88) are indexed, a user font ranks first, the cached index gives the same faces, and an S2 edit embeds Arimo-Bold from the assets. The debug APK is now 16.8 MB.
 - On a device: which system fonts `SystemFonts` returns, how long the first index takes with Noto CJK in it, and the licence and fsType of OEM fonts.
 - "Add font…", done (2026-12-26): a button under "Installed fonts" in the font picker opens the system file picker. `AppFonts.add` checks the file with core's `describeUserFont`, copies it into the user folder (a second file of the same name gets " (2)"), and indexes the fonts again, so it ranks first and the next edit can use it. The new face is chosen for the text being added. A file that isn't a font, or an OpenType font with CFF outlines (edits can't draw those yet), is refused with a message and nothing is copied. No "Font added" snackbar: it would cover the text bar's Done button for 4 s (the same overlap happens with other editor messages, unchanged here). Tests: `AppFontsTest.anAddedFontIsCopiedAndRanksFirstAndAFileThatIsntAFontIsRefused`, `EditorUiTest.addAFontFromAFileAndWriteCyrillicWithIt` (Ukrainian text in the added PT Serif, no warnings), `EditorUiTest.aFileThatIsntAFontIsRefusedWithAMessage`; screenshot `edit-font-added-360x800.png`. Verify on a device: the picker offers .ttf, .otf and .ttc files from Files and Drive.
 
-## M4: intents and saving, in progress (gate tests pass)
+## M4: intents and saving, gate tests pass
 
 `scripts/check.sh` passes: 53 app tests and 73 core tests, 0 failures.
 
@@ -114,7 +114,7 @@ The gate's three checks pass on the JVM: `:core:test` 73 tests and `:app:testDeb
 - Documents left with unsaved edits (the app swiped away or killed without a saved state) are listed on the launcher under "Unsaved changes" with Restore and Discard. A clean document is not listed. Tests: `AppStateTest` (thumbnail size and page count, the offer, restore and discard) and `ViewerUiTest.launcherOffersUnsavedChangesAndShowsThumbnails` (screenshot `launcher-unsaved-360x800`).
 - On a device: Share and "Open with" from Media Viewer, Files, Gmail and Chrome; SEND_MULTIPLE order from Files; overwrite from Files and the dialog from Gmail; "Don't keep activities" and `adb shell am kill` with unsaved edits.
 
-## M5: edit mode, touch first, in progress (gate tests pass)
+## M5: edit mode, touch first, gate tests pass
 
 `scripts/check.sh` passes: 63 app tests and 82 core tests, 0 failures.
 
@@ -185,7 +185,7 @@ Device checklist:
 - font samples of OEM system fonts;
 - edit latency on `merged-300.pdf`.
 
-## M6: tables, in progress (gate tests pass)
+## M6: tables, gate tests pass
 
 `scripts/check.sh` passes: 66 app tests and 102 core tests, 0 failures.
 
@@ -341,13 +341,13 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 ## M7: pages, gate met
 
 `scripts/check.sh` passes (2026-12-26): 147 core tests and 77 app tests, 0 failures.
-- M6 leftovers: the 12 table tests of `edit.test.ts` that run without pdf.js are ported; the 3 render tests are left out. `jsHypot` replaces `Math.hypot` in `Apply.kt` and `Layout.kt`, and the goldens still match. `Math.hypot` is still used in `PageText.kt`, `ViewerLayout.kt` and `Editing.kt`.
+- M6 leftovers: the 12 table tests of `edit.test.ts` that run without pdf.js are ported; the 3 render tests are left out. `jsHypot` replaces `Math.hypot` in `Apply.kt`, `Layout.kt`, and since 2026-12-28 in `PageText.kt`, `ViewerLayout.kt` and `Editing.kt`; the goldens still match. The UI's gesture slop checks keep `kotlin.math.hypot`.
 - Core: `Merge.kt` (arrangePdf, mergePdfs, pdf-lib's object copier, the object-stream writer); merge-three is byte-identical to the golden. `edit/Paging.kt` and `edit/Deskew.kt` port the page flow, arrangePages and deskew. `MergeTest` (11) and `PagingTest` (9) pass.
 - Golden cases (owner's OK on 2026-12-26): `golden-cases.json` gained 6 paging cases on `paged-table.pdf` and `paged-scan.pdf` (`paging-push`, `paging-new-page-copy`, `paging-new-page-empty`, `paging-page-numbers-omit`, `paging-repeat-header`, `paging-scan`) and 2 deskew cases on `scanned-table-skewed.pdf` (`deskew-page`, `deskew-table`), taken from the ops of `edit.test.ts`. All 31 `EditGoldenTest` cases pass, bytes included. The paging cases found one difference: the reference writes `flowIn` rectangles as {x0, x1, y0, y1}, and `PageModel.toJson` now does too.
-- The export stamps the current time as `/LastModified` in the table goldens, so each run rewrites the 7 of them that store a table (`scanned-*`, `define-*`) and `--check` reports them. The tests read the date back from the golden, so they still pass. Fixing this needs a fixed `now` in `export.mts`; the owner decides.
+- `/LastModified` in the table goldens: the export runs on a fixed clock since 2026-12-26 (see M11), and `scripts/export-goldens.sh --check` passes (run again on 2026-12-28).
 - App: the Merge & Pages screen (order, rotate, blank, duplicate, delete, undo, and export as one PDF, the selected pages, each file, or every N pages in a zip); the editor's Pages sheet with Straighten; the page-flow questions; scan layouts measured on demand; Save applies the arrangement.
 - Display order: `ContinuousLayout` takes an `order`, and `ViewerState.showOrder` sets it from the op list's last arrangePages (`AppState.syncOrder`). The page view stacks pages in that order and leaves out deleted ones. "n / N", go to page, Home and End, and the page link actions count in that order. While an order is set, the file's page labels are not shown, since they name the original pages. A change keeps the page that was on screen.
-- Drag to reorder: a long press picks up a row of the Pages sheet or a tile of the Merge & Pages grid. A line marks where it will land, and the drop is one `arrangePages` op (`PageArrange.moveTo`) or `MergeState.move`; a dragged tile that is selected takes the selection with it. The list doesn't scroll while dragging, so the earlier/later buttons cover long moves.
+- Drag to reorder: a long press picks up a row of the Pages sheet or a tile of the Merge & Pages grid. A line marks where it will land, and the drop is one `arrangePages` op (`PageArrange.moveTo`) or `MergeState.move`; a dragged tile that is selected takes the selection with it. Held within 56 dp of the top or bottom (`DRAG_EDGE`), the drag scrolls the list, faster nearer the edge (2026-12-28). The item stays faded in its place and a copy follows the finger above the list; the item is pinned so the gesture survives its place scrolling away. Tests: `PagesUiTest.holdingADragAtTheBottomEdgeScrollsTheList`, `MergeUiTest.holdingADragAtTheBottomEdgeScrollsTheGrid`.
 - Gate: IntentTest sends three fixtures with `ACTION_SEND_MULTIPLE`, and the merged page models equal golden merge-three. MergeUiTest and PagesUiTest exercise the screens by touch, drags included.
 - On a device: long-press drag with a finger and with a mouse (Merge & Pages and the Pages sheet), Save after a drag, and the other M7 screens.
 
@@ -412,7 +412,7 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 - Not verified: a hybrid form saved here opening in Adobe Acrobat or Reader with the new values. Those apps read the datasets before the AcroForm values. Also verify on a device that the dynamic-XFA notice reads well.
 - Next: the Kotlin XFA layout engine, as its own milestone (owner, 2026-12-26).
 
-## M13: XFA layout engine, in progress
+## M13: XFA layout engine, gate tests pass
 
 Scope and gate are in the brief (owner's OK, 2026-12-26: the in-memory PDF approach, the scope, the gate and the four fixtures).
 
@@ -490,7 +490,7 @@ Scope and gate are in the brief (owner's OK, 2026-12-27).
 - One difference: a `#id` target is looked up in the bound form; pdf.js finds the template's node. It differs only for a page area with an occur limit.
 - rotate and anchorType (owner, 2026-12-27, same PR): the layout writes pdf.js's `transform` styles (rotate about the top left, the anchor as a translate by a share of the box) and checkDimensions uses pdf.js's turned box. `core/xfa/XfaCss.kt` applies CSS transforms: an item's box is the bounds of its turned box, as getBoundingClientRect gives it. The in-memory form paints turned items inside a `cm`. A turned field's widget covers its turned box, and its appearance is drawn unturned with a /Matrix and /MK /R of the turn.
 - `xfa-rotate` (owner's OK, 2026-12-27): draws turned 90, 180 and 270°, the nine anchors, a turned field, a turned and anchored field, an anchored subform, and a turned pageArea draw. Fill case `rotate-filled`.
-- Not done: bookend and keep next and previous (pdf.js ignores them too). Turns other than quarter turns give NaN boxes, as in pdf.js.
+- Not done: bookend and keep next and previous (pdf.js ignores them too; owner, 2026-12-28: keep matching pdf.js). A turn that is a multiple of 90 past a full circle or below zero (360, 450, -90) gives NaN boxes in pdf.js; here it is taken modulo 360 (owner's OK, 2026-12-28; `XfaLayoutTest.turnsPastAFullCircleOrNegativeLayOutAsTheirQuarterTurn`). Other angles are ignored, as in pdf.js.
 - Tests: `XfaLayoutTest` and `XfaBindTest` cover `xfa-breaks` against pdf.js's goldens (a probe with M16's layout failed on them); `XfaFillTest` covers `breaks-filled`; `GoldenFilesTest` counts 30 fixtures. `XfaFillTest.turnedItemsAreDrawnTurned`; `FormsUiTest.xfaTurnedFieldsFilledByTouchSaveTheDatasetsPdfJsSaves` and `xfaTurnedFieldsFilledByTouchAtDesktopWidth` (screenshots `forms-xfa-rotate-*`). A probe without the transforms failed on `xfa-rotate`'s boxes. `FormsUiTest.xfaBreaksFilledByTouchSaveTheDatasetsPdfJsSaves` and `xfaBreaksFilledByTouchAtDesktopWidth`: 4 pages, the table's last line on page 2, a fill by touch saves pdf.js's datasets; Roborazzi screenshots `forms-xfa-breaks-*`.
 
 ## Owner's decisions, 2026-12-26
