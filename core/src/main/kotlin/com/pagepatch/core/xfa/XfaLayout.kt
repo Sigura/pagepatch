@@ -64,7 +64,6 @@ private class Extra {
     var afterBreakAfter = false
 }
 
-private val CONTAINERS = setOf("area", "draw", "exclGroup", "field", "subform", "subformSet")
 private val LAYOUTS = arrayOf("position", "lr-tb", "rl-row", "rl-tb", "row", "table", "tb")
 private const val MAX_ATTEMPTS_FOR_LRTB_LAYOUT = 2
 private const val MAX_EMPTY_PAGES = 3
@@ -103,8 +102,7 @@ internal class XfaHtmlPage(val width: Int, val height: Int, val html: H)
 
 /**
  * pdf.js's XFA layout (template.js $toHTML, layout.js, html_utils.js) on the bound form: the pages as the HTML
- * pdf.js builds, before the browser lays it out. Scripts, rotation and anchors are not done: a form that has them is
- * reported in `warnings`.
+ * pdf.js builds, before the browser lays it out. Scripts are not run here.
  */
 internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFontFinder) {
     private val template = form.form
@@ -254,9 +252,6 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
     private fun unsupported(n: XfaNode) {
         if (n.ns == XfaNs.TEMPLATE) {
             if (n.name == "break" && !n.attr("overflowTarget").isNullOrEmpty()) warnings.add("XFA layout - break overflowTarget is not supported yet")
-            if (n.name in CONTAINERS && (n.attr("rotate").orEmpty().trim().let { it.isNotEmpty() && it != "0" } || p(n).anchorType != "topLeft")) {
-                warnings.add("XFA layout - rotate and anchorType are not supported yet")
-            }
         }
         for (c in n.children) unsupported(c)
     }
@@ -541,7 +536,29 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
 
     private fun transformedBBox(n: XfaNode): DoubleArray {
         val pr = p(n)
-        return doubleArrayOf(pr.x, pr.y, pr.w ?: Double.NaN, pr.h ?: Double.NaN)
+        var w = pr.w ?: Double.NaN
+        var h = pr.h ?: Double.NaN
+        val (cx, cy) = when (pr.anchorType) {
+            "bottomCenter" -> w / 2 to h
+            "bottomLeft" -> 0.0 to h
+            "bottomRight" -> w to h
+            "middleCenter" -> w / 2 to h / 2
+            "middleLeft" -> 0.0 to h / 2
+            "middleRight" -> w to h / 2
+            "topCenter" -> w / 2 to 0.0
+            "topRight" -> w to 0.0
+            else -> 0.0 to 0.0
+        }
+        val x: Double
+        val y: Double
+        when (pr.rotate) {
+            0 -> { x = -cx; y = -cy }
+            90 -> { x = -cy; y = cx; val t = w; w = h; h = -t }
+            180 -> { x = cx; y = cy; w = -w; h = -h }
+            270 -> { x = cy; y = -cx; val t = w; w = -h; h = t }
+            else -> { x = Double.NaN; y = Double.NaN }
+        }
+        return doubleArrayOf(pr.x + x + minOf(0.0, w), pr.y + y + minOf(0.0, h), Math.abs(w), Math.abs(h))
     }
 
     private fun isSplittable(n: XfaNode): Boolean = when (n.name) {
@@ -667,6 +684,30 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
         style["position"] = "absolute"
         style["left"] = measureToString(p(n).x)
         style["top"] = measureToString(p(n).y)
+    }
+
+    private fun anchorType(n: XfaNode, style: MutableMap<String, String>) {
+        val layout = p(subformParent(n)).layout
+        if (layout != null && layout != "position") return
+        val t = when (p(n).anchorType) {
+            "bottomCenter" -> "translate(-50%, -100%)"
+            "bottomLeft" -> "translate(0,-100%)"
+            "bottomRight" -> "translate(-100%,-100%)"
+            "middleCenter" -> "translate(-50%,-50%)"
+            "middleLeft" -> "translate(0,-50%)"
+            "middleRight" -> "translate(-100%,-50%)"
+            "topCenter" -> "translate(-50%,0)"
+            "topRight" -> "translate(-100%,0)"
+            else -> ""
+        }
+        style["transform"] = style["transform"].orEmpty() + t
+    }
+
+    private fun rotate(n: XfaNode, style: MutableMap<String, String>) {
+        val r = p(n).rotate
+        if (r == 0) return
+        style["transform"] = style["transform"].orEmpty() + "rotate(-${r}deg)"
+        style["transformOrigin"] = "top left"
     }
 
     private fun presence(n: XfaNode, style: MutableMap<String, String>) {
@@ -812,6 +853,7 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
             if (cw.isNotEmpty()) { e.columnWidths = cw; e.currentColumn = 0 }
         }
         val style = LinkedHashMap<String, String>()
+        anchorType(n, style)
         dimensions(n, style)
         position(n, style)
         presence(n, style)
@@ -1021,6 +1063,8 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
         dimensions(n, style)
         position(n, style)
         presence(n, style)
+        rotate(n, style)
+        anchorType(n, style)
         child(n, "border")?.let { style.putAll(borderStyle(it)) }
         marginTo(n, style)
         setMinMax(n, style)
@@ -1181,6 +1225,8 @@ internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFont
         val style = LinkedHashMap<String, String>()
         dimensions(n, style)
         position(n, style)
+        rotate(n, style)
+        anchorType(n, style)
         presence(n, style)
         marginTo(n, style)
         hAlign(n, style)

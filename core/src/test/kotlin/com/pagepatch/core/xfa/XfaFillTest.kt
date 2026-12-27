@@ -111,6 +111,33 @@ class XfaFillTest {
         assertEquals("the photo field's image", 1, xobjects.keys().size)
     }
 
+    /** M17: xfa-rotate's turned draws are painted in a turned frame, and a turned field's appearance is turned into its rectangle. */
+    @Test fun turnedItemsAreDrawnTurned() {
+        val original = Goldens.fixture("xfa-rotate").readBytes()
+        val layout = layoutXfa(loadPdf(original).doc)!!
+        val view = loadPdf(xfaFormPdf(original)!!).doc
+        val page = view.page(0).node
+        val content = String(streamBytes(page.lookup("Contents") as PdfStream), Charsets.ISO_8859_1)
+        // rotate="90" in PDF space: x along the page's y.
+        assertTrue(content, Regex("q 0 1 -1 0 [\\d.]+ [\\d.]+ cm").containsMatchIn(content))
+        val h = layout.pages[0].height.toDouble()
+        val annots = page.lookup("Annots") as PdfArray
+        fun widget(name: String) = (0 until annots.size()).map { annots.lookup(it) as PdfDict }.first { text(it.lookup("T")) == name }
+        fun nums(o: Any?) = (o as PdfArray).let { a -> (0 until a.size()).map { (a.lookup(it) as com.pagepatch.core.pdf.PdfNumber).value } }
+        for ((field, turn) in listOf("code" to 90, "note" to 180)) {
+            val name = "turned[0].page1[0].$field[0]"
+            val ui = layout.pages[0].items.first { it.path == name }.ui!!
+            val w = widget(name)
+            assertEquals(name, listOf(ui[0], h - ui[1] - ui[3], ui[0] + ui[2], h - ui[1]).map { Math.round(it * 100) }, nums(w.lookup("Rect")).map { Math.round(it * 100) })
+            assertEquals(name, turn.toDouble(), ((w.lookup("MK") as PdfDict).lookup("R") as com.pagepatch.core.pdf.PdfNumber).value, 0.0)
+            val ap = ((w.lookup("AP") as PdfDict).lookup("N") as PdfStream).dict
+            val bbox = nums(ap.lookup("BBox"))
+            // The appearance is drawn unturned: 60 mm wide and 9 mm high, as the template gives the field.
+            assertEquals(name, listOf(170.08, 25.51), listOf(bbox[2], bbox[3]).map { Math.round(it * 100) / 100.0 })
+            assertEquals(name, if (turn == 90) listOf(0.0, 1.0, -1.0, 0.0) else listOf(-1.0, 0.0, 0.0, -1.0), nums(ap.lookup("Matrix")).take(4).map { it + 0.0 })
+        }
+    }
+
     @Test fun aFormFilledOnceIsLaidOutFromItsNewData() {
         val original = Goldens.fixture("xfa-flow").readBytes()
         val r = applyEdits(original, listOf(op("order[0].rows[0].row[0].item[0]", Json.Str("Green tea"))), TestFonts)

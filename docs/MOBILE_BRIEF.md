@@ -311,17 +311,18 @@ Gate:
 - Compose UI tests (Robolectric) with touch input at 360×800 and 1280×800 dp: a date edits in its edit format, typed values recalculate and save in the data's format, a bad postcode shows its message. Roborazzi screenshots.
 - check.sh passes.
 
-### M17: XFA breaks, overflow and areas
+### M17: XFA breaks, overflow, areas, rotate and anchors
 
 Added by the owner on 2026-12-27, after M16: the layout features M13 left out.
 
 - breakBefore, breakAfter and break: to a page area or a content area, with startNew, a target by id or SOM, and the break's leader and trailer.
 - overflow: a subform that runs onto the next content area repeats its leader there and adds its trailer where it ends, as pdf.js does.
 - keep intact, subformSet and area. keep next and previous, and bookend, do nothing in pdf.js, so they do nothing here.
-- A new fixture, `xfa-breaks`, uses all of these (owner's OK, 2026-12-27).
+- rotate (quarter turns) and anchorType, as pdf.js's CSS transforms place them (owner, 2026-12-27).
+- New fixtures `xfa-breaks` and `xfa-rotate` use all of these (owner's OK, 2026-12-27).
 
 Gate:
-- `core`: `xfa-breaks`'s page count, boxes (within 0.5 pt) and values are pdf.js's, and a fill saves the datasets pdf.js saves, as an incremental update.
+- `core`: `xfa-breaks`'s and `xfa-rotate`'s page counts, boxes (within 0.5 pt) and values are pdf.js's, and a fill saves the datasets pdf.js saves, as an incremental update.
 - Compose UI tests (Robolectric) with touch input at 360×800 and 1280×800 dp: the form shows 4 pages and a fill by touch saves pdf.js's datasets. Roborazzi screenshots.
 - check.sh passes.
 

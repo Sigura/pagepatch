@@ -58,6 +58,7 @@ writeFileSync(path.join(fx, 'xfa-rich.pdf'), await xfaLayoutFixture(xfaRichTempl
 writeFileSync(path.join(fx, 'xfa-extras.pdf'), await xfaLayoutFixture(xfaExtrasTemplate(Buffer.from(signaturePng()).toString('base64')), xfaExtrasData()));
 writeFileSync(path.join(fx, 'xfa-picture.pdf'), await xfaLayoutFixture(xfaPictureTemplate(), xfaPictureData(), xfaLocaleSet()));
 writeFileSync(path.join(fx, 'xfa-breaks.pdf'), await xfaLayoutFixture(xfaBreaksTemplate(), xfaBreaksData()));
+writeFileSync(path.join(fx, 'xfa-rotate.pdf'), await xfaLayoutFixture(xfaRotateTemplate(), xfaRotateData()));
 // For the viewer's password prompt (user password "secret"). Kept in a subfolder, so the loops over the
 // fixtures below, which open files without a password, leave it out.
 mkdirSync(path.join(fx, 'encrypted'), { recursive: true });
@@ -778,6 +779,38 @@ ${text('closingText', '85mm', '20mm', 'Closing notes start a content area of the
 function xfaBreaksData(): string {
   const lines = Array.from({ length: 40 }, (_, i) => `<line><item>Item ${i + 1}</item><amount>${(i + 1) * 5}</amount></line>`).join('');
   return xfaData(`<report><intro><summaryBox><revenue>4100</revenue></summaryBox></intro><table>${lines}</table><signOffSet><signOff><signedBy>Ada Lovelace</signedBy></signOff></signOffSet></report>`);
+}
+
+// Turned and anchored items in a positioned subform: draws and fields at 90, 180 and 270 degrees, the nine anchor
+// points, a turned and anchored field, and an anchored subform with a field inside.
+function xfaRotateTemplate(): string {
+  const box = '<border><edge stroke="solid" thickness="0.5pt"><color value="0,0,0"/></edge></border>';
+  const label = (name: string, x: string, y: string, w: string, h: string, more: string, value: string) =>
+    `<draw name="${name}" x="${x}" y="${y}" w="${w}" h="${h}" ${more}>${xfaFont(9)}<value><text>${value}</text></value>${box}</draw>`;
+  const field = (name: string, x: string, y: string, w: string, h: string, more: string) =>
+    `<field name="${name}" x="${x}" y="${y}" w="${w}" h="${h}" ${more}>${xfaFont(10)}<ui><textEdit>${box}</textEdit></ui></field>`;
+  const anchors = ['topLeft', 'topCenter', 'topRight', 'middleLeft', 'middleCenter', 'middleRight', 'bottomLeft', 'bottomCenter', 'bottomRight'];
+  return xfaDoc(`<subform name="turned" layout="tb" locale="en_US">
+<pageSet>
+${a4Page('Page1', '15mm', '15mm', '180mm', '267mm', `<draw name="spine" x="8mm" y="200mm" w="60mm" h="6mm" rotate="90">${xfaFont(8)}<value><text>Spine label</text></value></draw>`)}
+</pageSet>
+<subform name="page1" layout="position" w="180mm" h="260mm">
+${label('r0', '10mm', '10mm', '50mm', '10mm', '', 'Not turned')}
+${label('r90', '80mm', '70mm', '50mm', '10mm', 'rotate="90"', 'Turned 90')}
+${label('r180', '150mm', '30mm', '50mm', '10mm', 'rotate="180"', 'Turned 180')}
+${label('r270', '160mm', '20mm', '50mm', '10mm', 'rotate="270"', 'Turned 270')}
+${anchors.map((a, i) => label(`a_${a}`, `${30 + (i % 3) * 55}mm`, `${100 + Math.floor(i / 3) * 20}mm`, '40mm', '8mm', `anchorType="${a}"`, a)).join('\n')}
+${field('code', '20mm', '230mm', '60mm', '9mm', 'rotate="90"')}
+${field('note', '120mm', '200mm', '60mm', '9mm', 'anchorType="bottomRight" rotate="180"')}
+<subform name="stamp" layout="tb" x="140mm" y="240mm" w="50mm" anchorType="middleCenter">
+${field('stampedBy', '0mm', '0mm', '50mm', '9mm', '')}
+</subform>
+</subform>
+</subform>`);
+}
+
+function xfaRotateData(): string {
+  return xfaData('<turned><page1><code>XK-42</code><note>Upside down</note><stamp><stampedBy>Ada</stampedBy></stamp></page1></turned>');
 }
 
 console.log('== page models');

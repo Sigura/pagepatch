@@ -3954,6 +3954,7 @@
       "xfa-picture.pdf",
       "xfa-position.pdf",
       "xfa-rich.pdf",
+      "xfa-rotate.pdf",
       "xfa-table.pdf"
     ],
     "fills": [
@@ -3986,6 +3987,15 @@
           "report[0].intro[0].summaryBox[0].totals[0].revenue[0]": "4250",
           "report[0].table[0].line[39].amount[0]": "215",
           "report[0].signOff[0].signedBy[0]": "Grace Hopper"
+        }
+      },
+      {
+        "name": "rotate-filled",
+        "fixture": "xfa-rotate.pdf",
+        "fill": {
+          "turned[0].page1[0].code[0]": "ZQ-7",
+          "turned[0].page1[0].note[0]": "Right way up",
+          "turned[0].page1[0].stamp[0].stampedBy[0]": "Grace"
         }
       }
     ]

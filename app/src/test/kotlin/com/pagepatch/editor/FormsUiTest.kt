@@ -325,6 +325,22 @@ class FormsUiTest {
     fun xfaBreaksFilledByTouchAtDesktopWidth() =
         fillXfaAndSave("xfa-breaks", "breaks-filled", "forms-xfa-breaks-1280x800", ::fillBreaks)
 
+    /** The rotate-filled case: a field turned 90°, one turned 180° and anchored at its bottom right, and one in an anchored subform. */
+    private fun fillRotate(app: AppState) {
+        val page = "turned[0].page1[0]"
+        typeInto(app, "$page.code[0]", "ZQ-7", 1)
+        typeInto(app, "$page.note[0]", "Right way up", 2)
+        typeInto(app, "$page.stamp[0].stampedBy[0]", "Grace", 3)
+    }
+
+    @Test fun xfaTurnedFieldsFilledByTouchSaveTheDatasetsPdfJsSaves() =
+        fillXfaAndSave("xfa-rotate", "rotate-filled", "forms-xfa-rotate-360x800", ::fillRotate)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-mdpi")
+    fun xfaTurnedFieldsFilledByTouchAtDesktopWidth() =
+        fillXfaAndSave("xfa-rotate", "rotate-filled", "forms-xfa-rotate-1280x800", ::fillRotate)
+
     @Test fun xfaFlowFilledByTouchSavesTheDatasetsPdfJsSaves() =
         fillXfaAndSave("xfa-flow", "flow-filled", "forms-xfa-flow-360x800", ::fillFlow)
 
