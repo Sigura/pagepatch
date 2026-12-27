@@ -1,6 +1,7 @@
 package com.pagepatch.core.viewer
 
 import com.pagepatch.core.Rect
+import com.pagepatch.core.jsHypot
 import com.pagepatch.core.apply
 import com.pagepatch.core.invert
 import com.pagepatch.core.pdf.PdfDocument
@@ -218,7 +219,7 @@ class ContinuousLayout(
  * overlap horizontally by more than half the narrower one.
  */
 fun textColumnAt(lines: List<Rect>, x: Double, y: Double): Rect? {
-    fun dist(r: Rect) = Math.hypot(maxOf(r.x0 - x, 0.0, x - r.x1), maxOf(r.y0 - y, 0.0, y - r.y1))
+    fun dist(r: Rect) = jsHypot(maxOf(r.x0 - x, 0.0, x - r.x1), maxOf(r.y0 - y, 0.0, y - r.y1))
     val seed = lines.indices.minByOrNull { dist(lines[it]) } ?: return null
     if (dist(lines[seed]) > 2 * (lines[seed].y1 - lines[seed].y0)) return null
     val inColumn = BooleanArray(lines.size)

@@ -1,6 +1,7 @@
 package com.pagepatch.core.viewer
 
 import com.pagepatch.core.Rect
+import com.pagepatch.core.jsHypot
 import com.pagepatch.core.apply
 import com.pagepatch.core.invert
 import com.pagepatch.core.model.FontCache
@@ -91,7 +92,7 @@ class PageText private constructor(
             val (lo, hi) = vertical(g.run)
             val dy = if (p[1] < lo) lo - p[1] else if (p[1] > hi) p[1] - hi else 0.0
             // Distances in text space are scaled to user space by the font size.
-            val d = Math.hypot(dx, dy) * g.run.userSize / g.run.state.size.coerceAtLeast(1e-9)
+            val d = jsHypot(dx, dy) * g.run.userSize / g.run.state.size.coerceAtLeast(1e-9)
             if (d < bestDist) {
                 bestDist = d
                 best = ci
