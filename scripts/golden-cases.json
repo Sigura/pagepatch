@@ -3948,6 +3948,7 @@
   },
   "xfaLayout": {
     "fixtures": [
+      "xfa-breaks.pdf",
       "xfa-extras.pdf",
       "xfa-flow.pdf",
       "xfa-picture.pdf",
@@ -3976,6 +3977,15 @@
           "form1[0].page1[0].plan[0]": "Student",
           "form1[0].page1[0].topics[0]": "Music",
           "form1[0].page1[0].contact[0].post[0]": true
+        }
+      },
+      {
+        "name": "breaks-filled",
+        "fixture": "xfa-breaks.pdf",
+        "fill": {
+          "report[0].intro[0].summaryBox[0].totals[0].revenue[0]": "4250",
+          "report[0].table[0].line[39].amount[0]": "215",
+          "report[0].signOff[0].signedBy[0]": "Grace Hopper"
         }
       }
     ]

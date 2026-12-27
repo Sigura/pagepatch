@@ -16,7 +16,8 @@ internal class H(var name: String, val attrs: Attrs = Attrs(), val children: Mut
     val style get() = attrs.style
 }
 
-private class Res(val success: Boolean, val html: H?, val bbox: DoubleArray?) {
+private class Res(val success: Boolean, val html: H?, val bbox: DoubleArray?, val breakNode: Brk? = null) {
+    val isBreak get() = breakNode != null
     companion object {
         val FAILURE = Res(false, null, null)
         val EMPTY = Res(true, null, null)
@@ -24,6 +25,19 @@ private class Res(val success: Boolean, val html: H?, val bbox: DoubleArray?) {
 }
 
 private class Space(val width: Double, val height: Double)
+
+/** A breakBefore or breakAfter, from its element or from a break element, with what handleBreak found ([handled] is its [$extra]). */
+private class Brk(val owner: XfaNode, val targetType: String, val target: String, val startNew: Boolean, val leader: String, val trailer: String) {
+    var handled = false
+    var targetArea: XfaNode? = null
+    var index = 0
+}
+
+/** An overflow's leader and trailer, and whether the next page owes them. */
+private class Ovf(val target: XfaNode?, val leader: XfaNode?, val trailer: XfaNode?) {
+    var addLeader = false
+    var addTrailer = false
+}
 
 /** A container's layout state, pdf.js's [$extra]. */
 private class Extra {
@@ -47,6 +61,7 @@ private class Extra {
     var numberOfUse = 0
     var pageIndex = -1
     var pageSetIndex = -1
+    var afterBreakAfter = false
 }
 
 private val CONTAINERS = setOf("area", "draw", "exclGroup", "field", "subform", "subformSet")
@@ -74,7 +89,10 @@ private class Props(n: XfaNode) {
     val columnWidths: List<Double> = n.attr("columnWidths").orEmpty().trim().split(Regex("\\s+")).map { if (it == "-1") -1.0 else measurement(it) }
     var extra: Extra? = null
     var captionExtra: TextLayout? = null
+    var flow: Flow? = null
 }
+
+private class Flow(val breakBefore: Brk?, val breakAfter: Brk?, val overflow: Ovf?)
 
 private class TextLayout(val w: Double?, val h: Double?, val isBroken: Boolean)
 
@@ -85,10 +103,10 @@ internal class XfaHtmlPage(val width: Int, val height: Int, val html: H)
 
 /**
  * pdf.js's XFA layout (template.js $toHTML, layout.js, html_utils.js) on the bound form: the pages as the HTML
- * pdf.js builds, before the browser lays it out. Scripts, breaks, overflow leaders and trailers, keep, area and
- * subformSet, rotation and anchors are not done: a form that has them is reported in `warnings`.
+ * pdf.js builds, before the browser lays it out. Scripts, rotation and anchors are not done: a form that has them is
+ * reported in `warnings`.
  */
-internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
+internal class XfaLayouter(private val form: XfaForm, private val fonts: XfaFontFinder) {
     private val template = form.form
     private val props = IdentityHashMap<XfaNode, Props>()
     val warnings = LinkedHashSet<String>()
@@ -96,12 +114,17 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
     private var firstUnsplittable: XfaNode? = null
     private var noLayoutFailure = false
     private var currentContentArea: XfaNode? = null
+    private var currentPageArea: XfaNode? = null
+    private var overflowNode: Ovf? = null
+    // handleOverflow lays a leader or trailer out as if it were the overflowing subform's child.
+    private val parentOverride = IdentityHashMap<XfaNode, XfaNode>()
     private var pageNumber = 1
     private val paraStack = ArrayList<XfaNode?>()
 
     private fun p(n: XfaNode) = props.getOrPut(n) { Props(n) }
     private fun child(n: XfaNode, name: String) = n.children.firstOrNull { it.ns == XfaNs.TEMPLATE && it.name == name }
     private fun subformParent(n: XfaNode): XfaNode {
+        parentOverride[n]?.let { return it }
         val parent = n.parent!!
         return if (parent.name == "subformSet") subformParent(parent) else parent
     }
@@ -129,6 +152,9 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         val out = ArrayList<H>()
         var hasSomething = true
         var hasSomethingCounter = 0
+        var leader: XfaNode? = null
+        var trailer: XfaNode? = null
+        var startIndex = 0
         while (true) {
             if (!hasSomething) {
                 out.removeAt(out.size - 1)
@@ -139,17 +165,32 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
             } else {
                 hasSomethingCounter = 0
             }
+            var targetPageArea: XfaNode? = null
+            currentPageArea = pageArea
             val page = pageAreaHtml(pageArea)
             out.add(page)
+            val pageSpace = p(pageArea).extra!!.space ?: Space(0.0, 0.0)
+            leader?.let { noLayoutFailure = true; toHTML(it, pageSpace).html?.let { h -> page.children.add(h) }; leader = null }
+            trailer?.let { noLayoutFailure = true; toHTML(it, pageSpace).html?.let { h -> page.children.add(h) }; trailer = null }
             val contentAreas = pageArea.children("contentArea")
             val htmlContentAreas = page.children.filter { "xfaContentarea" in it.cls }
             hasSomething = false
             firstUnsplittable = null
             noLayoutFailure = false
-            for (i in contentAreas.indices) {
+            fun flush(i: Int) {
+                flushHTML(root)?.let {
+                    hasSomething = hasSomething || it.children.isNotEmpty()
+                    htmlContentAreas[i].children.add(it)
+                }
+            }
+            var i = startIndex
+            while (i < contentAreas.size) {
                 val ca = contentAreas[i]
                 currentContentArea = ca
                 val space = Space(p(ca).w ?: 0.0, p(ca).h ?: 0.0)
+                startIndex = 0
+                leader?.let { toHTML(it, space).html?.let { h -> htmlContentAreas[i].children.add(h) }; leader = null }
+                trailer?.let { toHTML(it, space).html?.let { h -> htmlContentAreas[i].children.add(h) }; trailer = null }
                 val html = toHTML(root, space)
                 if (html.success) {
                     if (html.html != null) {
@@ -160,13 +201,49 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
                     }
                     return finish(out)
                 }
-                flushHTML(root)?.let {
-                    hasSomething = hasSomething || it.children.isNotEmpty()
-                    htmlContentAreas[i].children.add(it)
+                val brk = html.breakNode
+                if (brk != null) {
+                    flush(i)
+                    if (brk.targetType == "auto") { i++; continue }
+                    if (brk.leader.isNotEmpty()) leader = search(brk.leader, brk.owner)?.firstOrNull()
+                    if (brk.trailer.isNotEmpty()) trailer = search(brk.trailer, brk.owner)?.firstOrNull()
+                    when {
+                        brk.targetType == "pageArea" -> { targetPageArea = brk.targetArea; i = contentAreas.size }
+                        brk.targetArea == null -> i = brk.index + 1
+                        else -> { targetPageArea = brk.targetArea; startIndex = brk.index + 1; i = contentAreas.size }
+                    }
+                    continue
                 }
+                val overflow = overflowNode
+                if (overflow != null) {
+                    overflowNode = null
+                    val target = overflow.target
+                    overflow.addLeader = overflow.leader != null
+                    overflow.addTrailer = overflow.trailer != null
+                    flush(i)
+                    val currentIndex = i
+                    i = contentAreas.size
+                    if (target?.name == "pageArea") {
+                        targetPageArea = target
+                    } else if (target?.name == "contentArea") {
+                        val index = contentAreas.indexOf(target)
+                        if (index != -1) {
+                            if (index > currentIndex) i = index else startIndex = index
+                        } else {
+                            targetPageArea = target.parent
+                            startIndex = target.parent!!.children("contentArea").indexOf(target)
+                        }
+                    }
+                    continue
+                }
+                flush(i)
+                i++
             }
             pageNumber += 1
-            pageArea = nextPage(pageArea)
+            if (targetPageArea != null) {
+                if (isUsablePage(targetPageArea)) p(targetPageArea).extra!!.numberOfUse += 1 else targetPageArea = null
+            }
+            pageArea = targetPageArea ?: nextPage(pageArea)
         }
     }
 
@@ -176,15 +253,89 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
 
     private fun unsupported(n: XfaNode) {
         if (n.ns == XfaNs.TEMPLATE) {
-            when (n.name) {
-                "break", "breakBefore", "breakAfter", "overflow", "area", "subformSet", "bookend" -> warnings.add("XFA layout - ${n.name} is not supported yet")
-                "keep" -> if (option(n.attr("intact"), "none", "contentArea", "pageArea") != "none") warnings.add("XFA layout - keep is not supported yet")
-            }
+            if (n.name == "break" && !n.attr("overflowTarget").isNullOrEmpty()) warnings.add("XFA layout - break overflowTarget is not supported yet")
             if (n.name in CONTAINERS && (n.attr("rotate").orEmpty().trim().let { it.isNotEmpty() && it != "0" } || p(n).anchorType != "topLeft")) {
                 warnings.add("XFA layout - rotate and anchorType are not supported yet")
             }
         }
         for (c in n.children) unsupported(c)
+    }
+
+    /** Template.$searchNode: `#id` names a node by its id, anything else is a SOM expression from [container]. */
+    private fun search(expr: String, container: XfaNode): List<XfaNode>? {
+        if (expr.startsWith("#")) {
+            val id = expr.substring(1)
+            fun find(n: XfaNode): XfaNode? = if (n.attr("id") == id) n else n.children.firstNotNullOfOrNull { find(it) }
+            return find(template)?.let { listOf(it) }
+        }
+        return searchNode(form.doc, container, expr, true, template)
+    }
+
+    private fun flow(n: XfaNode): Flow = p(n).flow ?: run {
+        fun brk(el: XfaNode) = Brk(n, option(el.attr("targetType"), "auto", "contentArea", "pageArea"), el.attr("target").orEmpty(),
+            el.attr("startNew")?.trim() == "1", el.attr("leader").orEmpty(), el.attr("trailer").orEmpty())
+        val befores = n.children("breakBefore").map(::brk).toMutableList()
+        val afters = n.children("breakAfter").map(::brk).toMutableList()
+        child(n, "break")?.let { b ->
+            val startNew = b.attr("startNew")?.trim() == "1"
+            fun type(a: String) = option(b.attr(a), "auto", "contentArea", "pageArea", "pageEven", "pageOdd")
+            if (type("after") != "auto" || !b.attr("afterTarget").isNullOrEmpty()) afters.add(Brk(n, type("after"), b.attr("afterTarget").orEmpty(), startNew, "", ""))
+            if (type("before") != "auto" || !b.attr("beforeTarget").isNullOrEmpty()) befores.add(Brk(n, type("before"), b.attr("beforeTarget").orEmpty(), startNew, "", ""))
+        }
+        if (befores.size > 1 || afters.size > 1) warnings.add("XFA - Several breakBefore or breakAfter in subforms: please file a bug.")
+        val overflow = child(n, "overflow")?.let { o ->
+            fun find(a: String) = o.attr(a).takeUnless { it.isNullOrEmpty() }?.let { search(it, n)?.firstOrNull() }
+            Ovf(find("target"), find("leader"), find("trailer"))
+        }
+        Flow(befores.firstOrNull(), afters.firstOrNull(), overflow).also { p(n).flow = it }
+    }
+
+    /** layout.js handleBreak: whether [b] moves the layout on, and to which page area or content area. */
+    private fun handleBreak(b: Brk): Boolean {
+        if (b.handled) return false
+        b.handled = true
+        if (b.targetType == "auto") return false
+        var target: XfaNode? = null
+        if (b.target.isNotEmpty()) target = search(b.target, b.owner)?.firstOrNull() ?: return false
+        if (b.targetType == "pageArea") {
+            if (target?.name != "pageArea") target = null
+            if (b.startNew) { b.targetArea = target ?: currentPageArea; return true }
+            if (target != null && target !== currentPageArea) { b.targetArea = target; return true }
+            return false
+        }
+        if (target?.name != "contentArea") target = null
+        val pageArea = target?.parent
+        var nextPageArea = pageArea
+        val index: Int
+        if (b.startNew) {
+            if (target != null) {
+                val areas = pageArea!!.children("contentArea")
+                val indexForCurrent = areas.indexOf(currentContentArea)
+                val indexForTarget = areas.indexOf(target)
+                if (indexForCurrent != -1 && indexForCurrent < indexForTarget) nextPageArea = null
+                index = indexForTarget - 1
+            } else {
+                index = currentPageArea!!.children("contentArea").indexOf(currentContentArea)
+            }
+        } else if (target != null && target !== currentContentArea) {
+            index = pageArea!!.children("contentArea").indexOf(target) - 1
+            nextPageArea = if (pageArea === currentPageArea) null else pageArea
+        } else {
+            return false
+        }
+        b.targetArea = nextPageArea
+        b.index = index
+        return true
+    }
+
+    private fun handleOverflow(n: XfaNode, extraNode: XfaNode, space: Space) {
+        val saved = noLayoutFailure
+        val savedParent = parentOverride.put(extraNode, n)
+        noLayoutFailure = true
+        val res = toHTML(extraNode, space)
+        res.html?.let { addHTML(n, it, res.bbox) }
+        noLayoutFailure = saved
+        if (savedParent == null) parentOverride.remove(extraNode) else parentOverride[extraNode] = savedParent
     }
 
     private fun cleanPage(pageSet: XfaNode) {
@@ -275,6 +426,7 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         n.name == "subform" || n.name == "exclGroup" -> containerHtml(n, space)
         n.name == "field" -> fieldHtml(n, space)
         n.name == "draw" -> drawHtml(n, space)
+        n.name == "area" -> areaHtml(n, space)
         else -> Res.EMPTY
     }
 
@@ -318,7 +470,14 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
     private fun addHTML(n: XfaNode, html: H, bbox: DoubleArray?) {
         val e = p(n).extra!!
         val layout = p(n).layout
-        if (layout == null) { e.children.add(html); return }
+        if (layout == null) {
+            if (n.name == "area" && bbox != null) {
+                e.width = maxOf(e.width, bbox[0] + bbox[2])
+                e.height = maxOf(e.height, bbox[1] + bbox[3])
+            }
+            e.children.add(html)
+            return
+        }
         val (x, y, w, h) = (bbox ?: doubleArrayOf(Double.NaN, Double.NaN, Double.NaN, Double.NaN)).let { listOf(it[0], it[1], it[2], it[3]) }
         when (layout) {
             "position" -> {
@@ -624,8 +783,11 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
     private fun containerHtml(n: XfaNode, space: Space): Res {
         val pr = p(n)
         val isSubform = n.name == "subform"
+        val flow = if (isSubform) flow(n) else null
         if (pr.presence == "hidden" || pr.presence == "inactive") return Res.EMPTY
         if (!isSubform && (pr.h == 0.0 || pr.w == 0.0)) return Res.EMPTY
+        flow?.breakBefore?.let { if (handleBreak(it)) return Res(false, null, null, it) }
+        if (pr.extra?.afterBreakAfter == true) return Res.EMPTY
         fixDimensions(n)
         val attrs = Attrs()
         attrs.node = n
@@ -660,6 +822,9 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         attrs.cls.add(if (isSubform) "xfaSubform" else "xfaExclgroup")
         attrs.cls.add(layoutClass(pr.layout))
         if (!n.attr("name").isNullOrEmpty()) attrs.xfaName = n.attr("name")
+        flow?.overflow?.let { o ->
+            if (o.addLeader) { o.addLeader = false; o.leader?.let { handleOverflow(n, it, space) } }
+        }
         pushPara(n)
         val isLrTb = pr.layout == "lr-tb" || pr.layout == "rl-tb"
         val maxRun = if (isLrTb) MAX_ATTEMPTS_FOR_LRTB_LAYOUT else 1
@@ -667,6 +832,7 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
             if (isLrTb && e.attempt == MAX_ATTEMPTS_FOR_LRTB_LAYOUT - 1) e.numberInLine = 0
             val result = childrenToHTML(n, filter)
             if (result.success) break
+            if (result.isBreak) { popPara(n); return result }
             if (isLrTb && e.attempt == 0 && e.numberInLine == 0 && !noLayoutFailure) { e.attempt = maxRun; break }
             e.attempt++
         }
@@ -674,8 +840,12 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         if (!splittable) unsetFirstUnsplittable(n)
         if (isSubform) noLayoutFailure = saved
         if (e.attempt == maxRun) {
+            flow?.overflow?.let { overflowNode = it }
             if (!splittable) pr.extra = null
             return Res.FAILURE
+        }
+        flow?.overflow?.let { o ->
+            if (o.addTrailer) { o.addTrailer = false; o.trailer?.let { handleOverflow(n, it, space) } }
         }
         val m = margin(n)
         val marginH = m?.let { it.left + it.right } ?: 0.0
@@ -687,8 +857,38 @@ internal class XfaLayouter(form: XfaForm, private val fonts: XfaFontFinder) {
         if (pr.h == null) style["height"] = measureToString(height)
         if (isSubform && (style["width"] == "0px" || style["height"] == "0px") && e.children.isEmpty()) return Res.EMPTY
         val html = H("div", attrs, e.children)
+        val result = Res(true, createWrapper(n, html), bbox)
+        flow?.breakAfter?.let {
+            if (handleBreak(it)) { e.afterBreakAfter = true; return Res(false, null, null, it) }
+        }
         pr.extra = null
-        return Res(true, createWrapper(n, html), bbox)
+        return result
+    }
+
+    private fun areaHtml(n: XfaNode, space: Space): Res {
+        val pr = p(n)
+        val attrs = Attrs()
+        attrs.node = n
+        attrs.cls.add("xfaArea")
+        if (!n.attr("name").isNullOrEmpty()) attrs.xfaName = n.attr("name")
+        val style = LinkedHashMap<String, String>()
+        position(n, style)
+        attrs.style = style
+        val e = Extra()
+        e.attrs = attrs
+        e.space = space
+        pr.extra = e
+        val result = childrenToHTML(n, setOf("area", "draw", "field", "exclGroup", "subform", "subformSet"))
+        if (!result.success) {
+            if (result.isBreak) return result
+            pr.extra = null
+            return Res.FAILURE
+        }
+        style["width"] = measureToString(e.width)
+        style["height"] = measureToString(e.height)
+        val bbox = doubleArrayOf(pr.x, pr.y, e.width, e.height)
+        pr.extra = null
+        return Res(true, H("div", attrs, e.children), bbox)
     }
 
     private fun layoutClass(layout: String?) = when (layout) {

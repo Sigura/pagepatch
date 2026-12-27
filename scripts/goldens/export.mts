@@ -57,6 +57,7 @@ writeFileSync(path.join(fx, 'xfa-table.pdf'), await xfaLayoutFixture(xfaTableTem
 writeFileSync(path.join(fx, 'xfa-rich.pdf'), await xfaLayoutFixture(xfaRichTemplate(), xfaData('<letter><reply>I will attend.</reply></letter>')));
 writeFileSync(path.join(fx, 'xfa-extras.pdf'), await xfaLayoutFixture(xfaExtrasTemplate(Buffer.from(signaturePng()).toString('base64')), xfaExtrasData()));
 writeFileSync(path.join(fx, 'xfa-picture.pdf'), await xfaLayoutFixture(xfaPictureTemplate(), xfaPictureData(), xfaLocaleSet()));
+writeFileSync(path.join(fx, 'xfa-breaks.pdf'), await xfaLayoutFixture(xfaBreaksTemplate(), xfaBreaksData()));
 // For the viewer's password prompt (user password "secret"). Kept in a subfolder, so the loops over the
 // fixtures below, which open files without a password, leave it out.
 mkdirSync(path.join(fx, 'encrypted'), { recursive: true });
@@ -725,6 +726,58 @@ function xfaLocaleSet(): string {
     symbols: [',', '.'],
     currency: ['\u20ac', 'EUR'],
   })}</localeSet>\n`;
+}
+
+// M17's flow controls: a table longer than a page that repeats its header row (overflow leader) and ends each page
+// with a trailer, a keep-intact block in a subformSet, an area of positioned items, a breakBefore to a page area of
+// two columns named by its id, and a break element that moves on to the next content area.
+function xfaBreaksTemplate(): string {
+  const box = '<border><edge stroke="solid" thickness="0.5pt"><color value="0,0,0"/></edge></border>';
+  const text = (name: string, w: string, h: string, value: string, more = '') =>
+    `<draw name="${name}" w="${w}" h="${h}">${xfaFont(10)}<value><text>${value}</text></value>${more}</draw>`;
+  const cell = (name: string, w: string) => `<field name="${name}" w="${w}" h="7mm">${xfaFont(9)}<ui><textEdit>${box}</textEdit></ui></field>`;
+  const para = 'Each appendix block is a fixed-height text that flows down the left column and then the right one.';
+  return xfaDoc(`<subform name="report" layout="tb" locale="en_US">
+<pageSet>
+${a4Page('Page1', '15mm', '20mm', '180mm', '257mm', `<draw name="running" x="15mm" y="8mm" w="180mm" h="8mm">${xfaFont(9)}<value><text>Quarterly report</text></value></draw>`)}
+<pageArea name="Wide" id="Wide"><contentArea name="left" id="left" x="15mm" y="20mm" w="85mm" h="257mm"/><contentArea name="right" id="right" x="110mm" y="20mm" w="85mm" h="257mm"/><medium stock="a4" short="210mm" long="297mm"/><draw name="wideHeader" x="15mm" y="8mm" w="180mm" h="8mm">${xfaFont(9)}<value><text>Appendix</text></value></draw></pageArea>
+</pageSet>
+<subform name="intro" layout="tb" w="180mm">
+${text('title', '180mm', '10mm', 'Sales by item', '<para hAlign="center"/>')}
+<subform name="summaryBox" layout="position" w="180mm" h="24mm">
+<area name="totals" x="5mm" y="3mm">
+<draw name="totalLabel" x="0mm" y="0mm" w="40mm" h="8mm">${xfaFont(10)}<value><text>Total</text></value></draw>
+<field name="revenue" x="45mm" y="0mm" w="60mm" h="8mm">${xfaFont(10)}<ui><textEdit>${box}</textEdit></ui></field>
+<draw name="totalNote" x="0mm" y="10mm" w="120mm" h="8mm">${xfaFont(8)}<value><text>Totals sit in an area: their places are relative to it.</text></value></draw>
+</area>
+</subform>
+</subform>
+<subform name="table" layout="tb" w="180mm">
+<overflow leader="headerRow" trailer="continued"/>
+<subform name="headerRow" layout="lr-tb" w="180mm" h="7mm">${text('itemHead', '120mm', '7mm', 'Item')}${text('amountHead', '60mm', '7mm', 'Amount')}</subform>
+<subform name="line" layout="lr-tb" w="180mm" h="7mm"><occur min="1" max="-1"/>${cell('item', '120mm')}${cell('amount', '60mm')}</subform>
+<subform name="continued" layout="position" w="180mm" h="6mm"><draw name="continuedText" x="0mm" y="0mm" w="180mm" h="6mm">${xfaFont(8, 'normal', 'Noto Serif')}<value><text>(continued)</text></value></draw></subform>
+</subform>
+<subformSet name="signOffSet" relation="ordered">
+<subform name="signOff" layout="tb" w="180mm"><keep intact="contentArea"/>
+${text('signLabel', '180mm', '8mm', 'Signed off by')}
+<field name="signedBy" w="90mm" h="8mm">${xfaFont(10)}<ui><textEdit>${box}</textEdit></ui></field>
+</subform>
+</subformSet>
+<subform name="appendix" layout="tb" w="85mm">
+<breakBefore targetType="pageArea" target="#Wide" startNew="1"/>
+${[1, 2, 3, 4, 5, 6].map((i) => text(`block${i}`, '85mm', '55mm', `${i}. ${para}`)).join('\n')}
+</subform>
+<subform name="closing" layout="tb" w="85mm">
+<break before="contentArea" startNew="1"/>
+${text('closingText', '85mm', '20mm', 'Closing notes start a content area of their own.')}
+</subform>
+</subform>`);
+}
+
+function xfaBreaksData(): string {
+  const lines = Array.from({ length: 40 }, (_, i) => `<line><item>Item ${i + 1}</item><amount>${(i + 1) * 5}</amount></line>`).join('');
+  return xfaData(`<report><intro><summaryBox><revenue>4100</revenue></summaryBox></intro><table>${lines}</table><signOffSet><signOff><signedBy>Ada Lovelace</signedBy></signOff></signOffSet></report>`);
 }
 
 console.log('== page models');
