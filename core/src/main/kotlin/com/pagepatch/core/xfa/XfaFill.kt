@@ -37,7 +37,8 @@ internal fun xfaFillValues(form: XfaForm, fills: List<Pair<String, Json>>, warni
             group != null -> v.str
             uiKind(field) == "checkButton" -> checkValues(field).let { (on, off) -> if ((v as Json.Bool).value) on else off }
             v is Json.Arr -> v.items.firstOrNull()?.str.orEmpty()
-            else -> v.str
+            uiKind(field) == "choiceList" -> v.str
+            else -> xfaInputValue(field, v.str, form.locales)
         }))
     }
     return out
@@ -56,13 +57,14 @@ internal fun xfaFieldNames(form: XfaForm): Map<XfaNode, String> {
  * a radio button for its exclGroup. A field without a data node keeps its value nowhere, as in pdf.js.
  */
 fun xfaStorage(form: XfaForm, fills: List<Pair<String, Json>>, warnings: MutableList<String>): Map<XfaNode, String> =
-    storageOf(xfaFillValues(form, fills, warnings), warnings)
+    storageOf(form, xfaFillValues(form, fills, warnings), warnings)
 
-private fun storageOf(values: List<XfaFillValue>, warnings: MutableList<String>): MutableMap<XfaNode, String> {
+// Values are canonical on the form and go to the data through the field's data picture.
+private fun storageOf(form: XfaForm, values: List<XfaFillValue>, warnings: MutableList<String>): MutableMap<XfaNode, String> {
     val storage = IdentityHashMap<XfaNode, String>()
     for (f in values) {
         val data = f.node.data ?: run { warnings.add("XFA field \"${f.name}\" has no data node; its value isn't saved"); null } ?: continue
-        storage[data] = f.value
+        storage[data] = xfaToData(f.node, f.value, form.locales)
     }
     return storage
 }
@@ -113,11 +115,11 @@ fun writeXfaFills(doc: PdfDocument, fills: List<Pair<String, Json>>, warnings: M
     val xfa = acro.lookup("XFA") as? PdfArray ?: run { warnings.add("The XFA form is a single stream; its values can't be saved"); return }
     val form = loadXfaForm(doc) ?: run { warnings.add("The XFA form can't be read; its values can't be saved"); return }
     val values = xfaFillValues(form, fills, warnings)
-    val storage = storageOf(values, warnings)
+    val storage = storageOf(form, values, warnings)
     val names = xfaFieldNames(form)
     val run = runXfaScripts(form, values.associateTo(IdentityHashMap()) { it.node to it.value }, initialize) { names[it] }
     warnings.addAll(run.warnings)
-    for ((node, v) in run.values) node.data?.let { storage[it] = v }
+    for ((node, v) in run.values) node.data?.let { storage[it] = xfaToData(node, v, form.locales) }
     val xml = serializeDatasets(form.doc, storage)
     val stream = PdfRawStream(doc.context.dict("Type" to PdfName.of("EmbeddedFile"), "Filter" to PdfName.of("FlateDecode")), deflate(xml.toByteArray(Charsets.UTF_8)))
     val at = (0 until xfa.size() - 1 step 2).firstOrNull { com.pagepatch.core.forms.text(xfa.lookup(it)) == "datasets" }

@@ -56,6 +56,7 @@ writeFileSync(path.join(fx, 'xfa-flow.pdf'), await xfaLayoutFixture(xfaFlowTempl
 writeFileSync(path.join(fx, 'xfa-table.pdf'), await xfaLayoutFixture(xfaTableTemplate(), xfaTableData()));
 writeFileSync(path.join(fx, 'xfa-rich.pdf'), await xfaLayoutFixture(xfaRichTemplate(), xfaData('<letter><reply>I will attend.</reply></letter>')));
 writeFileSync(path.join(fx, 'xfa-extras.pdf'), await xfaLayoutFixture(xfaExtrasTemplate(Buffer.from(signaturePng()).toString('base64')), xfaExtrasData()));
+writeFileSync(path.join(fx, 'xfa-picture.pdf'), await xfaLayoutFixture(xfaPictureTemplate(), xfaPictureData(), xfaLocaleSet()));
 // For the viewer's password prompt (user password "secret"). Kept in a subfolder, so the loops over the
 // fixtures below, which open files without a password, leave it out.
 mkdirSync(path.join(fx, 'encrypted'), { recursive: true });
@@ -303,11 +304,11 @@ ${fields}
 }
 
 /** The XFA array of a form: preamble, template, datasets and postamble streams, as Designer saves them. */
-function xfaArray(doc: any, template: string, datasets: string) {
+function xfaArray(doc: any, template: string, datasets: string, localeSet?: string) {
   const ctx = doc.context;
   const part = (s: string) => ctx.register(ctx.flateStream(Buffer.from(s, 'utf8')));
   const { PDFString } = createRequire(path.join(ref, 'packages/pdf-core/package.json'))('pdf-lib');
-  return ctx.obj([PDFString.of('preamble'), part('<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">\n'), PDFString.of('template'), part(template), PDFString.of('datasets'), part(datasets), PDFString.of('postamble'), part('</xdp:xdp>\n')]);
+  return ctx.obj([PDFString.of('preamble'), part('<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">\n'), PDFString.of('template'), part(template), PDFString.of('datasets'), part(datasets), ...(localeSet ? [PDFString.of('localeSet'), part(localeSet)] : []), PDFString.of('postamble'), part('</xdp:xdp>\n')]);
 }
 
 // A hybrid XFA form: AcroForm fields named as Designer names them, plus the same form in XFA with its data in
@@ -401,7 +402,7 @@ async function xfaDynamicFixture(): Promise<Uint8Array> {
 
 // M13 layout fixtures: dynamic XFA forms (no AcroForm fields, /NeedsRendering) with Latin subsets of the bundled
 // Arimo and Noto Serif in /DR. pdf.js lays an XFA form out with the fonts it finds there by /FontFamily.
-async function xfaLayoutFixture(template: string, datasets: string): Promise<Uint8Array> {
+async function xfaLayoutFixture(template: string, datasets: string, localeSet?: string): Promise<Uint8Array> {
   const req = createRequire(path.join(ref, 'packages/pdf-core/package.json'));
   const { PDFDocument, PDFName, StandardFonts } = req('pdf-lib');
   const doc = await PDFDocument.create({ updateMetadata: false });
@@ -423,7 +424,7 @@ async function xfaLayoutFixture(template: string, datasets: string): Promise<Uin
   }
   const acroForm = ctx.obj({ Fields: [] });
   acroForm.set(PDFName.of('DR'), ctx.obj({ Font: dr }));
-  acroForm.set(PDFName.of('XFA'), xfaArray(doc, template, datasets));
+  acroForm.set(PDFName.of('XFA'), xfaArray(doc, template, datasets, localeSet));
   doc.catalog.set(PDFName.of('AcroForm'), ctx.register(acroForm));
   doc.catalog.set(PDFName.of('NeedsRendering'), ctx.obj(true));
   return doc.save({ useObjectStreams: false });
@@ -647,6 +648,83 @@ function xfaExtrasTemplate(png: string): string {
 
 function xfaExtrasData(): string {
   return xfaData('<extras><labels><member>Member name</member><memberTip>As on the membership card</memberTip><align>right</align></labels><plans><plan><label>Basic</label><code>B</code></plan><plan><label>Family</label><code>F</code></plan><plan><label>Student</label><code>S</code></plan></plans><page1><member>Ada Lovelace</member><plan>F</plan></page1></extras>');
+}
+
+// M16's picture clauses: display (format), edit (ui), data (bind) and validate pictures of every category, a picture
+// with alternatives, zero{}, a date picture of the locale (date.long{}), a field in a locale of the form's localeSet
+// (nl_NL) and FormCalc date functions in two calculates, one reading a formattedValue. pdf.js ignores pictures and
+// scripts: it shows the values as the data has them.
+function xfaPictureTemplate(): string {
+  const box = '<border><edge stroke="solid" thickness="0.5pt"><color value="0,0,0"/></edge></border>';
+  let y = 12;
+  const field = (name: string, label: string, ui: string, more = '', attrs = '') => {
+    const f = `<field name="${name}" x="0mm" y="${y}mm" w="130mm" h="9mm"${attrs}>${xfaFont(10)}<margin topInset="1mm" bottomInset="1mm" leftInset="1mm" rightInset="1mm"/><para vAlign="middle"/><ui>${ui}</ui><caption placement="left" reserve="40mm">${xfaFont(9)}<value><text>${label}</text></value><para vAlign="middle"/></caption>${more}</field>`;
+    y += 11;
+    return f;
+  };
+  const edit = (kind: string, picture = '') => `<${kind}>${box}</${kind}>${picture && `<picture>${picture}</picture>`}`;
+  const format = (picture: string) => `<format><picture>${picture}</picture></format>`;
+  const calc = (script: string) => `<calculate><script contentType="application/x-formcalc">${script}</script></calculate>`;
+  return xfaDoc(`<subform name="pictures" layout="tb" locale="en_US">
+<pageSet>${a4Page('Page1', '15mm', '15mm', '180mm', '267mm')}</pageSet>
+<subform name="page1" layout="position" w="180mm" h="267mm">
+<draw name="heading" x="0mm" y="0mm" w="180mm" h="10mm">${xfaFont(14, 'bold')}<value><text>Formats from picture clauses</text></value></draw>
+${field('start', 'Start', edit('dateTimeEdit', 'date{MM/DD/YYYY}'), format('date{MMMM D, YYYY}'))}
+${field('due', 'Due', edit('dateTimeEdit', 'date{YYYY-MM-DD}'), format('date{EEE, D MMM YYYY}') + '<bind match="once"><picture>date{DD.MM.YYYY}</picture></bind>')}
+${field('days', 'Days', edit('numericEdit'), calc('Date2Num(due.formattedValue, "EEE, D MMM YYYY") - Date2Num(start, "YYYY-MM-DD")'))}
+${field('weekLater', 'A week later', edit('textEdit'), calc('Num2Date(Date2Num(start, "YYYY-MM-DD") + 7, "D MMMM YYYY")'))}
+${field('meeting', 'Meeting', edit('dateTimeEdit', 'time{HH:MM}'), format('time{h:MM A}'))}
+${field('amount', 'Amount', edit('numericEdit', 'num{zzzz9.zz}'), format('num{$z,zz9.99}'))}
+${field('fee', 'Fee', edit('numericEdit'), format("num{$z,zz9.99}|zero{'free'}"))}
+${field('phone', 'Phone', edit('textEdit'), format('text{(999) 999-9999}'))}
+${field('postcode', 'Postcode', edit('textEdit'), '<validate formatTest="error"><picture>text{9999}</picture><message><text name="formatTest">Enter four digits.</text></message></validate>')}
+${field('either', 'Either date', edit('dateTimeEdit', 'date{DD/MM/YYYY}|date{YYYY-MM-DD}'), format('date{DD/MM/YYYY}'))}
+${field('nlDate', 'Datum', edit('dateTimeEdit'), format('date{EEEE D MMMM YYYY}'), ' locale="nl_NL"')}
+${field('nlAmount', 'Bedrag', edit('numericEdit'), format('num{z,zzz,zz9.99}'), ' locale="nl_NL"')}
+${field('firstDay', 'First day', edit('dateTimeEdit'), format('date.long{}') + '<value><text>2026-01-01</text></value>')}
+</subform>
+</subform>`);
+}
+
+function xfaPictureData(): string {
+  return xfaData('<pictures><page1><start>2026-03-05</start><due>15.04.2026</due><days/><weekLater/><meeting>14:30:00</meeting><amount>1234.5</amount><fee>0</fee><phone>5551234567</phone><postcode>1011</postcode><either>2026-07-04</either><nlDate>2026-12-27</nlDate><nlAmount>1234567.891</nlAmount></page1></pictures>');
+}
+
+// The localeSet packet Designer writes for the locales a form uses.
+function xfaLocaleSet(): string {
+  const list = (tag: string, items: string[], abbr = false) => `<${tag}Names${abbr ? ' abbr="1"' : ''}>${items.map((i) => `<${tag}>${i}</${tag}>`).join('')}</${tag}Names>`;
+  const named = (tag: string, items: [string, string][]) => items.map(([n, v]) => `<${tag} name="${n}">${v}</${tag}>`).join('');
+  const locale = (name: string, desc: string, l: { months: string[]; monthsAbbr: string[]; days: string[]; daysAbbr: string[]; eras: string[]; date: string[]; time: string[]; num: string[]; symbols: string[]; currency: string[] }) =>
+    `<locale name="${name}" desc="${desc}"><calendarSymbols name="gregorian">${list('month', l.months)}${list('month', l.monthsAbbr, true)}${list('day', l.days)}${list('day', l.daysAbbr, true)}${list('meridiem', ['AM', 'PM'])}${list('era', l.eras)}</calendarSymbols>`
+    + `<datePatterns>${named('datePattern', [['full', l.date[0]!], ['long', l.date[1]!], ['med', l.date[2]!], ['short', l.date[3]!]])}</datePatterns>`
+    + `<timePatterns>${named('timePattern', [['full', l.time[0]!], ['long', l.time[1]!], ['med', l.time[2]!], ['short', l.time[3]!]])}</timePatterns>`
+    + '<dateTimeSymbols>GyMdkHmsSEDFwWahKzZ</dateTimeSymbols>'
+    + `<numberPatterns>${named('numberPattern', [['numeric', l.num[0]!], ['currency', l.num[1]!], ['percent', l.num[2]!]])}</numberPatterns>`
+    + `<numberSymbols>${named('numberSymbol', [['decimal', l.symbols[0]!], ['grouping', l.symbols[1]!], ['percent', '%'], ['minus', '-'], ['zero', '0']])}</numberSymbols>`
+    + `<currencySymbols>${named('currencySymbol', [['symbol', l.currency[0]!], ['isoname', l.currency[1]!], ['decimal', l.symbols[0]!]])}</currencySymbols></locale>`;
+  return `<localeSet xmlns="http://www.xfa.org/schema/xfa-locale-set/2.7/">${locale('en_US', 'English (United States)', {
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    monthsAbbr: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    daysAbbr: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    eras: ['BC', 'AD'],
+    date: ['EEEE, MMMM D, YYYY', 'MMMM D, YYYY', 'MMM D, YYYY', 'M/D/YY'],
+    time: ['h:MM:SS A Z', 'h:MM:SS A Z', 'h:MM:SS A', 'h:MM A'],
+    num: ['z,zzz,zzz,zz9.zzz', '$z,zzz,zzz,zz9.99|($z,zzz,zzz,zz9.99)', 'z,zzz,zzz,zz9%'],
+    symbols: ['.', ','],
+    currency: ['$', 'USD'],
+  })}${locale('nl_NL', 'Dutch (Netherlands)', {
+    months: ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
+    monthsAbbr: ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'],
+    days: ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'],
+    daysAbbr: ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'],
+    eras: ['v. Chr.', 'n. Chr.'],
+    date: ['EEEE D MMMM YYYY', 'D MMMM YYYY', 'D MMM YYYY', 'DD-MM-YY'],
+    time: ["HH:MM:SS' uur' Z", 'HH:MM:SS Z', 'HH:MM:SS', 'HH:MM'],
+    num: ['z,zzz,zzz,zz9.zzz', '$ z,zzz,zzz,zz9.99', 'z,zzz,zzz,zz9%'],
+    symbols: [',', '.'],
+    currency: ['\u20ac', 'EUR'],
+  })}</localeSet>\n`;
 }
 
 console.log('== page models');

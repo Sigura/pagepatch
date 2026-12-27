@@ -42,13 +42,14 @@ fun xfaFormView(bytes: ByteArray, decoder: ImageDecoder? = null, initialize: Boo
     val finder = xfaFonts(src)
     val layout = layoutXfa(form, finder)
     val invalid = run.invalid.map { it.name }.toSet()
-    val painter = XfaPainter(src, finder, invalid, calculatedFields(form))
-    return XfaView(painter.paint(layout, decoder), run.invalid, run.warnings)
+    val painter = XfaPainter(src, finder, invalid, calculatedFields(form), form.locales)
+    val bytes = painter.paint(layout, decoder)
+    return XfaView(bytes, run.invalid, run.warnings + form.locales.missing.map { "The form has no locale $it; en_US is used" })
 }
 
 fun xfaFormPdf(bytes: ByteArray, decoder: ImageDecoder? = null): ByteArray? = xfaFormView(bytes, decoder)?.bytes
 
-private class XfaPainter(private val src: PdfDocument, private val finder: XfaFontFinder, private val invalid: Set<String>, private val calculated: Set<XfaNode>) {
+private class XfaPainter(private val src: PdfDocument, private val finder: XfaFontFinder, private val invalid: Set<String>, private val calculated: Set<XfaNode>, private val locales: XfaLocales) {
     private val out = com.pagepatch.core.createPdfDocument()
     private val ctx: PdfContext = out.context
     private val fontKeys = IdentityHashMap<PdfDict, String>()
@@ -357,8 +358,9 @@ private class XfaPainter(private val src: PdfDocument, private val finder: XfaFo
             multi = edit?.attr("multiLine")?.trim() == "1"
             if (multi) flags = flags or FLAG_MULTILINE
             field.child("value")?.child("text")?.attr("maxChars")?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { w.set("MaxLen", PdfNumber(it.toDouble())) }
-            w.set("V", pdfText(item.value.orEmpty()))
-            shown = item.value.orEmpty()
+            // The field holds the value as the user edits it and shows it through its display picture.
+            w.set("V", pdfText(xfaEditText(field, item.value.orEmpty(), locales)))
+            shown = xfaDisplayText(field, item.value.orEmpty(), locales)
         }
         if (flags != 0) w.set("Ff", PdfNumber(flags.toDouble()))
         w.set("AP", ctx.dict("N" to ctx.register(valueAppearance(field, shown, ui[2], ui[3], multi, name in invalid))))
