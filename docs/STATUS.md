@@ -309,6 +309,13 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 - Checks (2026-12-27): `scripts/check.sh` passes, with the Android app's 154 unit tests. `ScreensTest` adds edit mode (an `addTextBox` op, Save as to a new file whose page text has the box, source untouched) and Merge & Pages with two fixtures. The packaged release app opens latin-standard14, forms and scanned-table five times in a row without an exception.
 - Not checked: the editor and Merge screens by mouse on a real Linux desktop.
 
+### Linux: drag & drop, paste and "Open with" (owner, 2026-12-27)
+
+- PDFs dragged onto the window, pasted with Ctrl+V after a copy in a file manager, or given on the command line go to `AppState.receive`, as on Android: one opens (in the current mode), several open Merge & Pages, or join it when it is open. `pdfFiles` keeps only `.pdf` paths and `file:` URIs. The "Drop to open" overlay (`DropHint`) is shared with Android.
+- The .deb's menu entry lists `MimeType=application/pdf`, so file managers offer PagePatch for PDFs. jpackage writes `Exec=` without `%F` and has no way to change it, so `desktop/build.gradle.kts` rebuilds the .deb with `%F` added (`dpkg-deb --root-owner-group`; owner root, maintainer scripts kept).
+- Checks (2026-12-27): `scripts/check.sh` passes. `ScreensTest` covers `pdfFiles` and one or two received files. The packaged release app starts with a `file://` URI and with two paths without an exception.
+- Not checked: dragging from a real file manager and Ctrl+V of copied files (need a desktop session); "Open with" after `sudo apt install ./release/pagepatch_0.1.0-1_amd64.deb`.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

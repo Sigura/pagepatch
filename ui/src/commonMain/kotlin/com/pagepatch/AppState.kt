@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -1253,6 +1256,17 @@ class AppState(
         const val SHARE_PAGE_SIZE = 2048.0
 
         fun editedName(name: String): String = "${name.removeSuffix(".pdf").removeSuffix(".PDF")}-edited.pdf"
+    }
+}
+
+/** Over the window while PDFs are dragged onto it. */
+@Composable
+fun DropHint() {
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).testTag("drop-target"),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Text(stringResource(Res.string.drop_to_open), style = MaterialTheme.typography.titleLarge)
     }
 }
 

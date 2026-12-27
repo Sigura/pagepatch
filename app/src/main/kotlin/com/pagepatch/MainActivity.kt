@@ -1,6 +1,5 @@
 package com.pagepatch
 
-import com.pagepatch.ui.res.*
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -26,15 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.core.content.FileProvider
 import android.view.DragEvent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.mimeTypes
@@ -45,8 +40,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.testTag
-import org.jetbrains.compose.resources.stringResource
 import com.pagepatch.document.isPdf
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.Incoming
@@ -214,11 +207,7 @@ class MainActivity : ComponentActivity() {
                         onMergePicker = { addingToMerge = false; mergePicker.launch(arrayOf("application/pdf")) },
                         onAddToMerge = { addingToMerge = true; mergePicker.launch(arrayOf("application/pdf")) },
                     )
-                    if (dropping) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).testTag("drop-target"), contentAlignment = Alignment.Center) {
-                            Text(stringResource(Res.string.drop_to_open), style = MaterialTheme.typography.titleLarge)
-                        }
-                    }
+                    if (dropping) DropHint()
                 }
             }
         }

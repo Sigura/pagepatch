@@ -22,7 +22,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.DragData
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.pagepatch.App
+import com.pagepatch.DropHint
 import com.pagepatch.AppState
 import com.pagepatch.Screen
 import com.pagepatch.Source
@@ -138,25 +152,88 @@ fun DesktopTheme(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * The PDFs among dropped, pasted or command-line files, as paths or `file:` URIs (what a file manager hands over).
+ * Other files are left out, as on Android.
+ */
+fun pdfFiles(items: List<String>): List<File> = items.mapNotNull { item ->
+    val file = if (item.startsWith("file:")) {
+        try {
+            File(java.net.URI(item))
+        } catch (e: IllegalArgumentException) {
+            return@mapNotNull null
+        } catch (e: java.net.URISyntaxException) {
+            return@mapNotNull null
+        }
+    } else File(item)
+    file.takeIf { it.extension.equals("pdf", ignoreCase = true) }
+}
+
+/** Ctrl+V with files copied in a file manager; false when the clipboard holds no PDF, so text fields get the paste. */
+private fun pasteFiles(app: AppState): Boolean {
+    val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+    val files = try {
+        if (!clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.javaFileListFlavor)) return false
+        (clipboard.getData(java.awt.datatransfer.DataFlavor.javaFileListFlavor) as List<*>).filterIsInstance<File>()
+    } catch (e: java.awt.datatransfer.UnsupportedFlavorException) {
+        return false
+    } catch (e: java.io.IOException) {
+        com.pagepatch.logWarning("Can't read the clipboard", e)
+        return false
+    } catch (e: IllegalStateException) {
+        // Another app holds the clipboard right now.
+        return false
+    }
+    val pdfs = pdfFiles(files.map { it.absolutePath })
+    if (pdfs.isEmpty()) return false
+    app.receive(pdfs.map(::sourceOf))
+    return true
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DesktopContent(app: AppState) {
     val clipboard = LocalClipboardManager.current
-    App(
-        app,
-        onOpenPicker = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
-        onOpenUrl = ::openUrl,
-        onCopy = { clipboard.setText(AnnotatedString(it)) },
-        onMergePicker = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
-        onAddToMerge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.addToMerge(files.map(::sourceOf)) } },
-    )
+    var dropping by remember { mutableStateOf(false) }
+    val drop = remember {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) { dropping = true }
+            override fun onExited(event: DragAndDropEvent) { dropping = false }
+            override fun onEnded(event: DragAndDropEvent) { dropping = false }
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                dropping = false
+                val files = (event.dragData() as? DragData.FilesList)?.readFiles().orEmpty()
+                val pdfs = pdfFiles(files)
+                if (pdfs.isEmpty()) return false
+                app.receive(pdfs.map(::sourceOf))
+                return true
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = drop)
+            .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.V && pasteFiles(app) },
+    ) {
+        App(
+            app,
+            onOpenPicker = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
+            onOpenUrl = ::openUrl,
+            onCopy = { clipboard.setText(AnnotatedString(it)) },
+            onMergePicker = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
+            onAddToMerge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.addToMerge(files.map(::sourceOf)) } },
+        )
+        if (dropping) DropHint()
+    }
 }
 
 fun main(args: Array<String>) {
-    val first = args.firstOrNull()?.let { File(it) }
+    // A file manager's "Open with" passes one or more files; several open in Merge & Pages, as on Android.
+    val given = pdfFiles(args.toList())
     application {
         val scope = rememberCoroutineScope()
         val app = remember { desktopApp(scope, dataDir()) }
-        LaunchedEffect(Unit) { first?.let { app.open(sourceOf(it)) } }
+        LaunchedEffect(Unit) { if (given.isNotEmpty()) app.receive(given.map(::sourceOf)) }
         val title = (app.screen as? Screen.Viewer)?.state?.document?.name?.let { "$it — PagePatch" } ?: "PagePatch"
         Window(
             onCloseRequest = { app.release(finishing = true); exitApplication() },

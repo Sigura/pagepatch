@@ -1,3 +1,4 @@
+import java.nio.file.Files
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -42,7 +43,32 @@ compose.desktop {
                 menuGroup = "Office"
                 appCategory = "office"
                 shortcut = true
+                // The .desktop entry lists PagePatch for PDFs, so file managers offer "Open with PagePatch".
+                fileAssociation("application/pdf", "pdf", "PDF document")
             }
+        }
+    }
+}
+
+// jpackage writes the menu entry's Exec= without %F, so a file manager's "Open with" would start the app without
+// the file, and it offers no way to change that line: the .deb is rebuilt with %F added (dpkg-deb, which jpackage
+// itself needs for a .deb).
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+    val out = destinationDir
+    doLast {
+        fun run(vararg cmd: String) {
+            val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+            val log = p.inputStream.bufferedReader().readText()
+            check(p.waitFor() == 0) { "${cmd.joinToString(" ")} failed: $log" }
+        }
+        for (deb in out.get().asFile.listFiles().orEmpty().filter { it.extension == "deb" }) {
+            val tree = Files.createTempDirectory("pagepatch-deb").toFile()
+            run("dpkg-deb", "-R", deb.absolutePath, tree.absolutePath)
+            val entries = tree.walk().filter { it.isFile && it.extension == "desktop" && "/opt/" in it.path }.toList()
+            check(entries.isNotEmpty()) { "No menu entry in $deb" }
+            for (e in entries) e.writeText(e.readText().replace(Regex("(?m)^(Exec=\\S+)$"), "$1 %F"))
+            run("dpkg-deb", "--root-owner-group", "-b", tree.absolutePath, deb.absolutePath)
+            tree.deleteRecursively()
         }
     }
 }

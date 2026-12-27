@@ -160,6 +160,25 @@ class ScreensTest {
     }
 
     @Test
+    fun droppedOrGivenFilesKeepOnlyPdfsAndAcceptFileUris() {
+        val forms = File(root, "fixtures/forms.pdf")
+        val got = pdfFiles(listOf(forms.toURI().toString(), "/tmp/notes.txt", File(root, "fixtures/latin-standard14.pdf").absolutePath, "/tmp/SCAN.PDF", "file:not a uri"))
+        assertEquals(listOf(forms.absoluteFile, File(root, "fixtures/latin-standard14.pdf").absoluteFile, File("/tmp/SCAN.PDF")), got.map { it.absoluteFile })
+    }
+
+    @Test
+    fun oneDroppedPdfOpensAndSeveralGoToMergeAndPages() {
+        val r = start(Files.createTempDirectory("pagepatch-data").toFile())
+        r.app.receive(pdfFiles(listOf(File(root, "fixtures/forms.pdf").toURI().toString())).map(::sourceOf))
+        r.until("the viewer") { r.viewer != null }
+        r.app.closeViewer()
+        r.app.receive(pdfFiles(listOf("fixtures/forms.pdf", "fixtures/latin-standard14.pdf").map { File(root, it).absolutePath }).map(::sourceOf))
+        r.until("Merge & Pages") { (r.app.screen as? Screen.Merge)?.let { m -> m.files.size == 2 } == true }
+        r.app.release(finishing = true)
+        r.scene.close()
+    }
+
+    @Test
     fun pixelsComeBackAsWritten() {
         val pixels = intArrayOf(0xFF102030.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFC08040.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt())
         val image = imageFromArgb(pixels, 3, 2)
