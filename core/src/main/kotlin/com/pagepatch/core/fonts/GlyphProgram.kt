@@ -149,7 +149,7 @@ fun convertFontkitPath(commands: List<Pair<String, DoubleArray>>, k: Double): Li
     return out
 }
 
-/** The reference's FontkitProgram over an sfnt program (TrueType, or OpenType whose CFF outlines are not ported yet). */
+/** The reference's FontkitProgram over an sfnt program: TrueType outlines, or OpenType's `CFF ` (CFF2 is not ported). */
 class SfntGlyphProgram(override val kind: String, private val font: SfntFont) : BaseProgram() {
     override val builtinEncoding: Map<Int, Int>? = null
     override val numGlyphs: Int get() = font.numGlyphs
@@ -157,6 +157,7 @@ class SfntGlyphProgram(override val kind: String, private val font: SfntFont) : 
     private val hasCmap = font.has("cmap")
     private var names: HashMap<String, Int>? = null
     private val paths = HashMap<Int, List<PathCmd>>()
+    private val cff: CffCharstrings? by lazy { if (font.has("glyf")) null else font.tableBytes("CFF ")?.let { CffCharstrings(it) } }
 
     override fun nameOf(gid: Int): String? {
         if (gid < 0 || gid >= numGlyphs) return null
@@ -181,10 +182,13 @@ class SfntGlyphProgram(override val kind: String, private val font: SfntFont) : 
     override fun path(gid: Int): List<PathCmd> {
         if (gid <= 0 || gid >= numGlyphs) return emptyList()
         return paths.getOrPut(gid) {
-            if (!font.has("glyf")) {
-                if (font.has("CFF ") || font.has("CFF2")) throw UnsupportedOperationException("CFF outlines are not ported yet (M3)")
-                emptyList()
-            } else convertFontkitPath(font.path(gid), k)
+            val c = cff
+            when {
+                font.has("glyf") -> convertFontkitPath(font.path(gid), k)
+                c != null -> convertFontkitPath(c.path(gid), k)
+                font.has("CFF2") -> throw UnsupportedOperationException("CFF2 outlines are not ported yet")
+                else -> emptyList()
+            }
         }
     }
     override fun advance(gid: Int): Double = font.advanceWidth(gid) * k

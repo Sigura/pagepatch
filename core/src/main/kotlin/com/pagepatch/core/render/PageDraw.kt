@@ -102,12 +102,12 @@ class PageDrawer(private val doc: PdfDocument, fontSource: FontSource?, private 
         return PageDrawing(run.out, view, normalizedRotation(page.rotation()), run.warnings.toList())
     }
 
-    /** The glyph's outline, empty with a warning when the program can't give it (CFF in OpenType, a broken glyf). */
+    /** The glyph's outline, empty with a warning when the program can't give it (CFF2 in OpenType, a broken glyf). */
     private fun glyphPath(program: GlyphProgram, gid: Int, warn: (String) -> Unit): DrawPath = glyphPaths.getOrPut(program) { HashMap() }.getOrPut(gid) {
         val cmds = try {
             program.path(gid)
         } catch (e: UnsupportedOperationException) {
-            warn("CFF outlines in OpenType fonts are not drawn yet")
+            warn("CFF2 outlines in OpenType fonts are not drawn yet")
             emptyList()
         } catch (e: IndexOutOfBoundsException) {
             warn("a glyph outline is broken: ${e.message}")
@@ -131,8 +131,8 @@ class PageDrawer(private val doc: PdfDocument, fontSource: FontSource?, private 
             val bold = font.fontWeight >= 600 || Regex("bold|black|heavy", RegexOption.IGNORE_CASE).containsMatchIn(font.cleanName)
             val req = FontRequest(font.cleanName.substringBefore(','), bold, font.isItalic, font.isSerif, font.isFixedPitch)
             val face = l.findSubstitute(req)?.let { l.loadFace(it.first) } ?: l.findFallback(req, sample.ifEmpty { "a" })
-            // Core reads TrueType outlines only; a CFF-flavoured OpenType face would draw nothing.
-            face?.takeIf { it.font.has("glyf") }?.let { SfntGlyphProgram("TrueType", it.font) }
+            // Core reads TrueType and CFF outlines; a CFF2 (variable) face would draw nothing.
+            face?.takeIf { it.font.has("glyf") || it.font.has("CFF ") }?.let { SfntGlyphProgram(if (it.font.has("glyf")) "TrueType" else "OpenType", it.font) }
         }
         substitutes[font] = program
         program
