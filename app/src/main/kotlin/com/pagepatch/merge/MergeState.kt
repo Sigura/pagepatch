@@ -1,12 +1,12 @@
 package com.pagepatch.merge
 
-import android.graphics.Bitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.MergeItem
 import com.pagepatch.core.PageItem
 import com.pagepatch.core.PdfError
@@ -82,7 +82,7 @@ class MergeState(
         private set
     private var job: Job? = null
     private var blankId = 0
-    private val thumbs = mutableStateMapOf<String, Bitmap>()
+    private val thumbs = mutableStateMapOf<String, ImageBitmap>()
 
     init {
         add(files)
@@ -105,11 +105,11 @@ class MergeState(
                             break
                         }
                         if (r is OpenResult.Damaged) {
-                            errors.add(com.pagepatch.UiText.res(R.string.merge_file_error, f.name, r.reason))
+                            errors.add(com.pagepatch.UiText.res(Res.string.merge_file_error, f.name, r.reason))
                             break
                         }
                         password = askPassword(f.name, wrong || r == OpenResult.WrongPassword) ?: run {
-                            errors.add(com.pagepatch.UiText.res(R.string.merge_file_error, f.name, com.pagepatch.UiText.res(R.string.merge_password_required)))
+                            errors.add(com.pagepatch.UiText.res(Res.string.merge_file_error, f.name, com.pagepatch.UiText.res(Res.string.merge_password_required)))
                             null
                         } ?: break
                         wrong = true
@@ -320,7 +320,7 @@ class MergeState(
     }
 
     /** Page `pageIndex` of source `file` `width` px wide (unrotated by the list), rendered once off the main thread. */
-    fun thumbnail(file: Int, pageIndex: Int, width: Int): Bitmap? {
+    fun thumbnail(file: Int, pageIndex: Int, width: Int): ImageBitmap? {
         val key = "$file:$pageIndex"
         thumbs[key]?.let { return it }
         val doc = sources.getOrNull(file)?.document ?: return null
@@ -351,7 +351,7 @@ class MergeState(
     }
 
     private companion object {
-        val EMPTY: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+        val EMPTY: ImageBitmap by lazy { ImageBitmap(1, 1) }
     }
 }
 

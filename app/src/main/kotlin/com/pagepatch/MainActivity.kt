@@ -1,5 +1,6 @@
 package com.pagepatch
 
+import com.pagepatch.ui.res.*
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -45,7 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import com.pagepatch.document.isPdf
 import com.pagepatch.document.DocumentOpener
 import com.pagepatch.document.Incoming
@@ -162,7 +163,7 @@ class MainActivity : ComponentActivity() {
         val fonts = AppFonts(assets, File(filesDir, "fonts"), File(filesDir, "font-index.json"), appVersion())
         app = AppState(
             recent = RecentFiles(getSharedPreferences("recent", MODE_PRIVATE), ::grantedUris, thumbDir = File(filesDir, "thumbnails")),
-            opener = DocumentOpener(File(cacheDir, "documents"), application::renderer),
+            opener = DocumentOpener(File(cacheDir, "documents"), application::renderer, com.pagepatch.crash.PdfGuard),
             files = ContentUris(),
             workspaces = Workspaces(File(filesDir, "workspaces")),
             fonts = fonts,
@@ -212,7 +213,7 @@ class MainActivity : ComponentActivity() {
                     )
                     if (dropping) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)).testTag("drop-target"), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.drop_to_open), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(Res.string.drop_to_open), style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }

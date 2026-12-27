@@ -1,5 +1,6 @@
 package com.pagepatch
 
+import com.pagepatch.ui.res.*
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.pagepatch.core.json.Json
@@ -160,7 +161,7 @@ class AppStateTest {
         assertEquals("an edit request is shown for viewing", Mode.VIEW, s.mode)
         assertEquals(2, s.state.pageCount)
         assertTrue(s.state.viewOnly)
-        assertEquals(R.string.view_only_unreadable, s.state.message)
+        assertEquals(Res.string.view_only_unreadable, s.state.message)
         s.state.openFind()
         assertFalse(s.state.findOpen)
         app.print()
@@ -171,7 +172,7 @@ class AppStateTest {
         mismatch.open(Source("content://test/labelled", "labelled.pdf"))
         val m = mismatch.screen as Screen.Viewer
         assertEquals(9, m.state.pageCount)
-        assertEquals(R.string.view_only_page_count, m.state.message)
+        assertEquals(Res.string.view_only_page_count, m.state.message)
     }
 
     @Test
@@ -215,12 +216,12 @@ class AppStateTest {
         app.open(Source("content://test/broken", "broken.pdf"))
         val s = app.screen as Screen.Damaged
         assertEquals("broken.pdf", s.name)
-        val reason = s.reason.text(RuntimeEnvironment.getApplication())
+        val reason = s.reason.let { t -> kotlinx.coroutines.runBlocking { t.load() } }
         assertTrue(reason, reason.contains("Not a PDF"))
         app.closeViewer()
         assertEquals(Screen.Launcher, app.screen)
         app.open(Source("content://test/gone", "gone.pdf"))
-        assertEquals("No such file", (app.screen as Screen.Damaged).reason.text(RuntimeEnvironment.getApplication()))
+        assertEquals("No such file", (app.screen as Screen.Damaged).reason.let { t -> kotlinx.coroutines.runBlocking { t.load() } })
         assertTrue("a file that failed to open is not listed", app.recentFiles.isEmpty())
     }
 
@@ -252,7 +253,7 @@ class AppStateTest {
         app.submitPassword("secret")
         val box = analyzeDocument(app.viewer.document.doc)[0].model.textBoxes[0]
         app.edit(Json.parse("""{"type":"replaceText","elementId":"${box.id}","text":"Новый текст"}"""))
-        assertEquals(R.string.edit_encrypted, app.notice)
+        assertEquals(Res.string.edit_encrypted, app.notice)
         assertTrue(app.unsaved)
         // Glyphs the subset lacks are emulated, with the text in an invisible layer, so the words are read as the viewer reads them.
         fun shown(doc: PdfDocument) = DocumentText(doc).page(0).text.filterNot { it.isWhitespace() }

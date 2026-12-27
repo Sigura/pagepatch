@@ -1,5 +1,6 @@
 package com.pagepatch.editor
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -7,7 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pagepatch.AppState
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.Color
 import com.pagepatch.core.Rect
 import com.pagepatch.core.apply
@@ -88,7 +89,7 @@ private val MODIFIER_KEYS = setOf(
  * one finger on the selected box drags it. The ops go to `AppState`, which applies the whole list in core.
  * Distances in pixels (`slopPx`, `snapPx`) are set by the UI from the density.
  */
-class EditorState(private val app: AppState, private val scope: CoroutineScope) {
+class EditorState(private val app: AppState, private val scope: CoroutineScope) : com.pagepatch.viewer.PageTouch {
     var tool by mutableStateOf(Tool.SELECT)
         private set
     /** Only fields can be filled: a dynamic XFA form, whose pages are laid out here. */
@@ -117,7 +118,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
     var matchIndex by mutableIntStateOf(0)
         private set
     /** A message for the user, as a string resource. */
-    var message by mutableStateOf<Int?>(null)
+    var message by mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null)
 
     var slopPx = 24.0
     var snapPx = 5.0
@@ -147,7 +148,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         tables.clear()
         if (f.readOnly) {
             field = null
-            message = R.string.field_read_only
+            message = Res.string.field_read_only
             return
         }
         field = f.name
@@ -215,7 +216,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         selected = null
         menu = null
         tables.clear()
-        if (t != Tool.TABLE) tables.cancelSetup() else message = R.string.table_hint
+        if (t != Tool.TABLE) tables.cancelSetup() else message = Res.string.table_hint
         if (t == Tool.ADD_TEXT) sheet = Sheet.FONTS else if (sheet == Sheet.FONTS) sheet = Sheet.NONE
         signing.select(null)
         if (t == Tool.SIGN) {
@@ -238,7 +239,9 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         if (id == null && sheet == Sheet.INSPECTOR) sheet = Sheet.NONE
     }
 
-    fun tap(v: ViewerState, x: Double, y: Double) {
+    override suspend fun gestures(scope: androidx.compose.ui.input.pointer.PointerInputScope, v: ViewerState) = scope.editGestures(this, v)
+
+    override fun tap(v: ViewerState, x: Double, y: Double) {
         menu = null
         badge = null
         // As a click outside the box on the web: the text being typed is applied.
@@ -270,7 +273,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
                 if (tables.tap(model, p.x, p.y)) return
                 val b = boxAt(model, p.x, p.y, slopPx / v.layout.scale)
                 when {
-                    b == null && !model.editable -> { select(null); message = R.string.page_scanned }
+                    b == null && !model.editable -> { select(null); message = Res.string.page_scanned }
                     b == null -> select(null)
                     b.id == selected -> startEditing(b.id)
                     else -> select(b.id)
@@ -280,7 +283,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
     }
 
     /** A double tap edits the box under it, as a double-click on the web; elsewhere it is the viewer's zoom. */
-    fun doubleTap(v: ViewerState, x: Double, y: Double): Boolean {
+    override fun doubleTap(v: ViewerState, x: Double, y: Double): Boolean {
         if (draft != null || tool != Tool.SELECT) return false
         val p = v.toPage(x, y) ?: return false
         if (tables.doubleTap(page(p.pageIndex) ?: return false, p.x, p.y)) return true
@@ -409,7 +412,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         tables.selectCell(if (back) CellPick(table.id, table.rows.size - 1, table.cols.size - 1) else CellPick(table.id, 0, 0))
     }
 
-    fun longPress(v: ViewerState, x: Double, y: Double) {
+    override fun longPress(v: ViewerState, x: Double, y: Double) {
         if (draft != null) return
         val p = v.toPage(x, y) ?: return
         val model = page(p.pageIndex) ?: return
@@ -537,7 +540,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
     fun startEditing(id: String) {
         val (model, box) = boxOf(id) ?: return
         if (box.runs.any { !it.decodable }) {
-            message = R.string.edit_undecodable
+            message = Res.string.edit_undecodable
             return
         }
         menu = null
@@ -636,7 +639,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
 
     fun replaceCurrent() {
         val m = matches.getOrNull(matchIndex) ?: return
-        if (m.editable) app.edit(replaceOp(m, query, replacement)) else message = R.string.edit_undecodable
+        if (m.editable) app.edit(replaceOp(m, query, replacement)) else message = Res.string.edit_undecodable
     }
 
     fun replaceAll() {
@@ -677,7 +680,7 @@ class EditorState(private val app: AppState, private val scope: CoroutineScope) 
         val b = v.bitmaps[pageIndex]?.takeIf { !it.night && !it.stale } ?: return null
         val g = v.document.geometry[pageIndex]
         val m = pageToPixels(g.view, g.rotate.toDouble(), b.scale)
-        val bmp = b.bitmap
+        val bmp = b.bitmap.asAndroidBitmap()
         return { r -> ringColor(bmp.width, bmp.height, { x, y -> bmp.getPixel(x, y) }, b.scale, { x, y -> apply(m, x, y) }, r) }
     }
 }

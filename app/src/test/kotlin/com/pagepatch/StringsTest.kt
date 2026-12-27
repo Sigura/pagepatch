@@ -10,10 +10,11 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Every translation (values-<lang>/strings.xml) has exactly the English keys, the same format arguments in each
- * string and plural item, and the plural forms its language needs.
+ * string and plural item, and the plural forms its language needs: the Android texts and the shared Compose ones.
  */
 class StringsTest {
-    private val res = File("src/main/res")
+    private val compose = File("../ui/src/commonMain/composeResources")
+    private val roots = listOf(File("src/main/res"), compose)
     private val format = Regex("""%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?([a-zA-Z%])""")
 
     /** The format arguments of a text, by position and conversion; `%%` is no argument. */
@@ -50,10 +51,15 @@ class StringsTest {
 
     @Test
     fun everyTranslationHasTheEnglishKeysAndFormatArguments() {
+        val problems = ArrayList<String>()
+        for (res in roots) check(res, problems)
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
+    private fun check(res: File, problems: MutableList<String>) {
         val english = read(File(res, "values/strings.xml"))
         val translations = res.listFiles { f -> f.name.startsWith("values-") && File(f, "strings.xml").exists() }.orEmpty()
-        assertTrue("values-ru is there", translations.any { it.name == "values-ru" })
-        val problems = ArrayList<String>()
+        assertTrue("$res/values-ru is there", translations.any { it.name == "values-ru" })
         for (dir in translations) {
             val lang = dir.name.removePrefix("values-")
             val texts = read(File(dir, "strings.xml"))
@@ -69,6 +75,18 @@ class StringsTest {
             for (name in english.keys.filter { '#' in it }.map { it.substringBefore('#') }.toSet()) {
                 val have = texts.keys.filter { it.startsWith("$name#") }.map { it.substringAfter('#') }.toSet()
                 if (have != wanted) problems.add("$lang: plural $name has $have, needs $wanted")
+            }
+        }
+    }
+
+    /** Compose resources fill in only numbered %1$s and %1$d; any other argument would show as typed. */
+    @Test
+    fun sharedTextsUseOnlyTheArgumentsComposeFillsIn() {
+        val problems = ArrayList<String>()
+        for (dir in compose.listFiles { f -> f.name.startsWith("values") }.orEmpty()) {
+            for ((key, text) in read(File(dir, "strings.xml"))) {
+                val bad = format.findAll(text).map { it.value }.filter { it != "%%" && !Regex("""%\d+\$[sd]""").matches(it) }.toList()
+                if (bad.isNotEmpty()) problems.add("${dir.name}: $key has $bad")
             }
         }
         if (problems.isNotEmpty()) fail(problems.joinToString("\n"))

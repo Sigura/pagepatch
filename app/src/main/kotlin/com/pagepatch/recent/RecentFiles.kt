@@ -7,9 +7,6 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/** A recently opened file and where the reader left it. `available` is false once its URI grant has lapsed; `pages` is 0 when not known. */
-data class RecentFile(val uri: String, val name: String, val lastPage: Int, val zoom: Double, val openedAt: Long, val available: Boolean = true, val pages: Int = 0, val bookmarks: List<Int> = emptyList())
-
 /**
  * The launcher's list, newest first, kept in SharedPreferences. `grantedUris` gives the URIs the app still
  * holds a persisted read grant for (ContentResolver.getPersistedUriPermissions in the app).

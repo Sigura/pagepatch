@@ -1,5 +1,6 @@
 package com.pagepatch.viewer
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import android.graphics.Color
 import com.pagepatch.FakeOpener
 import com.pagepatch.core.apply
@@ -335,12 +336,12 @@ class ViewerStateTest {
             val p = apply(m, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)
             val x = p[0].toInt()
             val y = p[1].toInt()
-            assertEquals("inside an image", day.bitmap.getPixel(x, y), night.bitmap.getPixel(x, y))
+            assertEquals("inside an image", day.bitmap.asAndroidBitmap().getPixel(x, y), night.bitmap.asAndroidBitmap().getPixel(x, y))
         }
         // (2, 2) is white page background in the fake render, and outside both images.
-        assertEquals("outside the images", Color.BLACK, night.bitmap.getPixel(2, 2))
+        assertEquals("outside the images", Color.BLACK, night.bitmap.asAndroidBitmap().getPixel(2, 2))
         v.toggleNight()
-        assertEquals(Color.WHITE, v.bitmaps[0]!!.bitmap.getPixel(2, 2))
+        assertEquals(Color.WHITE, v.bitmaps[0]!!.bitmap.asAndroidBitmap().getPixel(2, 2))
     }
 
     @Test
@@ -358,14 +359,14 @@ class ViewerStateTest {
         // Detail pixels are page pixels less the part's top-left corner.
         fun pixel(x: Double, y: Double): Int {
             val p = apply(m, x, y)
-            return d.bitmap.getPixel(p[0].toInt() - d.area.left, p[1].toInt() - d.area.top)
+            return d.bitmap.asAndroidBitmap().getPixel(p[0].toInt() - d.area.left, p[1].toInt() - d.area.top)
         }
         assertEquals("inside an image", Color.WHITE, pixel((image.x0 + image.x1) / 2, (image.y0 + image.y1) / 2))
         // Just left of the image, still in the sharp part, is page background: inverted.
         val p = apply(m, image.x0, (image.y0 + image.y1) / 2)
         assertTrue(p[0].toInt() - 4 > d.area.left)
         assertTrue(areas.none { val b = it.bounds; image.x0 - 4 / d.area.scale in b.x0..b.x1 && (image.y0 + image.y1) / 2 in b.y0..b.y1 })
-        assertEquals("outside the images", Color.BLACK, d.bitmap.getPixel(p[0].toInt() - 4 - d.area.left, p[1].toInt() - d.area.top))
+        assertEquals("outside the images", Color.BLACK, d.bitmap.asAndroidBitmap().getPixel(p[0].toInt() - 4 - d.area.left, p[1].toInt() - d.area.top))
     }
 
     @Test

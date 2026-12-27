@@ -1,5 +1,6 @@
 package com.pagepatch.editor
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.pagepatch.FlowPrompt
 import com.pagepatch.core.edit.PageArrange
 import com.pagepatch.core.edit.deskewOf
@@ -7,7 +8,7 @@ import com.pagepatch.core.edit.isScan
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -105,7 +106,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -117,6 +118,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pagepatch.AppState
 import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.Rect
 import com.pagepatch.core.edit.describeOp
 import com.pagepatch.core.edit.documentFonts
@@ -132,8 +134,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Window width classes of the brief: side panels from 840 dp, bottom sheets below. */
-val expandedWindow: Boolean @Composable get() = LocalConfiguration.current.screenWidthDp >= 840
 
 private val Accent = Color(0xFF1E88E5)
 private val Changed = Color(0xFFFB8C00)
@@ -236,7 +236,7 @@ fun EditOverlay(app: AppState, editor: EditorState, state: ViewerState) {
                     val sy = ((r.top - top) * k).roundToInt().coerceIn(0, pb.bitmap.height - 1)
                     val sw = (r.width * k).roundToInt().coerceIn(1, pb.bitmap.width - sx)
                     val sh = (r.height * k).roundToInt().coerceIn(1, pb.bitmap.height - sy)
-                    drawImage(pb.bitmap.asImageBitmap(), IntOffset(sx, sy), IntSize(sw, sh), IntOffset(moved.left.roundToInt(), moved.top.roundToInt()), IntSize(moved.width.roundToInt(), moved.height.roundToInt()), alpha = 0.8f)
+                    drawImage(pb.bitmap, IntOffset(sx, sy), IntSize(sw, sh), IntOffset(moved.left.roundToInt(), moved.top.roundToInt()), IntSize(moved.width.roundToInt(), moved.height.roundToInt()), alpha = 0.8f)
                 }
                 drawRect(Accent, moved.topLeft, moved.size, style = Stroke(2f))
                 drawRect(Accent.copy(alpha = 0.4f), r.topLeft, r.size, style = Stroke(1f))
@@ -329,11 +329,11 @@ fun EditOverlay(app: AppState, editor: EditorState, state: ViewerState) {
     editor.badge?.let { id -> editor.report(id)?.let { StrategyDialog(it, onDismiss = { editor.badge = null }) } }
 }
 
-fun strategyLabel(strategy: String): Int = when (strategy) {
-    "original" -> R.string.strategy_original
-    "substitute" -> R.string.strategy_substitute
-    "emulated" -> R.string.strategy_emulated
-    else -> R.string.strategy_none
+fun strategyLabel(strategy: String): org.jetbrains.compose.resources.StringResource = when (strategy) {
+    "original" -> Res.string.strategy_original
+    "substitute" -> Res.string.strategy_substitute
+    "emulated" -> Res.string.strategy_emulated
+    else -> Res.string.strategy_none
 }
 
 @Composable
@@ -344,14 +344,14 @@ private fun StrategyDialog(report: com.pagepatch.core.edit.StrategyReport, onDis
         title = { Text(stringResource(strategyLabel(report.strategy))) },
         text = {
             Column {
-                Text(stringResource(R.string.strategy_font, report.fontName))
-                report.substituteFont?.let { Text(stringResource(R.string.strategy_substitute_font, it)) }
+                Text(stringResource(Res.string.strategy_font, report.fontName))
+                report.substituteFont?.let { Text(stringResource(Res.string.strategy_substitute_font, it)) }
                 val g = report.glyphs
-                Text(stringResource(R.string.strategy_glyphs, g.original, g.substitute, g.composed, g.fallback))
+                Text(stringResource(Res.string.strategy_glyphs, g.original, g.substitute, g.composed, g.fallback))
                 for (w in report.warnings) Text(w, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) } },
     )
 }
 
@@ -359,10 +359,10 @@ private fun StrategyDialog(report: com.pagepatch.core.edit.StrategyReport, onDis
 private fun BoxMenu(editor: EditorState, state: ViewerState, id: String, at: Offset) {
     Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = editor::dismissMenu, modifier = Modifier.testTag("box-menu")) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.edit_text)) }, onClick = { editor.startEditing(id) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, onClick = { editor.duplicate(state, id) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.style)) }, onClick = { editor.openInspector(id) })
-            DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = { editor.delete(id) })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.edit_text)) }, onClick = { editor.startEditing(id) })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.duplicate)) }, onClick = { editor.duplicate(state, id) })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.style)) }, onClick = { editor.openInspector(id) })
+            DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { editor.delete(id) })
         }
     }
 }
@@ -376,30 +376,30 @@ fun EditTopBar(app: AppState, state: ViewerState, onDone: () -> Unit) {
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (app.unsaved) {
-                    val mark = stringResource(R.string.unsaved_mark)
+                    val mark = stringResource(Res.string.unsaved_mark)
                     Box(Modifier.padding(end = 6.dp).size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape).testTag("unsaved-mark").semantics { contentDescription = mark })
                 }
                 Text(state.document.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             }
         },
         navigationIcon = {
-            IconButton(onClick = onDone, modifier = Modifier.testTag("back-to-viewer")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back_to_viewer)) }
+            IconButton(onClick = onDone, modifier = Modifier.testTag("back-to-viewer")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back_to_viewer)) }
         },
         actions = {
-            val undo = stringResource(R.string.undo)
-            val redo = stringResource(R.string.redo)
+            val undo = stringResource(Res.string.undo)
+            val redo = stringResource(Res.string.redo)
             IconButton(onClick = app::undo, enabled = app.history.canUndo, modifier = Modifier.testTag("undo")) { Icon(painterResource(R.drawable.ic_undo), undo) }
             IconButton(onClick = app::redo, enabled = app.history.canRedo, modifier = Modifier.testTag("redo")) { Icon(painterResource(R.drawable.ic_redo), redo) }
-            TextButton(onClick = app::save, enabled = app.unsaved && !app.busy && !app.writing, modifier = Modifier.testTag("save")) { Text(stringResource(R.string.save)) }
+            TextButton(onClick = app::save, enabled = app.unsaved && !app.busy && !app.writing, modifier = Modifier.testTag("save")) { Text(stringResource(Res.string.save)) }
             var menu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("edit-more")) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("edit-more")) { Icon(Icons.Default.MoreVert, stringResource(Res.string.more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; app.shareDocument() }, enabled = !app.writing, modifier = Modifier.testTag("edit-share"))
-                    DropdownMenuItem(text = { Text(stringResource(R.string.print)) }, onClick = { menu = false; app.print() }, enabled = !app.writing, modifier = Modifier.testTag("edit-print"))
-                    DropdownMenuItem(text = { Text(stringResource(R.string.shortcuts)) }, onClick = { menu = false; app.editor.help = true }, modifier = Modifier.testTag("edit-shortcuts"))
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.share)) }, onClick = { menu = false; app.shareDocument() }, enabled = !app.writing, modifier = Modifier.testTag("edit-share"))
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.print)) }, onClick = { menu = false; app.print() }, enabled = !app.writing, modifier = Modifier.testTag("edit-print"))
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.shortcuts)) }, onClick = { menu = false; app.editor.help = true }, modifier = Modifier.testTag("edit-shortcuts"))
                     if (app.fields.isNotEmpty() || app.signatureFields.isNotEmpty()) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.flatten_form)) }, onClick = { menu = false; app.editor.signing.confirmFlatten = true }, modifier = Modifier.testTag("edit-flatten"))
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.flatten_form)) }, onClick = { menu = false; app.editor.signing.confirmFlatten = true }, modifier = Modifier.testTag("edit-flatten"))
                     }
                 }
             }
@@ -419,25 +419,25 @@ fun EditToolbar(editor: EditorState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             @Composable
-            fun chip(label: Int, selected: Boolean, tag: String, onClick: () -> Unit) =
+            fun chip(label: org.jetbrains.compose.resources.StringResource, selected: Boolean, tag: String, onClick: () -> Unit) =
                 FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) }, modifier = Modifier.heightIn(min = 48.dp).testTag(tag))
-            chip(R.string.tool_select, editor.tool == Tool.SELECT, "tool-select") { editor.chooseTool(Tool.SELECT) }
+            chip(Res.string.tool_select, editor.tool == Tool.SELECT, "tool-select") { editor.chooseTool(Tool.SELECT) }
             if (!editor.fillOnly) {
-                chip(R.string.tool_add_text, editor.tool == Tool.ADD_TEXT, "tool-add-text") { editor.chooseTool(Tool.ADD_TEXT) }
+                chip(Res.string.tool_add_text, editor.tool == Tool.ADD_TEXT, "tool-add-text") { editor.chooseTool(Tool.ADD_TEXT) }
                 FilterChip(
                     selected = editor.tool == Tool.TABLE, enabled = editor.tool == Tool.TABLE || !editor.gridLocked,
                     onClick = { editor.chooseTool(if (editor.tool == Tool.TABLE) Tool.SELECT else Tool.TABLE) },
-                    label = { Text(stringResource(R.string.tool_table)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("tool-table"),
+                    label = { Text(stringResource(Res.string.tool_table)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("tool-table"),
                 )
-                chip(R.string.tool_sign, editor.tool == Tool.SIGN, "tool-sign") { editor.chooseTool(if (editor.tool == Tool.SIGN) Tool.SELECT else Tool.SIGN) }
+                chip(Res.string.tool_sign, editor.tool == Tool.SIGN, "tool-sign") { editor.chooseTool(if (editor.tool == Tool.SIGN) Tool.SELECT else Tool.SIGN) }
             }
-            chip(R.string.find, editor.sheet == Sheet.FIND, "tool-find") { editor.sheet = if (editor.sheet == Sheet.FIND) Sheet.NONE else Sheet.FIND }
-            chip(R.string.changes, editor.sheet == Sheet.CHANGES, "tool-changes") { editor.sheet = if (editor.sheet == Sheet.CHANGES) Sheet.NONE else Sheet.CHANGES }
-            if (editor.selected != null) chip(R.string.inspector, editor.sheet == Sheet.INSPECTOR, "tool-inspector") { editor.sheet = if (editor.sheet == Sheet.INSPECTOR) Sheet.NONE else Sheet.INSPECTOR }
-            if (editor.tool == Tool.ADD_TEXT) chip(R.string.font, editor.sheet == Sheet.FONTS, "tool-font") { editor.sheet = if (editor.sheet == Sheet.FONTS) Sheet.NONE else Sheet.FONTS }
+            chip(Res.string.find, editor.sheet == Sheet.FIND, "tool-find") { editor.sheet = if (editor.sheet == Sheet.FIND) Sheet.NONE else Sheet.FIND }
+            chip(Res.string.changes, editor.sheet == Sheet.CHANGES, "tool-changes") { editor.sheet = if (editor.sheet == Sheet.CHANGES) Sheet.NONE else Sheet.CHANGES }
+            if (editor.selected != null) chip(Res.string.inspector, editor.sheet == Sheet.INSPECTOR, "tool-inspector") { editor.sheet = if (editor.sheet == Sheet.INSPECTOR) Sheet.NONE else Sheet.INSPECTOR }
+            if (editor.tool == Tool.ADD_TEXT) chip(Res.string.font, editor.sheet == Sheet.FONTS, "tool-font") { editor.sheet = if (editor.sheet == Sheet.FONTS) Sheet.NONE else Sheet.FONTS }
             if (!editor.fillOnly) {
-                chip(R.string.thumbnails, editor.sheet == Sheet.PAGES, "tool-pages") { editor.sheet = if (editor.sheet == Sheet.PAGES) Sheet.NONE else Sheet.PAGES }
-                chip(R.string.snap, editor.snapping, "tool-snap") { editor.snapping = !editor.snapping }
+                chip(Res.string.thumbnails, editor.sheet == Sheet.PAGES, "tool-pages") { editor.sheet = if (editor.sheet == Sheet.PAGES) Sheet.NONE else Sheet.PAGES }
+                chip(Res.string.snap, editor.snapping, "tool-snap") { editor.snapping = !editor.snapping }
             }
         }
     }
@@ -465,11 +465,11 @@ fun DraftBar(editor: EditorState, state: ViewerState, modifier: Modifier = Modif
                             else -> false
                         }
                     },
-                label = { Text(stringResource(if (editor.draft?.boxId == null) R.string.new_text else R.string.edit_text)) },
+                label = { Text(stringResource(if (editor.draft?.boxId == null) Res.string.new_text else Res.string.edit_text)) },
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = editor::cancelDraft, modifier = Modifier.heightIn(min = 48.dp).testTag("draft-cancel")) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { editor.applyDraft(state) }, modifier = Modifier.heightIn(min = 48.dp).testTag("draft-done")) { Text(stringResource(R.string.done)) }
+                TextButton(onClick = editor::cancelDraft, modifier = Modifier.heightIn(min = 48.dp).testTag("draft-cancel")) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { editor.applyDraft(state) }, modifier = Modifier.heightIn(min = 48.dp).testTag("draft-done")) { Text(stringResource(Res.string.done)) }
             }
         }
     }
@@ -491,17 +491,17 @@ fun EditorSheet(app: AppState, editor: EditorState, state: ViewerState, fonts: L
                 Text(
                     stringResource(
                         when (editor.sheet) {
-                            Sheet.INSPECTOR -> R.string.inspector
-                            Sheet.CHANGES -> R.string.changes
-                            Sheet.FIND -> R.string.find_replace
-                            Sheet.PAGES -> R.string.thumbnails
-                            Sheet.SIGN -> R.string.tool_sign
-                            else -> R.string.font
+                            Sheet.INSPECTOR -> Res.string.inspector
+                            Sheet.CHANGES -> Res.string.changes
+                            Sheet.FIND -> Res.string.find_replace
+                            Sheet.PAGES -> Res.string.thumbnails
+                            Sheet.SIGN -> Res.string.tool_sign
+                            else -> Res.string.font
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { editor.sheet = Sheet.NONE }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                IconButton(onClick = { editor.sheet = Sheet.NONE }) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
             }
             HorizontalDivider()
             when (editor.sheet) {
@@ -538,7 +538,7 @@ private fun NumField(editor: EditorState, label: String, value: Double, tag: Str
 private fun Inspector(app: AppState, editor: EditorState, state: ViewerState) {
     val sel = editor.boxOf(editor.selected)
     if (sel == null) {
-        Text(stringResource(R.string.inspector_none), Modifier.padding(16.dp))
+        Text(stringResource(Res.string.inspector_none), Modifier.padding(16.dp))
         return
     }
     val (_, box) = sel
@@ -546,11 +546,11 @@ private fun Inspector(app: AppState, editor: EditorState, state: ViewerState) {
     val report = editor.report(box.id)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { editor.startEditing(box.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.edit_text)) }
-            TextButton(onClick = { editor.duplicate(state) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.duplicate)) }
-            TextButton(onClick = { editor.delete() }, modifier = Modifier.heightIn(min = 48.dp).testTag("inspector-delete")) { Text(stringResource(R.string.delete)) }
+            TextButton(onClick = { editor.startEditing(box.id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(Res.string.edit_text)) }
+            TextButton(onClick = { editor.duplicate(state) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(Res.string.duplicate)) }
+            TextButton(onClick = { editor.delete() }, modifier = Modifier.heightIn(min = 48.dp).testTag("inspector-delete")) { Text(stringResource(Res.string.delete)) }
         }
-        Text(stringResource(R.string.inspector_font, run.fontName, "%.1f".format(run.fontSize * hypot(run.matrix[2], run.matrix[3]))))
+        Text(stringResource(Res.string.inspector_font, run.fontName, "%.1f".format(run.fontSize * hypot(run.matrix[2], run.matrix[3]))))
         if (report != null) {
             Text(stringResource(strategyLabel(report.strategy)), color = if (report.strategy == "none") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             for (w in report.warnings) Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -560,7 +560,7 @@ private fun Inspector(app: AppState, editor: EditorState, state: ViewerState) {
             NumField(editor, "Y", box.bbox.y1, "inspector-y", Modifier.weight(1f)) { editor.moveTo(state, null, it, null) }
             NumField(editor, "W", box.bbox.x1 - box.bbox.x0, "inspector-w", Modifier.weight(1f)) { editor.moveTo(state, null, null, it) }
         }
-        Text(stringResource(R.string.text_colour), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.text_colour), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((c, name) in SWATCHES) {
                 val label = stringResource(name)
@@ -572,19 +572,19 @@ private fun Inspector(app: AppState, editor: EditorState, state: ViewerState) {
                 )
             }
         }
-        Text(stringResource(R.string.alignment), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.alignment), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((a, label) in listOf("left" to R.string.align_left, "center" to R.string.align_center, "right" to R.string.align_right, "justify" to R.string.align_justify)) {
+            for ((a, label) in listOf("left" to Res.string.align_left, "center" to Res.string.align_center, "right" to Res.string.align_right, "justify" to Res.string.align_justify)) {
                 FilterChip(selected = box.align == a, onClick = { editor.style(align = a) }, label = { Text(stringResource(label)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("align:$a"))
             }
         }
-        NumField(editor, stringResource(R.string.line_spacing), box.lineHeight / max(1e-6, run.fontSize * hypot(run.matrix[2], run.matrix[3])), "inspector-spacing") { editor.style(lineSpacing = it) }
+        NumField(editor, stringResource(Res.string.line_spacing), box.lineHeight / max(1e-6, run.fontSize * hypot(run.matrix[2], run.matrix[3])), "inspector-spacing") { editor.style(lineSpacing = it) }
     }
 }
 
 private val SWATCHES = listOf(
-    listOf(0.0, 0.0, 0.0) to R.string.colour_black, listOf(0.4, 0.4, 0.4) to R.string.colour_grey, listOf(0.8, 0.1, 0.1) to R.string.colour_red,
-    listOf(0.1, 0.4, 0.8) to R.string.colour_blue, listOf(0.1, 0.55, 0.2) to R.string.colour_green, listOf(1.0, 1.0, 1.0) to R.string.colour_white,
+    listOf(0.0, 0.0, 0.0) to Res.string.colour_black, listOf(0.4, 0.4, 0.4) to Res.string.colour_grey, listOf(0.8, 0.1, 0.1) to Res.string.colour_red,
+    listOf(0.1, 0.4, 0.8) to Res.string.colour_blue, listOf(0.1, 0.55, 0.2) to Res.string.colour_green, listOf(1.0, 1.0, 1.0) to Res.string.colour_white,
 )
 
 @Composable
@@ -593,10 +593,10 @@ private fun Changes(app: AppState, editor: EditorState, state: ViewerState) {
     val pages = app.pages.orEmpty()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = editor.showChanges, onCheckedChange = { editor.showChanges = it }, modifier = Modifier.testTag("show-changes"))
-        Text(stringResource(R.string.show_on_page), Modifier.weight(1f))
-        TextButton(onClick = { editor.confirmRevert = true }, enabled = ops.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("revert-all")) { Text(stringResource(R.string.revert_all)) }
+        Text(stringResource(Res.string.show_on_page), Modifier.weight(1f))
+        TextButton(onClick = { editor.confirmRevert = true }, enabled = ops.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("revert-all")) { Text(stringResource(Res.string.revert_all)) }
     }
-    if (ops.isEmpty()) Text(stringResource(R.string.no_changes), Modifier.padding(16.dp).testTag("no-changes"))
+    if (ops.isEmpty()) Text(stringResource(Res.string.no_changes), Modifier.padding(16.dp).testTag("no-changes"))
     LazyColumn(Modifier.testTag("changes-list")) {
         itemsIndexed(ops) { i, op ->
             val id = opTarget(op)
@@ -608,19 +608,19 @@ private fun Changes(app: AppState, editor: EditorState, state: ViewerState) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(describeOp(op, name, ops.subList(0, i), app.origPages.size), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    page?.let { Text(stringResource(R.string.page_n, it + 1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    page?.let { Text(stringResource(Res.string.page_n, it + 1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                IconButton(onClick = { app.removeChange(i) }, modifier = Modifier.testTag("undo-change:$i")) { Icon(Icons.Default.Close, stringResource(R.string.undo_change)) }
+                IconButton(onClick = { app.removeChange(i) }, modifier = Modifier.testTag("undo-change:$i")) { Icon(Icons.Default.Close, stringResource(Res.string.undo_change)) }
             }
         }
     }
     if (editor.confirmRevert) {
         AlertDialog(
             onDismissRequest = { editor.confirmRevert = false },
-            title = { Text(stringResource(R.string.revert_all_title)) },
-            text = { Text(stringResource(R.string.revert_all_text)) },
-            confirmButton = { TextButton(onClick = { editor.confirmRevert = false; app.revertAll() }, modifier = Modifier.testTag("revert-confirm")) { Text(stringResource(R.string.revert_all)) } },
-            dismissButton = { TextButton(onClick = { editor.confirmRevert = false }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(Res.string.revert_all_title)) },
+            text = { Text(stringResource(Res.string.revert_all_text)) },
+            confirmButton = { TextButton(onClick = { editor.confirmRevert = false; app.revertAll() }, modifier = Modifier.testTag("revert-confirm")) { Text(stringResource(Res.string.revert_all)) } },
+            dismissButton = { TextButton(onClick = { editor.confirmRevert = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -629,19 +629,19 @@ private fun Changes(app: AppState, editor: EditorState, state: ViewerState) {
 private fun FindReplace(editor: EditorState, state: ViewerState) {
     val matches = editor.matches
     Column(Modifier.padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(editor.query, { editor.query = it; editor.showMatch(state, 0) }, Modifier.fillMaxWidth().typing(editor).testTag("find-input"), label = { Text(stringResource(R.string.find)) }, singleLine = true)
-        OutlinedTextField(editor.replacement, { editor.replacement = it }, Modifier.fillMaxWidth().typing(editor).testTag("replace-input"), label = { Text(stringResource(R.string.replace_with)) }, singleLine = true)
+        OutlinedTextField(editor.query, { editor.query = it; editor.showMatch(state, 0) }, Modifier.fillMaxWidth().typing(editor).testTag("find-input"), label = { Text(stringResource(Res.string.find)) }, singleLine = true)
+        OutlinedTextField(editor.replacement, { editor.replacement = it }, Modifier.fillMaxWidth().typing(editor).testTag("replace-input"), label = { Text(stringResource(Res.string.replace_with)) }, singleLine = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (matches.isEmpty()) stringResource(R.string.no_matches) else "${editor.matchIndex + 1} / ${matches.size}",
+                if (matches.isEmpty()) stringResource(Res.string.no_matches) else "${editor.matchIndex + 1} / ${matches.size}",
                 Modifier.weight(1f).testTag("match-count"),
             )
-            IconButton(onClick = { editor.showMatch(state, editor.matchIndex - 1) }, enabled = matches.isNotEmpty()) { Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.find_previous)) }
-            IconButton(onClick = { editor.showMatch(state, editor.matchIndex + 1) }, enabled = matches.isNotEmpty()) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.find_next)) }
+            IconButton(onClick = { editor.showMatch(state, editor.matchIndex - 1) }, enabled = matches.isNotEmpty()) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.find_previous)) }
+            IconButton(onClick = { editor.showMatch(state, editor.matchIndex + 1) }, enabled = matches.isNotEmpty()) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.find_next)) }
         }
         Row {
-            TextButton(onClick = editor::replaceCurrent, enabled = matches.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("replace")) { Text(stringResource(R.string.replace)) }
-            TextButton(onClick = editor::replaceAll, enabled = matches.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("replace-all")) { Text(stringResource(R.string.replace_all)) }
+            TextButton(onClick = editor::replaceCurrent, enabled = matches.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("replace")) { Text(stringResource(Res.string.replace)) }
+            TextButton(onClick = editor::replaceAll, enabled = matches.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("replace-all")) { Text(stringResource(Res.string.replace_all)) }
         }
     }
 }
@@ -655,7 +655,7 @@ private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, f
     val docFonts = remember(app.pages) { documentFonts(app.pages.orEmpty()) }
     LazyColumn(Modifier.testTag("font-list")) {
         item {
-            NumField(editor, stringResource(R.string.font_size), editor.fontSize, "font-size", Modifier.padding(16.dp, 4.dp).fillMaxWidth()) { if (it in 1.0..400.0) editor.fontSize = it }
+            NumField(editor, stringResource(Res.string.font_size), editor.fontSize, "font-size", Modifier.padding(16.dp, 4.dp).fillMaxWidth()) { if (it in 1.0..400.0) editor.fontSize = it }
         }
         items(docFonts, key = { "doc:" + it.name + (it.sample != null) }) { f ->
             FontRow(f.name, editor.fontFamily == f.name, onClick = { editor.pickFont(f.name, f.fontSize) }) {
@@ -669,18 +669,18 @@ private fun FontPicker(app: AppState, editor: EditorState, state: ViewerState, f
                     val sy = ((r.top - (g.top(run.pageIndex) - state.scrollY)) * k).roundToInt().coerceIn(0, pb.bitmap.height - 1)
                     val sw = (r.width * k).roundToInt().coerceIn(1, min(pb.bitmap.width - sx, (360 * k).roundToInt().coerceAtLeast(1)))
                     val sh = (r.height * k).roundToInt().coerceIn(1, pb.bitmap.height - sy)
-                    val crop = remember(pb, sx, sy, sw, sh) { android.graphics.Bitmap.createBitmap(pb.bitmap, sx, sy, sw, sh).asImageBitmap() }
+                    val crop = remember(pb, sx, sy, sw, sh) { android.graphics.Bitmap.createBitmap(pb.bitmap.asAndroidBitmap(), sx, sy, sw, sh).asImageBitmap() }
                     Image(crop, null, Modifier.heightIn(max = 28.dp))
                 } else {
                     Text(SAMPLE, fontFamily = when (f.name) { "Times-Roman" -> FontFamily.Serif; "Courier" -> FontFamily.Monospace; else -> FontFamily.SansSerif })
                 }
             }
         }
-        item { Text(stringResource(R.string.installed_fonts), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
+        item { Text(stringResource(Res.string.installed_fonts), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp)) }
         if (app.canAddFonts) item {
             TextButton(onClick = app::requestFontFile, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp).testTag("font-add")) {
                 Icon(Icons.Default.Add, null)
-                Text(stringResource(R.string.add_font), Modifier.padding(start = 8.dp))
+                Text(stringResource(Res.string.add_font), Modifier.padding(start = 8.dp))
             }
         }
         items(fonts.distinctBy { it.postscriptName }, key = { "face:" + it.postscriptName }) { face ->
@@ -765,14 +765,14 @@ private fun PageList(app: AppState, state: ViewerState) {
                         Modifier.width(56.dp).aspectRatio(((g?.width ?: 1.0) / (g?.height ?: 1.0)).toFloat()).background(Color.White)
                             .graphicsLayer { rotationZ = list.rotation(k).toFloat() },
                     ) {
-                        state.thumbnails[k]?.let { drawImage(it.asImageBitmap(), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) }
+                        state.thumbnails[k]?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())) }
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(stringResource(if (m.added == true) R.string.page_added_n else R.string.page_n, i + 1))
+                        Text(stringResource(if (m.added == true) Res.string.page_added_n else Res.string.page_n, i + 1))
                         val notes = listOfNotNull(
                             list.rotation(k).takeIf { it != 0 }?.let { "$it°" },
-                            changes.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.unsaved_changes, it, it) },
-                            deskewOf(ops, k)?.let { stringResource(R.string.straightened, String.format(java.util.Locale.ROOT, "%.2f", it.obj.getValue("angle").num)) },
+                            changes.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.unsaved_changes, it, it) },
+                            deskewOf(ops, k)?.let { stringResource(Res.string.straightened, String.format(java.util.Locale.ROOT, "%.2f", it.obj.getValue("angle").num)) },
                         )
                         if (notes.isNotEmpty()) Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -781,17 +781,17 @@ private fun PageList(app: AppState, state: ViewerState) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         val enabled = !app.busy
                         @Composable
-                        fun tool(label: Int, tag: String, on: Boolean = enabled, onClick: () -> Unit) =
+                        fun tool(label: org.jetbrains.compose.resources.StringResource, tag: String, on: Boolean = enabled, onClick: () -> Unit) =
                             TextButton(onClick = onClick, enabled = on, modifier = Modifier.heightIn(min = 48.dp).testTag("$tag:$k")) { Text(stringResource(label)) }
-                        tool(R.string.merge_earlier, "page-up", enabled && i > 0) { list.moveBy(k, -1)?.let { app.edit(it) } }
-                        tool(R.string.merge_later, "page-down", enabled && i < list.order.count { it < list.base } - 1) { list.moveBy(k, 1)?.let { app.edit(it) } }
-                        tool(R.string.merge_rotate, "page-rotate") { app.edit(list.rotate(k)) }
-                        tool(R.string.merge_blank, "page-blank") { app.edit(list.insertBlank(k)) }
-                        tool(R.string.merge_duplicate, "page-duplicate") { app.edit(list.duplicate(k)) }
-                        tool(R.string.merge_delete, "page-delete", enabled && list.order.count { it < list.base } > 1) { list.remove(k)?.let { app.edit(it) } }
+                        tool(Res.string.merge_earlier, "page-up", enabled && i > 0) { list.moveBy(k, -1)?.let { app.edit(it) } }
+                        tool(Res.string.merge_later, "page-down", enabled && i < list.order.count { it < list.base } - 1) { list.moveBy(k, 1)?.let { app.edit(it) } }
+                        tool(Res.string.merge_rotate, "page-rotate") { app.edit(list.rotate(k)) }
+                        tool(Res.string.merge_blank, "page-blank") { app.edit(list.insertBlank(k)) }
+                        tool(Res.string.merge_duplicate, "page-duplicate") { app.edit(list.duplicate(k)) }
+                        tool(Res.string.merge_delete, "page-delete", enabled && list.order.count { it < list.base } > 1) { list.remove(k)?.let { app.edit(it) } }
                         if (isScan(m)) {
-                            tool(R.string.straighten, "page-straighten") { app.straighten(k) }
-                            if (deskewOf(ops, k) != null) tool(R.string.straighten_reset, "page-straighten-reset") { app.straighten(k, 0.0) }
+                            tool(Res.string.straighten, "page-straighten") { app.straighten(k) }
+                            if (deskewOf(ops, k) != null) tool(Res.string.straighten_reset, "page-straighten-reset") { app.straighten(k, 0.0) }
                         }
                     }
                 }
@@ -806,31 +806,31 @@ private fun PageList(app: AppState, state: ViewerState) {
 fun ShortcutsDialog(editor: EditorState) {
     if (!editor.help) return
     val rows = listOf(
-        "V / T / B / G" to R.string.shortcut_tools,
-        "PageDown / PageUp, Home / End" to R.string.shortcut_pages,
-        "Ctrl + wheel, Ctrl + = / −" to R.string.shortcut_zoom,
-        "Ctrl + Z / Ctrl + Shift + Z" to R.string.shortcut_undo,
-        "Ctrl + S" to R.string.shortcut_save,
-        "Ctrl + F" to R.string.shortcut_find,
-        "Enter" to R.string.shortcut_enter,
-        "Arrows (Shift: 10 pt)" to R.string.shortcut_arrows,
-        "Tab / Shift + Tab" to R.string.shortcut_tab,
-        "Delete" to R.string.shortcut_delete,
-        "Esc" to R.string.shortcut_escape,
-        "Alt while dragging" to R.string.shortcut_alt,
-        "Ctrl + Enter / Esc" to R.string.shortcut_apply,
-        "Right-click" to R.string.shortcut_menu,
-        "?" to R.string.shortcut_help,
+        "V / T / B / G" to Res.string.shortcut_tools,
+        "PageDown / PageUp, Home / End" to Res.string.shortcut_pages,
+        "Ctrl + wheel, Ctrl + = / −" to Res.string.shortcut_zoom,
+        "Ctrl + Z / Ctrl + Shift + Z" to Res.string.shortcut_undo,
+        "Ctrl + S" to Res.string.shortcut_save,
+        "Ctrl + F" to Res.string.shortcut_find,
+        "Enter" to Res.string.shortcut_enter,
+        "Arrows (Shift: 10 pt)" to Res.string.shortcut_arrows,
+        "Tab / Shift + Tab" to Res.string.shortcut_tab,
+        "Delete" to Res.string.shortcut_delete,
+        "Esc" to Res.string.shortcut_escape,
+        "Alt while dragging" to Res.string.shortcut_alt,
+        "Ctrl + Enter / Esc" to Res.string.shortcut_apply,
+        "Right-click" to Res.string.shortcut_menu,
+        "?" to Res.string.shortcut_help,
     )
     AlertDialog(
         onDismissRequest = { editor.help = false },
         modifier = Modifier.testTag("shortcuts"),
-        title = { Text(stringResource(R.string.shortcuts)) },
+        title = { Text(stringResource(Res.string.shortcuts)) },
         text = {
             // The dialog is a window of its own: it takes the keys, and Esc or ? closes it as on the web.
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
-            val title = stringResource(R.string.shortcuts)
+            val title = stringResource(Res.string.shortcuts)
             Column(
                 Modifier.focusRequester(focus).focusable().semantics { contentDescription = title }.onPreviewKeyEvent { e ->
                     val close = e.type == KeyEventType.KeyDown && (e.key == Key.Escape || e.utf16CodePoint == '?'.code)
@@ -847,7 +847,7 @@ fun ShortcutsDialog(editor: EditorState) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { editor.help = false }, Modifier.testTag("shortcuts-close")) { Text(stringResource(R.string.close)) } },
+        confirmButton = { TextButton(onClick = { editor.help = false }, Modifier.testTag("shortcuts-close")) { Text(stringResource(Res.string.close)) } },
     )
 }
 
@@ -869,31 +869,31 @@ fun FlowPromptDialog(app: AppState) {
             modifier = Modifier.testTag("flow-prompt"),
             text = {
                 Column {
-                    Text(stringResource(R.string.flow_new_page, String.format(java.util.Locale.ROOT, "%.1f", p.by), pageNo(p.pageIndex)))
+                    Text(stringResource(Res.string.flow_new_page, String.format(java.util.Locale.ROOT, "%.1f", p.by), pageNo(p.pageIndex)))
                     if (p.tableIds.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(repeat, { repeat = it }, Modifier.testTag("prompt-repeat"))
-                        Text(stringResource(R.string.flow_repeat_header))
+                        Text(stringResource(Res.string.flow_repeat_header))
                     }
                     if (p.pageNumber != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(!omit, { omit = !it }, Modifier.testTag("prompt-keep-number"))
-                        Text(stringResource(R.string.flow_keep_number, p.pageNumber))
+                        Text(stringResource(Res.string.flow_keep_number, p.pageNumber))
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { app.answerNewPage("copy", repeat, omit) }, Modifier.testTag("prompt-copy")) { Text(stringResource(R.string.flow_copy)) }
+                TextButton(onClick = { app.answerNewPage("copy", repeat, omit) }, Modifier.testTag("prompt-copy")) { Text(stringResource(Res.string.flow_copy)) }
             },
             dismissButton = {
-                TextButton(onClick = { app.answerNewPage(null, repeat, omit) }, Modifier.testTag("prompt-cancel")) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { app.answerNewPage("empty", repeat, omit) }, Modifier.testTag("prompt-empty")) { Text(stringResource(R.string.flow_empty)) }
+                TextButton(onClick = { app.answerNewPage(null, repeat, omit) }, Modifier.testTag("prompt-cancel")) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { app.answerNewPage("empty", repeat, omit) }, Modifier.testTag("prompt-empty")) { Text(stringResource(Res.string.flow_empty)) }
             },
         )
         is FlowPrompt.Continuation -> AlertDialog(
             onDismissRequest = {},
             modifier = Modifier.testTag("flow-prompt"),
-            text = { Text(stringResource(R.string.flow_continuation, pageNo(p.pageIndex))) },
-            confirmButton = { TextButton(onClick = { app.answerContinuation(true) }, Modifier.testTag("prompt-yes")) { Text(stringResource(R.string.yes)) } },
-            dismissButton = { TextButton(onClick = { app.answerContinuation(false) }, Modifier.testTag("prompt-no")) { Text(stringResource(R.string.no)) } },
+            text = { Text(stringResource(Res.string.flow_continuation, pageNo(p.pageIndex))) },
+            confirmButton = { TextButton(onClick = { app.answerContinuation(true) }, Modifier.testTag("prompt-yes")) { Text(stringResource(Res.string.yes)) } },
+            dismissButton = { TextButton(onClick = { app.answerContinuation(false) }, Modifier.testTag("prompt-no")) { Text(stringResource(Res.string.no)) } },
         )
     }
 }

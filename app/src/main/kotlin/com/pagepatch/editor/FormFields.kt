@@ -44,11 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.pagepatch.AppState
-import com.pagepatch.R
+import com.pagepatch.ui.res.*
 import com.pagepatch.core.forms.FieldType
 import com.pagepatch.core.json.Json
 import com.pagepatch.viewer.ViewerState
@@ -100,7 +100,7 @@ fun FieldBadges(app: AppState, state: ViewerState) {
             contentAlignment = Alignment.TopStart,
         ) {
             Text(
-                stringResource(R.string.field_fallback), color = Color.White, fontSize = 10.sp,
+                stringResource(Res.string.field_fallback), color = Color.White, fontSize = 10.sp,
                 modifier = Modifier.background(if (fb.substitute == null) RequiredMark else Color(0xFF43A047), RoundedCornerShape(4.dp)).padding(4.dp, 1.dp),
             )
         }
@@ -112,11 +112,11 @@ fun FieldBadges(app: AppState, state: ViewerState) {
             title = { Text(fb.name) },
             text = {
                 Column {
-                    Text(stringResource(R.string.field_missing, fb.font, fb.missing))
-                    Text(fb.substitute?.let { stringResource(R.string.field_drawn_with, it) } ?: stringResource(R.string.field_left_out))
+                    Text(stringResource(Res.string.field_missing, fb.font, fb.missing))
+                    Text(fb.substitute?.let { stringResource(Res.string.field_drawn_with, it) } ?: stringResource(Res.string.field_left_out))
                 }
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }
@@ -136,7 +136,7 @@ fun FieldBar(app: AppState, editor: EditorState, modifier: Modifier = Modifier) 
     Surface(modifier.fillMaxWidth().imePadding(), tonalElevation = 6.dp, shadowElevation = 6.dp) {
         Column(Modifier.padding(8.dp).testTag("field-bar")) {
             Text(
-                f.name + if (f.required) " · " + stringResource(R.string.field_required) else "",
+                f.name + if (f.required) " · " + stringResource(Res.string.field_required) else "",
                 style = MaterialTheme.typography.labelLarge,
                 color = if (f.required) RequiredMark else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
@@ -172,8 +172,8 @@ fun FieldBar(app: AppState, editor: EditorState, modifier: Modifier = Modifier) 
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = editor::closeField, modifier = Modifier.heightIn(min = 48.dp).testTag("field-cancel")) { Text(stringResource(R.string.cancel)) }
-                if (typed) TextButton(onClick = ::done, modifier = Modifier.heightIn(min = 48.dp).testTag("field-done")) { Text(stringResource(R.string.done)) }
+                TextButton(onClick = editor::closeField, modifier = Modifier.heightIn(min = 48.dp).testTag("field-cancel")) { Text(stringResource(Res.string.cancel)) }
+                if (typed) TextButton(onClick = ::done, modifier = Modifier.heightIn(min = 48.dp).testTag("field-done")) { Text(stringResource(Res.string.done)) }
             }
         }
     }
