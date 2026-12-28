@@ -52,6 +52,7 @@
     <string name="share">Поделиться</string>
     <string name="share_page">Поделиться страницей как изображением</string>
     <string name="share_page_failed">Не удалось сделать изображение страницы.</string>
+    <string name="save_page">Сохранить страницу как изображение…</string>
     <string name="saved_as">Сохранено: %1$s</string>
     <string name="error_unreadable">Файл не удалось прочитать.</string>
     <string name="error_inaccessible">Файл больше недоступен.</string>
@@ -296,6 +297,7 @@
     <string name="menu_help">Справка</string>
     <string name="menu_open">Открыть…</string>
     <string name="menu_merge">Объединение и страницы…</string>
+    <string name="menu_open_recent">Недавние файлы</string>
     <string name="menu_save_as">Сохранить как…</string>
     <string name="menu_print">Печать…</string>
     <string name="menu_quit">Выход</string>

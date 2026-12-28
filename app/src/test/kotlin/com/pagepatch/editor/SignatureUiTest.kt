@@ -149,7 +149,7 @@ class SignatureUiTest {
         rule.onNodeWithTag("tool-sign").performScrollTo().performClick()
         rule.onNodeWithTag("signature-pick").performClick()
         assertEquals(1, picks)
-        rule.runOnIdle { app.signatureImagePicked(File(Fixtures.root, "fixtures/signature.png").readBytes(), "png") }
+        rule.runOnIdle { app.signatureImagePicked(File(Fixtures.root, "fixtures/signature.png").readBytes()) }
         rule.waitForIdle()
         tap(app.at(0, 300.0, 150.0))
         applied(app, 2)

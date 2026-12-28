@@ -334,6 +334,15 @@ Plan (owner's OK): one shared UI module instead of a second copy. Step 1 viewer 
 - `Json.parse` threw StringIndexOutOfBoundsException on text cut short, which `RecentStore`'s and `loadWindowPrefs`'s guards don't catch: a window.json cut by a crash would have stopped the app at every start. It now throws IllegalArgumentException ("unexpected end"), as for other bad input.
 - Not checked (need a Linux desktop session): the menu bar itself, its shortcuts with focus in a text field, where the window reopens on two screens, Wayland.
 
+### Android and Linux parity (owner, 2026-12-28)
+
+- Save page as image… (both apps, the viewer's ⋮ menu; Linux also File menu): the page on screen as a 2048 px PNG where the user picks (`AppState.savePage`/`savePageTo`), sharing the rendering with Share page. Android keeps Share page as well.
+- Linux Save as, export and Save page add `.pdf`, `.zip` or `.png` to a name typed without it; when a file already has that name, the dialog asks again with it.
+- Linux File menu: Open recent (the 10 newest entries that still exist), and in Merge & Pages Save (Ctrl+S), selected pages as one PDF, each file as its own PDF.
+- Android: Ctrl+O opens a file, Ctrl+S saves in the viewer, Ctrl+W closes the viewer or Merge & Pages (after the screens, so edit mode and text fields keep their keys); the shortcuts are listed in the system's keyboard shortcuts screen (Meta+/).
+- The signature image's format comes from its bytes (`signatureImageFormat` in core), not the provider's MIME type or the file extension. Linux reads picked fonts and signature images off the main thread, and a file that can't be read gives the "unreadable" message instead of an exception.
+- Not checked: Meta+/ and the shortcuts on a device with a keyboard (verify on a device); the Linux menu and save dialogs need a desktop session.
+
 ## Open items for the owner
 
 - Git: `main` on GitHub (`Sigura/pagepatch`). Work goes through claude/* branches and PRs that the owner merges (2026-12-26).

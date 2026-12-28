@@ -86,13 +86,42 @@ private fun pickFiles(multiple: Boolean, vararg extensions: String): List<File> 
     return dialog.files.orEmpty().toList()
 }
 
-/** The system's file dialog for where to write `suggested`; null when it is cancelled. */
-private fun pickTarget(suggested: String): File? {
+/**
+ * The system's file dialog for where to write `suggested`; null when it is cancelled. A name typed without the
+ * suggested extension gets it, as on Android; when a file already has that name, the dialog asks again with it, so
+ * the overwrite is confirmed there.
+ */
+private fun pickTarget(suggested: String, directory: String? = null): File? {
     val dialog = FileDialog(null as Frame?, "PagePatch", FileDialog.SAVE)
+    dialog.directory = directory
     dialog.file = suggested
     dialog.isVisible = true
     val name = dialog.file ?: return null
-    return File(dialog.directory, name)
+    val extension = suggested.substringAfterLast('.', "")
+    if (extension.isEmpty() || name.endsWith(".$extension", ignoreCase = true)) return File(dialog.directory, name)
+    val named = File(dialog.directory, "$name.$extension")
+    return if (named.exists()) pickTarget(named.name, dialog.directory) else named
+}
+
+/** The dialog's file, read off the main thread; null when it can't be read. */
+private suspend fun readPicked(file: File): ByteArray? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    try {
+        file.readBytes()
+    } catch (e: java.io.IOException) {
+        com.pagepatch.logWarning("Can't read $file", e)
+        null
+    }
+}
+
+/** Open…: a PDF from the file dialog. */
+fun openFromDialog(app: AppState) {
+    pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) }
+}
+
+/** Merge & Pages…: PDFs from the file dialog, for a new merge or `adding` to the open one. */
+fun mergeFromDialog(app: AppState, adding: Boolean = false) {
+    val files = pickFiles(true, "pdf").takeIf { it.isNotEmpty() } ?: return
+    if (adding) app.addToMerge(files.map(::sourceOf)) else app.openMerge(files.map(::sourceOf), 0)
 }
 
 /** Opens a link in the system's browser, after the viewer's OK; the app itself makes no network request. */
@@ -147,19 +176,13 @@ fun desktopApp(scope: CoroutineScope, dir: File): AppState {
             printPdf(job) { scope.launch { (app.screen as? Screen.Viewer)?.state?.say(Res.string.print_failed) } }
         },
         requestFontFile = {
-            pickFiles(false, "ttf", "otf", "ttc", "otc").firstOrNull()?.let { file -> app.fontFilePicked(file.name, file.readBytes()) }
+            pickFiles(false, "ttf", "otf", "ttc", "otc").firstOrNull()?.let { file -> scope.launch { app.fontFilePicked(file.name, readPicked(file)) } }
         },
         addFont = desktopFonts::add,
         requestSignatureImage = {
-            pickFiles(false, "png", "gif", "jpg", "jpeg").firstOrNull()?.let { file ->
-                val format = when (file.extension.lowercase()) {
-                    "png" -> "png"
-                    "gif" -> "gif"
-                    else -> "jpeg"
-                }
-                app.signatureImagePicked(file.readBytes(), format)
-            }
+            pickFiles(false, "png", "gif", "jpg", "jpeg").firstOrNull()?.let { file -> scope.launch { app.signatureImagePicked(readPicked(file)) } }
         },
+        requestSavePage = { name -> pickTarget(name).let { app.savePageTo(it?.absolutePath, it?.name) } },
     )
     return app
 }
@@ -260,11 +283,11 @@ fun DesktopContent(app: AppState) {
     ) {
         App(
             app,
-            onOpenPicker = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
+            onOpenPicker = { openFromDialog(app) },
             onOpenUrl = ::openUrl,
             onCopy = { clipboard.setText(AnnotatedString(it)) },
-            onMergePicker = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
-            onAddToMerge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.addToMerge(files.map(::sourceOf)) } },
+            onMergePicker = { mergeFromDialog(app) },
+            onAddToMerge = { mergeFromDialog(app, adding = true) },
         )
         if (dropping) DropHint()
     }
@@ -302,8 +325,8 @@ fun main(args: Array<String>) {
             title = windowTitle(app, stringResource(Res.string.app_name), stringResource(Res.string.merge_title)),
         ) {
             DesktopMenuBar(app, MenuActions(
-                open = { pickFiles(false, "pdf").firstOrNull()?.let { app.open(sourceOf(it)) } },
-                merge = { pickFiles(true, "pdf").takeIf { it.isNotEmpty() }?.let { files -> app.openMerge(files.map(::sourceOf), 0) } },
+                open = { openFromDialog(app) },
+                merge = { mergeFromDialog(app) },
                 licences = { licences = true },
                 quit = ::quit,
             ))

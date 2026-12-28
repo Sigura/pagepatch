@@ -40,6 +40,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.isShiftPressed
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import androidx.compose.ui.input.key.type
 import com.pagepatch.document.isPdf
 import com.pagepatch.document.DocumentOpener
@@ -86,6 +92,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val savePage = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri == null) app.savePageTo(null, null) else named(listOf(uri)) { app.savePageTo(uri.toString(), it[0]) }
+    }
+
     private val exportZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) app.exportTo(null, null) else named(listOf(uri)) { app.exportTo(uri.toString(), it[0]) }
     }
@@ -94,12 +104,6 @@ class MainActivity : ComponentActivity() {
     private val signaturePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         scope.launch {
-            val format = when (typeOf(uri)) {
-                "image/png" -> "png"
-                "image/gif" -> "gif"
-                "image/jpeg" -> "jpeg"
-                else -> null
-            }
             val bytes = withContext(Dispatchers.IO) {
                 try {
                     contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -107,7 +111,7 @@ class MainActivity : ComponentActivity() {
                     null
                 }
             }
-            app.signatureImagePicked(bytes, format)
+            app.signatureImagePicked(bytes)
         }
     }
 
@@ -181,6 +185,7 @@ class MainActivity : ComponentActivity() {
             requestFontFile = { fontPicker.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/font-sfnt", "application/octet-stream")) },
             addFont = fonts::add,
             onRecentChanged = ::recentShortcuts,
+            requestSavePage = { name -> savePage.launch(name) },
         )
         val restore = savedInstanceState?.getString(KEY_WORKSPACE)
         if (restore != null) app.restore(restore) else handle(intent)
@@ -201,7 +206,9 @@ class MainActivity : ComponentActivity() {
                 Surface(
                     Modifier.fillMaxSize()
                         .dragAndDropTarget(shouldStartDragAndDrop = { e -> e.mimeTypes().any { it == "application/pdf" || it == "application/octet-stream" || it == "*/*" } }, target = drop)
-                        .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.V && paste() },
+                        .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.V && paste() }
+                        // After the screens: edit mode and text fields keep their own Ctrl+S and Ctrl+W.
+                        .onKeyEvent { e -> e.type == KeyEventType.KeyDown && e.isCtrlPressed && !e.isShiftPressed && shortcut(e.key) },
                 ) {
                     App(
                         app, onOpenPicker = { picker.launch(arrayOf("application/pdf")) }, onOpenUrl = ::openUrl, onCopy = ::copy,
@@ -255,6 +262,33 @@ class MainActivity : ComponentActivity() {
                 mergePicker.launch(arrayOf("application/pdf"))
             }
         }
+    }
+
+    /** Ctrl+O, Ctrl+S and Ctrl+W, as the Linux app's File menu has them; false for other keys. */
+    private fun shortcut(key: Key): Boolean {
+        val viewer = app.screen is Screen.Viewer
+        when {
+            key == Key.O -> picker.launch(arrayOf("application/pdf"))
+            key == Key.S && viewer && app.unsaved && !app.writing -> app.save()
+            key == Key.W && (viewer || app.screen is Screen.Merge) -> app.closeViewer()
+            else -> return false
+        }
+        return true
+    }
+
+    /** Lists the shortcuts in the system's keyboard shortcuts screen (Meta+/). */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        fun ctrl(label: Int, key: Int) = KeyboardShortcutInfo(getString(label), key, KeyEvent.META_CTRL_ON)
+        data.add(KeyboardShortcutGroup(getString(R.string.app_name), listOf(
+            ctrl(R.string.shortcut_open_file, KeyEvent.KEYCODE_O),
+            ctrl(R.string.key_save, KeyEvent.KEYCODE_S),
+            ctrl(R.string.key_print, KeyEvent.KEYCODE_P),
+            ctrl(R.string.key_find, KeyEvent.KEYCODE_F),
+            ctrl(R.string.key_go_to_page, KeyEvent.KEYCODE_G),
+            ctrl(R.string.key_undo, KeyEvent.KEYCODE_Z),
+            ctrl(R.string.close, KeyEvent.KEYCODE_W),
+        )))
     }
 
     /** The app icon's long-press menu lists the last two files that can still be opened, after Open file and Merge & Pages. */
@@ -322,9 +356,9 @@ class MainActivity : ComponentActivity() {
                     if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)
                 }
             } catch (e: SecurityException) {
-                android.util.Log.w("PagePatch", "No access to the name of $uri", e)
+                logWarning("No access to the name of $uri", e)
             } catch (e: IllegalArgumentException) {
-                android.util.Log.w("PagePatch", "No name for $uri", e)
+                logWarning("No name for $uri", e)
             }
         }
         return uri.lastPathSegment ?: uri.toString()
@@ -333,7 +367,7 @@ class MainActivity : ComponentActivity() {
     private fun typeOf(uri: Uri): String? = try {
         contentResolver.getType(uri)
     } catch (e: SecurityException) {
-        android.util.Log.w("PagePatch", "No access to the type of $uri", e)
+        logWarning("No access to the type of $uri", e)
         null
     }
 

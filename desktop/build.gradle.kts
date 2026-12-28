@@ -31,6 +31,9 @@ compose.desktop {
         mainClass = "com.pagepatch.desktop.MainKt"
         buildTypes.release.proguard {
             configurationFiles.from(project.file("rules.pro"))
+            // ProGuard's optimizer wrote duplicate LocalVariableTable entries into Compose's WindowState_desktopKt
+            // (ClassFormatError at start); shrinking stays on.
+            optimize.set(false)
         }
         nativeDistributions {
             targetFormats(TargetFormat.Deb)

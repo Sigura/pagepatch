@@ -7,6 +7,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import com.pagepatch.AppState
 import com.pagepatch.Screen
+import com.pagepatch.Source
 import com.pagepatch.core.json.Json
 import com.pagepatch.document.Mode
 import com.pagepatch.logWarning
@@ -74,6 +75,9 @@ fun placeOnScreens(p: WindowPrefs, screens: List<IntArray>): WindowPrefs {
     return if (visible) p else p.copy(x = null, y = null)
 }
 
+/** Entries of File > Open recent. */
+private const val RECENT_IN_MENU = 10
+
 /** What the menus do beyond the app's own actions. */
 class MenuActions(
     val open: () -> Unit,
@@ -94,13 +98,27 @@ fun FrameWindowScope.DesktopMenuBar(app: AppState, actions: MenuActions) {
     val v = viewer?.state
     val editing = viewer?.mode == Mode.EDIT
     val merge = (app.screen as? Screen.Merge)?.state
+    val recent = app.recentFiles.filter { it.available }.take(RECENT_IN_MENU)
     MenuBar {
         Menu(stringResource(Res.string.menu_file), mnemonic = 'F') {
             Item(stringResource(Res.string.menu_open), onClick = actions.open, shortcut = KeyShortcut(Key.O, ctrl = true))
+            Menu(stringResource(Res.string.menu_open_recent), enabled = recent.isNotEmpty()) {
+                for (r in recent) Item(r.name, onClick = { app.open(Source(r.uri, r.name)) })
+            }
             Item(stringResource(Res.string.menu_merge), onClick = actions.merge)
             Separator()
-            Item(stringResource(Res.string.save), onClick = app::save, enabled = viewer != null && app.unsaved && !app.writing, shortcut = KeyShortcut(Key.S, ctrl = true))
-            Item(stringResource(Res.string.menu_save_as), onClick = app::saveAsNew, enabled = viewer != null && !app.writing)
+            if (merge != null) {
+                // Merge & Pages saves through its exports, as its own Save button and menu do.
+                val (all, selected, files, _) = merge.exports(1)
+                val ready = merge.hasPages && !merge.busy
+                Item(stringResource(Res.string.save), onClick = { app.startExport(all) }, enabled = ready, shortcut = KeyShortcut(Key.S, ctrl = true))
+                Item(stringResource(Res.string.merge_export_selected, merge.selected.size), onClick = { app.startExport(selected) }, enabled = ready && merge.pages.any { !it.blank && it.key in merge.selected })
+                Item(stringResource(Res.string.merge_export_files), onClick = { app.startExport(files) }, enabled = ready)
+            } else {
+                Item(stringResource(Res.string.save), onClick = app::save, enabled = viewer != null && app.unsaved && !app.writing, shortcut = KeyShortcut(Key.S, ctrl = true))
+                Item(stringResource(Res.string.menu_save_as), onClick = app::saveAsNew, enabled = viewer != null && !app.writing)
+                Item(stringResource(Res.string.save_page), onClick = app::savePage, enabled = viewer != null && app.canSavePage && !app.writing)
+            }
             Item(stringResource(Res.string.menu_print), onClick = app::print, enabled = viewer != null && app.canPrint && v?.viewOnly != true && !app.writing)
             Separator()
             Item(stringResource(Res.string.close), onClick = app::closeViewer, enabled = viewer != null, shortcut = KeyShortcut(Key.W, ctrl = true))

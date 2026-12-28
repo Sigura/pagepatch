@@ -145,6 +145,8 @@ fun ViewerScreen(
     onShare: (() -> Unit)? = {},
     /** The page on screen as a picture to the share sheet. */
     onSharePage: (() -> Unit)? = {},
+    /** The page on screen as a PNG file, where the user picks; left out where null. */
+    onSavePage: (() -> Unit)? = null,
     /** The system print dialog for the document as Save would write it (Ctrl+P). */
     onPrint: (() -> Unit)? = {},
     /** Opens edit mode; null where the document can't be edited. */
@@ -227,7 +229,7 @@ fun ViewerScreen(
                 EditTopBar(edit.app, state, edit.onDone)
                 if (expanded) EditToolbar(edit.editor)
             } else {
-                if (state.showBars) ViewerTopBar(state, onClose, unsaved, writing, onSave, onShare, onPrint, onEdit, onSharePage)
+                if (state.showBars) ViewerTopBar(state, onClose, unsaved, writing, onSave, onShare, onPrint, onEdit, onSharePage, onSavePage)
                 if (state.findOpen) FindBar(state)
             }
         }

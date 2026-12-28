@@ -52,6 +52,7 @@
     <string name="share">Share</string>
     <string name="share_page">Share page as image</string>
     <string name="share_page_failed">The page couldn't be made into an image.</string>
+    <string name="save_page">Save page as image…</string>
     <string name="saved_as">Saved %1$s</string>
     <string name="error_unreadable">The file could not be read.</string>
     <string name="error_inaccessible">The file is no longer accessible.</string>
@@ -292,6 +293,7 @@
     <string name="menu_help">Help</string>
     <string name="menu_open">Open…</string>
     <string name="menu_merge">Merge &amp; Pages…</string>
+    <string name="menu_open_recent">Open recent</string>
     <string name="menu_save_as">Save as…</string>
     <string name="menu_print">Print…</string>
     <string name="menu_quit">Quit</string>

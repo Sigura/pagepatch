@@ -192,6 +192,16 @@ class SignaturesTest {
         assertEquals(listOf(0, 0, 131, 9, 255), whiteToAlpha(rgb, byteArrayOf(-1, -1, -1, 9, -1)).map { it.toInt() and 0xff })
     }
 
+    @Test fun theImageFormatComesFromTheBytes() {
+        val scan = loadPdf(Goldens.fixture("paged-scan-jpeg").readBytes()).doc
+        val res = scan.page(0).node.resources()!!.lookup("XObject") as PdfDict
+        val jpeg = res.keys().map { res.lookup(it) }.filterIsInstance<PdfRawStream>().first { it.dict.lookup("Filter") == PdfName.of("DCTDecode") }.contents
+        assertEquals("png", signatureImageFormat(File(Goldens.root, "fixtures/signature.png").readBytes()))
+        assertEquals("gif", signatureImageFormat(File(Goldens.root, "fixtures/signature.gif").readBytes()))
+        assertEquals("jpeg", signatureImageFormat(jpeg))
+        assertNull(signatureImageFormat(Goldens.fixture("signature").readBytes()))
+    }
+
     @Test fun anOpWithBothInkAndAnImageOrNeitherIsRefused() {
         val ink = Json.obj("width" to Json.Num(10.0), "height" to Json.Num(10.0), "lineWidth" to Json.Num(1.0), "color" to Json.Arr(listOf(Json.Num(0.0), Json.Num(0.0), Json.Num(0.0))), "strokes" to Json.Arr(listOf(Json.Arr(listOf(Json.Num(1.0), Json.Num(1.0))))))
         val image = Json.obj("format" to Json.Str("png"), "data" to Json.Str(""))

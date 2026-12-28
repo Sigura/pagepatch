@@ -425,6 +425,9 @@ fun placedSignatures(ops: List<com.pagepatch.core.json.Json>): List<PlacedSignat
     }
 }
 
+/** "png", "gif" or "jpeg", from the image's own bytes (a provider's MIME type or a file's extension can be wrong); null for anything else. */
+fun signatureImageFormat(b: ByteArray): String? = listOf("png", "gif", "jpeg").firstOrNull { signatureImageSize(it, b) != null }
+
 /** Width and height in pixels of a PNG (its IHDR), a GIF (its screen) or a JPEG (its first SOF marker), else null. */
 fun signatureImageSize(format: String, b: ByteArray): Pair<Int, Int>? {
     fun u16(i: Int) = ((b[i].toInt() and 0xff) shl 8) or (b[i + 1].toInt() and 0xff)

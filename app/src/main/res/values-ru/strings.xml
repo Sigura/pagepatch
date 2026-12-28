@@ -16,4 +16,9 @@
     <string name="crash_no_details">Подробности сбоя не сохранились.</string>
     <string name="no_app_for_link">Нет приложения, которое откроет эту ссылку.</string>
     <string name="copied">Скопировано</string>
+    <string name="key_save">Сохранить</string>
+    <string name="key_print">Печать</string>
+    <string name="key_find">Найти</string>
+    <string name="key_go_to_page">Перейти к странице</string>
+    <string name="key_undo">Отменить</string>
 </resources>
