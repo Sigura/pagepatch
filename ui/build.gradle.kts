@@ -9,7 +9,7 @@ plugins {
 }
 
 kotlin {
-    androidLibrary {
+    android {
         namespace = "com.pagepatch.ui"
         compileSdk = 36
         minSdk = 26
@@ -23,11 +23,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core"))
-            api(compose.runtime)
-            api(compose.foundation)
-            api(compose.material3)
+            api(libs.cmp.runtime)
+            api(libs.cmp.foundation)
+            api(libs.cmp.material3)
             api(libs.compose.material.icons.core)
-            api(compose.components.resources)
+            api(libs.cmp.components.resources)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
