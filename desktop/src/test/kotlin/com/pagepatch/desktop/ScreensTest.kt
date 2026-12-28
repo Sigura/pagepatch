@@ -21,6 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 /**
  * The desktop app's screens drawn off screen, as the window shows them, with core's renderer under the viewer.
@@ -31,10 +34,29 @@ class ScreensTest {
     private val root = File(System.getProperty("pagepatch.root") ?: error("pagepatch.root is not set"))
     private val out = File(root, "desktop/build/screens").apply { mkdirs() }
 
-    private class Running(val scene: ImageComposeScene, val app: AppState) {
+    /**
+     * The test thread as the window's event thread: work that the core and render threads hand back waits here and
+     * runs between frames. Without it the scene's default (unconfined) context resumed it on those threads, which
+     * then changed the app's state while a frame was composing.
+     */
+    private class FrameDispatcher : CoroutineDispatcher() {
+        private val queue = ConcurrentLinkedQueue<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.add(block)
+        }
+
+        fun runPending() {
+            while (true) (queue.poll() ?: return).run()
+        }
+    }
+
+    private class Running(val scene: ImageComposeScene, val app: AppState, private val main: FrameDispatcher) {
         private var time = 0L
 
-        fun frame() = scene.render(time).also { time += 16_000_000L }
+        fun frame(): org.jetbrains.skia.Image {
+            main.runPending()
+            return scene.render(time).also { time += 16_000_000L }
+        }
 
         /** Draws frames until [done] holds, waiting for the core and render threads in between. */
         fun until(what: String, done: () -> Boolean) {
@@ -52,7 +74,8 @@ class ScreensTest {
 
     private fun start(dir: File, width: Int = 1100, licences: Boolean = false): Running {
         var app: AppState? = null
-        val scene = ImageComposeScene(width, 800, Density(1f)) {
+        val main = FrameDispatcher()
+        val scene = ImageComposeScene(width, 800, Density(1f), coroutineContext = main) {
             val scope = rememberCoroutineScope()
             val a = app ?: desktopApp(scope, dir).also { app = it }
             DesktopTheme {
@@ -61,7 +84,7 @@ class ScreensTest {
             }
         }
         scene.render(0)
-        return Running(scene, app!!)
+        return Running(scene, app!!, main)
     }
 
     private fun save(r: Running, name: String) {
