@@ -11,6 +11,8 @@ set -euo pipefail
 #   --variant <type>    Build variant: debug (default) or release
 #   --clean             Run ./gradlew clean before building
 #   --install           Install APK via adb after successful build
+#   --debug-key         Release only: sign with this machine's debug key, so it
+#                       installs without a key of your own
 #   --lint              Run Android lint checks before building
 #   --no-color          Disable colored output (for CI)
 #   --ci                CI mode: --no-color + strict + non-interactive
@@ -31,8 +33,9 @@ set -euo pipefail
 #   PAGEPATCH_KEYSTORE=<path>  sign with apksigner into release/pagepatch-release.apk
 #   PAGEPATCH_KEY_ALIAS=<alias>, PAGEPATCH_KEYSTORE_PASS=<password>,
 #   PAGEPATCH_KEY_PASS=<password> (defaults to PAGEPATCH_KEYSTORE_PASS)
-#   Without PAGEPATCH_KEYSTORE: release/pagepatch-release-unsigned.apk, which
-#   Android will not install (--install is refused).
+#   --debug-key: release/pagepatch-release.apk signed with the debug key.
+#   Neither: release/pagepatch-release-unsigned.apk, which Android will not
+#   install (--install is refused).
 #
 # Examples:
 #   scripts/build-apk.sh                                  # debug build
@@ -53,6 +56,7 @@ APP_PKG="com.pagepatch"
 APK_NAME="pagepatch"
 DO_CLEAN=false
 DO_INSTALL=false
+DEBUG_KEY=false
 DO_LINT=false
 USE_COLOR=true
 CI_MODE=false
@@ -71,6 +75,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --install)
             DO_INSTALL=true
+            shift
+            ;;
+        --debug-key)
+            DEBUG_KEY=true
             shift
             ;;
         --lint)
@@ -100,7 +108,7 @@ done
 
 # ── Help ─────────────────────────────────────────────────────────────────────
 if $SHOW_HELP; then
-    head -43 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
+    head -46 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
     exit 0
 fi
 
@@ -157,7 +165,12 @@ fi
 VARIANT="$VARIANT_LOWER"
 
 SIGN_RELEASE=false
-if [[ "$VARIANT" == "release" ]]; then
+GRADLE_PROPS=()
+if $DEBUG_KEY; then
+    [[ "$VARIANT" == "release" ]] || { error "--debug-key needs --variant release (debug builds always use the debug key)."; exit 1; }
+    [[ -z "${PAGEPATCH_KEYSTORE:-}" ]] || { error "--debug-key and PAGEPATCH_KEYSTORE exclude each other."; exit 1; }
+    GRADLE_PROPS=(-Ppagepatch.debugKey=true)
+elif [[ "$VARIANT" == "release" ]]; then
     if [[ -n "${PAGEPATCH_KEYSTORE:-}" ]]; then
         [[ -f "$PAGEPATCH_KEYSTORE" ]] || { error "PAGEPATCH_KEYSTORE not found: ${PAGEPATCH_KEYSTORE}"; exit 1; }
         [[ -n "${PAGEPATCH_KEY_ALIAS:-}" ]] || { error "PAGEPATCH_KEY_ALIAS is not set."; exit 1; }
@@ -166,8 +179,8 @@ if [[ "$VARIANT" == "release" ]]; then
         SIGN_RELEASE=true
     elif $DO_INSTALL; then
         error "--install with --variant release needs a signing key: Android refuses an unsigned APK."
-        fix "Set PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help),
-           or install the debug build:  scripts/build-apk.sh --install"
+        fix "Add --debug-key, or set PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and
+           PAGEPATCH_KEYSTORE_PASS (see --help)"
         exit 1
     fi
 fi
@@ -755,7 +768,7 @@ BUILD_START=$SECONDS
 # Capitalize first letter for Gradle task name (assembleDebug / assembleRelease)
 GRADLE_TASK="assemble${VARIANT^}"
 
-./gradlew "$GRADLE_TASK" \
+./gradlew "$GRADLE_TASK" ${GRADLE_PROPS[@]+"${GRADLE_PROPS[@]}"} \
     --no-daemon \
     --warning-mode=all \
     --build-cache \
@@ -781,7 +794,7 @@ BUILD_DURATION=$((SECONDS - BUILD_START))
 APK_DIR="app/build/outputs/apk/${VARIANT}"
 APK_SRC="${APK_DIR}/app-${VARIANT}.apk"
 APK_OUT="${APK_NAME}-${VARIANT}"
-if [[ "$VARIANT" == "release" ]]; then
+if [[ "$VARIANT" == "release" ]] && ! $DEBUG_KEY; then
     APK_SRC="${APK_DIR}/app-release-unsigned.apk"
     $SIGN_RELEASE || APK_OUT="${APK_NAME}-release-unsigned"
 fi
@@ -816,9 +829,9 @@ if $SIGN_RELEASE; then
     rm -f "$APK_SRC" "${APK_DST}.idsig"
 else
     mv "$APK_SRC" "$APK_DST"
-    if [[ "$VARIANT" == "release" ]]; then
+    if [[ "$VARIANT" == "release" ]] && ! $DEBUG_KEY; then
         warn "Release APK is unsigned: Android will not install it."
-        fix "Sign it by setting PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help)."
+        fix "Add --debug-key, or sign it by setting PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help)."
     fi
 fi
 info "APK ready: ${APK_DST}"
