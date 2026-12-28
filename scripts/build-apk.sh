@@ -30,6 +30,9 @@ set -euo pipefail
 #   commands (apt/brew/sdkmanager) and exits with a clear error message.
 #
 # Release signing (the app has no signingConfig, so Gradle builds it unsigned):
+#   ~/.android-signing/pagepatch/signing.env, written on the host by
+#   scripts/create-release-key.sh, sets the variables below (other file:
+#   PAGEPATCH_SIGNING_ENV=<path>). Setting PAGEPATCH_KEYSTORE by hand skips it.
 #   PAGEPATCH_KEYSTORE=<path>  sign with apksigner into release/pagepatch-release.apk
 #   PAGEPATCH_KEY_ALIAS=<alias>, PAGEPATCH_KEYSTORE_PASS=<password>,
 #   PAGEPATCH_KEY_PASS=<password> (defaults to PAGEPATCH_KEYSTORE_PASS)
@@ -108,7 +111,7 @@ done
 
 # ── Help ─────────────────────────────────────────────────────────────────────
 if $SHOW_HELP; then
-    head -46 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
+    head -50 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
     exit 0
 fi
 
@@ -171,6 +174,12 @@ if $DEBUG_KEY; then
     [[ -z "${PAGEPATCH_KEYSTORE:-}" ]] || { error "--debug-key and PAGEPATCH_KEYSTORE exclude each other."; exit 1; }
     GRADLE_PROPS=(-Ppagepatch.debugKey=true)
 elif [[ "$VARIANT" == "release" ]]; then
+    SIGNING_ENV="${PAGEPATCH_SIGNING_ENV:-$HOME/.android-signing/pagepatch/signing.env}"
+    if [[ -z "${PAGEPATCH_KEYSTORE:-}" && -f "$SIGNING_ENV" ]]; then
+        info "Signing settings: ${SIGNING_ENV}"
+        # shellcheck source=/dev/null
+        source "$SIGNING_ENV"
+    fi
     if [[ -n "${PAGEPATCH_KEYSTORE:-}" ]]; then
         [[ -f "$PAGEPATCH_KEYSTORE" ]] || { error "PAGEPATCH_KEYSTORE not found: ${PAGEPATCH_KEYSTORE}"; exit 1; }
         [[ -n "${PAGEPATCH_KEY_ALIAS:-}" ]] || { error "PAGEPATCH_KEY_ALIAS is not set."; exit 1; }
@@ -179,8 +188,8 @@ elif [[ "$VARIANT" == "release" ]]; then
         SIGN_RELEASE=true
     elif $DO_INSTALL; then
         error "--install with --variant release needs a signing key: Android refuses an unsigned APK."
-        fix "Add --debug-key, or set PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and
-           PAGEPATCH_KEYSTORE_PASS (see --help)"
+        fix "Add --debug-key, or create the release key on the host once:
+           scripts/create-release-key.sh"
         exit 1
     fi
 fi
@@ -831,7 +840,7 @@ else
     mv "$APK_SRC" "$APK_DST"
     if [[ "$VARIANT" == "release" ]] && ! $DEBUG_KEY; then
         warn "Release APK is unsigned: Android will not install it."
-        fix "Add --debug-key, or sign it by setting PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help)."
+        fix "Add --debug-key, or create the release key on the host once: scripts/create-release-key.sh"
     fi
 fi
 info "APK ready: ${APK_DST}"
