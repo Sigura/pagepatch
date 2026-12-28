@@ -525,8 +525,17 @@ success ".deb built successfully: ${DEB_DST}"
 if $DO_INSTALL; then
     header "Installing ${PKG_NAME} with apt"
     # apt needs a path with a slash to treat the argument as a file; --reinstall replaces the same version.
+    APT_FLAGS=(-y --reinstall)
+    INSTALLED="$(dpkg-query -W -f='${Status} ${Version}' "$PKG_NAME" 2>/dev/null)" || INSTALLED=""
+    if [[ "$INSTALLED" == "install ok installed "* ]] \
+        && dpkg --compare-versions "${INSTALLED##* }" gt "$PKG_VERSION"; then
+        # jpackage on another JDK may have written a version that sorts higher (0.1.0-1 above 0.1.0).
+        warn "The installed ${PKG_NAME} ${INSTALLED##* } sorts above this build's ${PKG_VERSION}; replacing it anyway."
+        APT_FLAGS+=(--allow-downgrades)
+    fi
+    APT_LOG="$(mktemp --suffix=-apt.log)"
     INSTALL_START=$(date +%s)
-    "${SUDO[@]}" apt-get install -y --reinstall "$DEB_DST" || {
+    "${SUDO[@]}" apt-get install "${APT_FLAGS[@]}" "$DEB_DST" 2>&1 | tee "$APT_LOG" || {
         # apt also configures packages left half-installed by earlier runs (a kernel whose DKMS
         # module fails to build, say) and fails for them even when this package went in fine.
         # The status alone can't tell: a failed reinstall of the same version leaves the old copy
@@ -541,13 +550,20 @@ if $DO_INSTALL; then
             success "${PKG_NAME} ${PKG_VERSION} installed: start it from the applications menu or with ${LAUNCHER#.}"
             exit 0
         fi
-        error "apt install failed."
+        error "apt install failed. Its errors:"
+        # apt's last line is only "dpkg returned an error"; the reason is in the dpkg: and E: lines and the
+        # indented lines that follow them.
+        APT_ERRORS="$(awk '/^E: |^dpkg(-deb)?: / { keep = 1; print; next } keep && /^ / { print; next } { keep = 0 }' "$APT_LOG")"
+        sed 's/^/    /' <<<"${APT_ERRORS:-(no E: or dpkg: lines)}"
+        echo "  Package state: $(dpkg-query -W -f='${Status} ${Version}' "$PKG_NAME" 2>&1)"
+        echo "  Full apt output: ${APT_LOG}"
         fix "Common solutions:
            • Unmet dependencies → the package was built on a newer distribution than this one;
                rebuild it here, or on the oldest release you support
            • Inspect the package:  dpkg-deb --info ${DEB_DST}"
         exit 1
     }
+    rm -f "$APT_LOG"
     success "${PKG_NAME} ${PKG_VERSION} installed: start it from the applications menu or with ${LAUNCHER#.}"
 fi
 

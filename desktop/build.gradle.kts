@@ -26,6 +26,11 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+val appVersion = "0.1.0"
+// The .deb's full version. jpackage adds the "-1" release on some JDKs and not on others, and dpkg sorts 0.1.0
+// below 0.1.0-1, so a package built on one host would be refused as a downgrade on another.
+val debVersion = "$appVersion-1"
+
 compose.desktop {
     application {
         mainClass = "com.pagepatch.desktop.MainKt"
@@ -40,7 +45,7 @@ compose.desktop {
             // The bundled font set, as the APK has it; the app finds it under compose.application.resources.dir.
             appResourcesRootDir.set(layout.buildDirectory.dir("app-resources"))
             packageName = "pagepatch"
-            packageVersion = "0.1.0"
+            packageVersion = appVersion
             description = "PDF viewer and editor"
             vendor = "Artur"
             linux {
@@ -56,10 +61,11 @@ compose.desktop {
 }
 
 // jpackage writes the menu entry's Exec= without %F, so a file manager's "Open with" would start the app without
-// the file, and it offers no way to change that line: the .deb is rebuilt with %F added (dpkg-deb, which jpackage
-// itself needs for a .deb).
+// the file, and it offers no way to change that line: the .deb is rebuilt with %F added and its version set to
+// debVersion (dpkg-deb, which jpackage itself needs for a .deb).
 tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
     val out = destinationDir
+    val version = debVersion
     doLast {
         fun run(vararg cmd: String) {
             val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
@@ -72,11 +78,34 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
             val entries = tree.walk().filter { it.isFile && it.extension == "desktop" && "/opt/" in it.path }.toList()
             check(entries.isNotEmpty()) { "No menu entry in $deb" }
             for (e in entries) e.writeText(e.readText().replace(Regex("(?m)^(Exec=\\S+)$"), "$1 %F"))
-            run("dpkg-deb", "--root-owner-group", "-b", tree.absolutePath, deb.absolutePath)
+            val control = tree.resolve("DEBIAN/control")
+            val fields = control.readText().replace(Regex("(?m)^Version: .*$"), "Version: $version")
+            control.writeText(fields)
+            val name = Regex("(?m)^Package: (\\S+)$").find(fields)!!.groupValues[1]
+            val arch = Regex("(?m)^Architecture: (\\S+)$").find(fields)!!.groupValues[1]
+            val target = deb.resolveSibling("${name}_${version}_$arch.deb")
+            run("dpkg-deb", "--root-owner-group", "-b", tree.absolutePath, target.absolutePath)
+            if (target != deb) deb.delete()
             tree.deleteRecursively()
         }
     }
 }
+
+val verifyJars = sourceSets.create("verifyJars")
+val verifyReleaseJars = tasks.register<JavaExec>("verifyReleaseJars") {
+    description = "Loads and links every class of the ProGuard output; fails on VerifyError or ClassFormatError."
+    val proguarded = tasks.named<org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask>("proguardReleaseJars")
+        .flatMap { it.destinationDir }
+    inputs.dir(proguarded)
+    classpath = verifyJars.runtimeClasspath
+    mainClass = "VerifyJars"
+    argumentProviders += CommandLineArgumentProvider {
+        proguarded.get().asFile.listFiles().orEmpty().filter { it.extension == "jar" }.map { it.absolutePath }.sorted()
+    }
+}
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>()
+    .matching { "Release" in it.name }
+    .configureEach { dependsOn(verifyReleaseJars) }
 
 val bundledFonts = tasks.register<Sync>("bundledFonts") {
     from(rootDir.resolve("fonts"))

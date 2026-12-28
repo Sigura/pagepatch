@@ -53,7 +53,8 @@ umask 077
     printf 'export PAGEPATCH_KEYSTORE_PASS=%q\n' "$PAGEPATCH_KEYSTORE_PASS"
 } > "$ENV_FILE"
 
-keytool -list -keystore "$KEYSTORE" -storepass:env PAGEPATCH_KEYSTORE_PASS -alias "$ALIAS" | grep -i "fingerprint"
+KEY_INFO="$(keytool -list -keystore "$KEYSTORE" -storepass:env PAGEPATCH_KEYSTORE_PASS -alias "$ALIAS")"
+grep -i "fingerprint" <<<"$KEY_INFO" || echo "$KEY_INFO"
 
 echo
 echo "Done. scripts/build-apk.sh --variant release now signs with this key."
