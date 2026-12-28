@@ -188,6 +188,7 @@ elif [[ "$VARIANT" == "release" ]]; then
         SIGN_RELEASE=true
     elif $DO_INSTALL; then
         error "--install with --variant release needs a signing key: Android refuses an unsigned APK."
+        error "No key settings at ${SIGNING_ENV}"
         fix "Add --debug-key, or create the release key on the host once:
            scripts/create-release-key.sh"
         exit 1
@@ -839,7 +840,7 @@ if $SIGN_RELEASE; then
 else
     mv "$APK_SRC" "$APK_DST"
     if [[ "$VARIANT" == "release" ]] && ! $DEBUG_KEY; then
-        warn "Release APK is unsigned: Android will not install it."
+        warn "Release APK is unsigned: Android will not install it (no key settings at ${SIGNING_ENV})."
         fix "Add --debug-key, or create the release key on the host once: scripts/create-release-key.sh"
     fi
 fi
