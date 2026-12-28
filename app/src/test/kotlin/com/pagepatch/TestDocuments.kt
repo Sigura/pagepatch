@@ -140,6 +140,7 @@ fun testApp(
     requestFontFile: () -> Unit = {},
     share: (File, String) -> Unit = { _, _ -> },
     shareDir: File? = null,
+    requestSavePage: ((String) -> Unit)? = null,
     fonts: AppFonts = AppFonts(RuntimeEnvironment.getApplication().assets, Files.createTempDirectory("user-fonts").toFile(), File(Files.createTempDirectory("font-index").toFile(), "index.json"), 1) { emptyList() },
 ) = AppState(
     recent, opener.opener, files, workspaces, fonts,
@@ -148,6 +149,7 @@ fun testApp(
     requestPrint = { name, job -> requestPrint(name, com.pagepatch.print.PdfPrintAdapter(job.name, job.bytes, job.pageCount, scope, Dispatchers.Unconfined, io)) },
     signatureStore = signatureStore, requestSignatureImage = requestSignatureImage, imageDecoder = imageDecoder,
     requestFontFile = requestFontFile, addFont = fonts::add, share = share, shareDir = shareDir,
+    requestSavePage = requestSavePage,
 )
 
 /** The app with FakeRenderer in place of PdfRenderer, which Robolectric doesn't have; every test runs with it (robolectric.properties). */

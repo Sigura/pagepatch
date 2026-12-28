@@ -144,6 +144,8 @@ class AppState(
     private val requestFontFile: () -> Unit = {},
     /** Copies a picked font into the user fonts and returns its faces (`AppFonts.add`); null: fonts can't be added. */
     private val addFont: ((displayName: String, bytes: ByteArray) -> List<FontFace>)? = null,
+    /** Asks where to write the page on screen as a PNG; the answer comes to `savePageTo`. Null: not offered. */
+    private val requestSavePage: ((suggestedName: String) -> Unit)? = null,
 ) {
     var screen by mutableStateOf<Screen>(Screen.Launcher)
         private set
@@ -169,6 +171,9 @@ class AppState(
 
     /** Share and Share page are offered (Android's share sheet). */
     val canShare: Boolean get() = share != null
+
+    /** Save page as image is offered. */
+    val canSavePage: Boolean get() = requestSavePage != null
 
     /** Print is offered (Android's print dialog). */
     val canPrint: Boolean get() = requestPrint != null
@@ -556,8 +561,9 @@ class AppState(
 
     fun requestSignatureImage() = requestSignatureImage.invoke()
 
-    /** A picked PNG or JPEG: it becomes the signature to place. `format` is "png" or "jpeg". */
-    fun signatureImagePicked(bytes: ByteArray?, format: String?) {
+    /** A picked PNG, GIF or JPEG: it becomes the signature to place. */
+    fun signatureImagePicked(bytes: ByteArray?) {
+        val format = bytes?.let { com.pagepatch.core.forms.signatureImageFormat(it) }
         if (bytes == null || format == null) editor.message = Res.string.signature_unreadable
         else editor.signing.useImage(bytes, format)
     }
@@ -889,20 +895,8 @@ class AppState(
         writing = true
         writeJob {
             val page = v.currentPage
-            val document = v.document
-            val png = withContext(render) {
-                val g = document.geometry.getOrNull(page)
-                if (g == null || document.isClosed || g.width <= 0.0 || g.height <= 0.0) return@withContext null
-                val scale = SHARE_PAGE_SIZE / maxOf(g.width, g.height)
-                com.pagepatch.render.renderOrNull("The page to share") {
-                    encodePng(document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1)))
-                }
-            }
-            if (png == null) {
-                v.say(Res.string.share_page_failed)
-                return@writeJob
-            }
-            val name = "${document.name.removeSuffix(".pdf").removeSuffix(".PDF")}-p${page + 1}.png"
+            val name = pageImageName(v, page)
+            val png = pagePng(v, page) ?: return@writeJob v.say(Res.string.share_page_failed)
             val file = try {
                 withContext(io) {
                     dir.mkdirs()
@@ -913,6 +907,53 @@ class AppState(
                 return@writeJob
             }
             share?.invoke(file, name)
+        }
+    }
+
+    /** Save page as image…: asks where to write the page on screen as a PNG. */
+    fun savePage() {
+        val v = (screen as? Screen.Viewer)?.state ?: return
+        val request = requestSavePage ?: return
+        if (writing) return
+        writing = true
+        request(pageImageName(v, v.currentPage))
+    }
+
+    /** The answer of the save dialog for the page image: null when the user cancelled it. */
+    fun savePageTo(uri: String?, name: String?) {
+        val v = (screen as? Screen.Viewer)?.state
+        if (uri == null || v == null) {
+            writing = false
+            return
+        }
+        writeJob {
+            val page = v.currentPage
+            val target = name ?: pageImageName(v, page)
+            val png = pagePng(v, page) ?: return@writeJob v.say(Res.string.share_page_failed)
+            val failure = withContext(io) {
+                try {
+                    write(uri, png)
+                    null
+                } catch (e: IOException) {
+                    SaveFailure(target, e.message ?: e.toString(), restored = false)
+                }
+            }
+            if (failure != null) failed(failure) else savedName = target
+        }
+    }
+
+    private fun pageImageName(v: ViewerState, page: Int) = "${v.document.name.removeSuffix(".pdf").removeSuffix(".PDF")}-p${page + 1}.png"
+
+    /** The page on screen as PNG bytes, its longer side [SHARE_PAGE_SIZE] pixels; null when it can't be drawn. */
+    private suspend fun pagePng(v: ViewerState, page: Int): ByteArray? {
+        val document = v.document
+        return withContext(render) {
+            val g = document.geometry.getOrNull(page)
+            if (g == null || document.isClosed || g.width <= 0.0 || g.height <= 0.0) return@withContext null
+            val scale = SHARE_PAGE_SIZE / maxOf(g.width, g.height)
+            com.pagepatch.render.renderOrNull("The page image") {
+                encodePng(document.renderer.render(page, (g.width * scale).roundToInt().coerceAtLeast(1), (g.height * scale).roundToInt().coerceAtLeast(1)))
+            }
         }
     }
 
@@ -1334,6 +1375,7 @@ fun App(
             ViewerScreen(
                 v, onClose = app::closeViewer, onOpenUrl = onOpenUrl, onCopy = onCopy, unsaved = app.unsaved, onSave = app::save, onShare = if (app.canShare) app::shareDocument else null, onPrint = if (app.canPrint) app::print else null,
                 onSharePage = if (app.canShare) app::sharePage else null,
+                onSavePage = if (app.canSavePage) app::savePage else null,
                 onEdit = if (v.document.viewOnly == null) ({ app.setMode(Mode.EDIT) }) else null,
                 edit = if (editing) EditMode(app, app.editor, app.installedFonts, app.typeface) { app.setMode(Mode.VIEW) } else null,
                 writing = app.writing, savedName = app.savedName, onSavedShown = app::dismissSaved,

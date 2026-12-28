@@ -99,6 +99,29 @@ class AppStateTest {
     }
 
     @Test
+    fun thePageOnScreenIsSavedAsAPngWhereTheUserPicks() {
+        val asked = ArrayList<String>()
+        val written = FakeFiles()
+        val app = testApp(files, written, RecentFiles(prefs, { granted.toSet() }), requestSavePage = { asked.add(it) })
+        app.openFixture("labelled")
+        app.viewer.setViewport(1080.0, 2400.0)
+        app.viewer.goToPage(2)
+        app.savePage()
+        assertEquals(listOf("labelled-p3.png"), asked)
+        assertTrue("busy until the dialog answers", app.writing)
+        app.savePageTo(null, null)
+        assertFalse(app.writing)
+        assertTrue(written.content.isEmpty())
+
+        app.savePage()
+        app.savePageTo("content://test/page.png", "page.png")
+        val png = android.graphics.BitmapFactory.decodeByteArray(written.content.getValue("content://test/page.png"), 0, written.content.getValue("content://test/page.png").size)
+        assertEquals("the longer side is 2048 px", 2048, maxOf(png.width, png.height))
+        assertEquals("page.png", app.savedName)
+        assertFalse(app.writing)
+    }
+
+    @Test
     fun anEntryWhoseGrantLapsedIsMarkedAndCanBeRemoved() {
         val app = app()
         app.openFixture("labelled")

@@ -359,7 +359,7 @@ fun ScrollHandle(state: ViewerState, topPx: Int, modifier: Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 /** Share, Share page and Print are left out where they are null (the desktop, for now). */
-fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, writing: Boolean, onSave: () -> Unit, onShare: (() -> Unit)?, onPrint: (() -> Unit)?, onEdit: (() -> Unit)?, onSharePage: (() -> Unit)?) {
+fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, writing: Boolean, onSave: () -> Unit, onShare: (() -> Unit)?, onPrint: (() -> Unit)?, onEdit: (() -> Unit)?, onSharePage: (() -> Unit)?, onSavePage: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         modifier = Modifier.testTag("top-bar"),
@@ -387,6 +387,7 @@ fun ViewerTopBar(state: ViewerState, onClose: () -> Unit, unsaved: Boolean, writ
                     if (unsaved) DropdownMenuItem(text = { Text(stringResource(Res.string.save)) }, onClick = { menu = false; onSave() }, enabled = !writing)
                     if (onShare != null) DropdownMenuItem(text = { Text(stringResource(Res.string.share)) }, onClick = { menu = false; onShare() }, enabled = !writing)
                     if (onSharePage != null) DropdownMenuItem(text = { Text(stringResource(Res.string.share_page)) }, onClick = { menu = false; onSharePage() }, enabled = !writing, modifier = Modifier.testTag("menu-share-page"))
+                    if (onSavePage != null) DropdownMenuItem(text = { Text(stringResource(Res.string.save_page)) }, onClick = { menu = false; onSavePage() }, enabled = !writing, modifier = Modifier.testTag("menu-save-page"))
                     if (!state.viewOnly && onPrint != null) DropdownMenuItem(text = { Text(stringResource(Res.string.print)) }, onClick = { menu = false; onPrint() }, enabled = !writing, modifier = Modifier.testTag("menu-print"))
                     DropdownMenuItem(text = { Text(stringResource(Res.string.go_to_page)) }, onClick = { menu = false; state.showGoToPage(true) })
                     DropdownMenuItem(text = { Text(stringResource(Res.string.fit_width)) }, onClick = { menu = false; state.fitWidth() }, modifier = Modifier.testTag("menu-fit-width"))

@@ -16,4 +16,9 @@
     <string name="crash_no_details">No crash details were saved.</string>
     <string name="no_app_for_link">No app can open this link.</string>
     <string name="copied">Copied</string>
+    <string name="key_save">Save</string>
+    <string name="key_print">Print</string>
+    <string name="key_find">Find</string>
+    <string name="key_go_to_page">Go to page</string>
+    <string name="key_undo">Undo</string>
 </resources>
