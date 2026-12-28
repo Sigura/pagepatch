@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Creates the PagePatch release signing key on the host, outside every devbox
-# mount, and the signing.env that scripts/build-apk.sh --variant release reads.
+# Creates the release signing key shared by all your Android apps on the host,
+# outside every devbox mount, and the signing.env that scripts/build-apk.sh
+# --variant release reads (other projects read the same file).
 #
 # Usage: scripts/create-release-key.sh
-# Location: ~/.android-signing/pagepatch/ (override with PAGEPATCH_SIGNING_DIR)
+# Location: ~/.android-signing/shared/ (override with PAGEPATCH_SIGNING_DIR)
 
-SIGNING_DIR="${PAGEPATCH_SIGNING_DIR:-$HOME/.android-signing/pagepatch}"
+SIGNING_DIR="${PAGEPATCH_SIGNING_DIR:-$HOME/.android-signing/shared}"
 KEYSTORE="${SIGNING_DIR}/release.p12"
 ENV_FILE="${SIGNING_DIR}/signing.env"
-ALIAS="pagepatch"
+ALIAS="release"
 
 die() { echo "[ERROR] $*" >&2; exit 1; }
 
@@ -20,7 +21,7 @@ if [[ -n "${DEVBOX_PROJECT:-}" || -f /.dockerenv ]]; then
     die "This runs inside a container. Run it on the host: scripts/create-release-key.sh"
 fi
 command -v keytool >/dev/null || die "keytool not found. It comes with the JDK (sudo apt install openjdk-17-jdk-headless)."
-[[ ! -e "$KEYSTORE" ]] || die "A key already exists at ${KEYSTORE}. Delete it only if no installed app was signed with it."
+[[ ! -e "$KEYSTORE" ]] || die "A key already exists at ${KEYSTORE}. Delete it only if no installed app (of any project) was signed with it."
 
 echo "== Choosing a password (at least 6 characters; you need it only if signing.env is lost)"
 read -rsp "Password: " PAGEPATCH_KEYSTORE_PASS; echo
@@ -57,4 +58,4 @@ keytool -list -keystore "$KEYSTORE" -storepass:env PAGEPATCH_KEYSTORE_PASS -alia
 echo
 echo "Done. scripts/build-apk.sh --variant release now signs with this key."
 echo "Back up ${SIGNING_DIR} (key and password) somewhere safe, off this machine:"
-echo "every update of the app must be signed with this same key."
+echo "every update of every app signed with it must be signed with this same key."

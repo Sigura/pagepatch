@@ -30,7 +30,7 @@ set -euo pipefail
 #   commands (apt/brew/sdkmanager) and exits with a clear error message.
 #
 # Release signing (the app has no signingConfig, so Gradle builds it unsigned):
-#   ~/.android-signing/pagepatch/signing.env, written on the host by
+#   ~/.android-signing/shared/signing.env (one key for all your apps), written on the host by
 #   scripts/create-release-key.sh, sets the variables below (other file:
 #   PAGEPATCH_SIGNING_ENV=<path>). Setting PAGEPATCH_KEYSTORE by hand skips it.
 #   PAGEPATCH_KEYSTORE=<path>  sign with apksigner into release/pagepatch-release.apk
@@ -174,7 +174,7 @@ if $DEBUG_KEY; then
     [[ -z "${PAGEPATCH_KEYSTORE:-}" ]] || { error "--debug-key and PAGEPATCH_KEYSTORE exclude each other."; exit 1; }
     GRADLE_PROPS=(-Ppagepatch.debugKey=true)
 elif [[ "$VARIANT" == "release" ]]; then
-    SIGNING_ENV="${PAGEPATCH_SIGNING_ENV:-$HOME/.android-signing/pagepatch/signing.env}"
+    SIGNING_ENV="${PAGEPATCH_SIGNING_ENV:-$HOME/.android-signing/shared/signing.env}"
     if [[ -z "${PAGEPATCH_KEYSTORE:-}" && -f "$SIGNING_ENV" ]]; then
         info "Signing settings: ${SIGNING_ENV}"
         # shellcheck source=/dev/null
