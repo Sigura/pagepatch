@@ -27,10 +27,17 @@ set -euo pipefail
 #   When prerequisites are missing, the script prints platform-specific fix
 #   commands (apt/brew/sdkmanager) and exits with a clear error message.
 #
+# Release signing (the app has no signingConfig, so Gradle builds it unsigned):
+#   PAGEPATCH_KEYSTORE=<path>  sign with apksigner into release/pagepatch-release.apk
+#   PAGEPATCH_KEY_ALIAS=<alias>, PAGEPATCH_KEYSTORE_PASS=<password>,
+#   PAGEPATCH_KEY_PASS=<password> (defaults to PAGEPATCH_KEYSTORE_PASS)
+#   Without PAGEPATCH_KEYSTORE: release/pagepatch-release-unsigned.apk, which
+#   Android will not install (--install is refused).
+#
 # Examples:
 #   scripts/build-apk.sh                                  # debug build
 #   scripts/build-apk.sh --variant release                # release build
-#   scripts/build-apk.sh --variant release --clean --install
+#   scripts/build-apk.sh --variant release --clean --install   # needs PAGEPATCH_KEYSTORE
 #   scripts/build-apk.sh --ci --variant debug             # CI pipeline
 #   scripts/build-apk.sh --install                        # quick dev iteration
 # =============================================================================
@@ -93,7 +100,7 @@ done
 
 # ── Help ─────────────────────────────────────────────────────────────────────
 if $SHOW_HELP; then
-    head -36 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
+    head -43 "$0" | sed -n '/^# =/,/^# ==/p' | sed 's/^# \?//' | head -n -1
     exit 0
 fi
 
@@ -148,6 +155,22 @@ if [[ "$VARIANT_LOWER" != "debug" && "$VARIANT_LOWER" != "release" ]]; then
     exit 1
 fi
 VARIANT="$VARIANT_LOWER"
+
+SIGN_RELEASE=false
+if [[ "$VARIANT" == "release" ]]; then
+    if [[ -n "${PAGEPATCH_KEYSTORE:-}" ]]; then
+        [[ -f "$PAGEPATCH_KEYSTORE" ]] || { error "PAGEPATCH_KEYSTORE not found: ${PAGEPATCH_KEYSTORE}"; exit 1; }
+        [[ -n "${PAGEPATCH_KEY_ALIAS:-}" ]] || { error "PAGEPATCH_KEY_ALIAS is not set."; exit 1; }
+        [[ -n "${PAGEPATCH_KEYSTORE_PASS:-}" ]] || { error "PAGEPATCH_KEYSTORE_PASS is not set."; exit 1; }
+        export PAGEPATCH_KEY_PASS="${PAGEPATCH_KEY_PASS:-$PAGEPATCH_KEYSTORE_PASS}"
+        SIGN_RELEASE=true
+    elif $DO_INSTALL; then
+        error "--install with --variant release needs a signing key: Android refuses an unsigned APK."
+        fix "Set PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help),
+           or install the debug build:  scripts/build-apk.sh --install"
+        exit 1
+    fi
+fi
 
 # ── Banner ──────────────────────────────────────────────────────────────────
 header "PagePatch Android APK Builder"
@@ -757,7 +780,11 @@ BUILD_DURATION=$((SECONDS - BUILD_START))
 # =============================================================================
 APK_DIR="app/build/outputs/apk/${VARIANT}"
 APK_SRC="${APK_DIR}/app-${VARIANT}.apk"
-APK_DST="./${APK_NAME}-${VARIANT}.apk"
+APK_OUT="${APK_NAME}-${VARIANT}"
+if [[ "$VARIANT" == "release" ]]; then
+    APK_SRC="${APK_DIR}/app-release-unsigned.apk"
+    $SIGN_RELEASE || APK_OUT="${APK_NAME}-release-unsigned"
+fi
 
 if [[ ! -f "$APK_SRC" ]]; then
     error "APK not found at ${APK_SRC}"
@@ -769,8 +796,31 @@ fi
 # ── Move the finished APK into ./release ────────────────────────────────────
 RELEASE_DIR="./release"
 mkdir -p "$RELEASE_DIR"
-mv "$APK_SRC" "${RELEASE_DIR}/${APK_NAME}-${VARIANT}.apk"
-APK_DST="${RELEASE_DIR}/${APK_NAME}-${VARIANT}.apk"
+APK_DST="${RELEASE_DIR}/${APK_OUT}.apk"
+if $SIGN_RELEASE; then
+    APKSIGNER=$(ls -1d "${SDK_DIR:-$ANDROID_HOME}"/build-tools/[0-9]*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+    if [[ -z "$APKSIGNER" ]]; then
+        error "apksigner not found in ${SDK_DIR:-$ANDROID_HOME}/build-tools."
+        fix "${SDK_DIR:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager \"build-tools;${REQUIRED_BUILD_TOOLS}\""
+        exit 1
+    fi
+    info "Signing with ${APKSIGNER} (key alias ${PAGEPATCH_KEY_ALIAS})"
+    "$APKSIGNER" sign \
+        --ks "$PAGEPATCH_KEYSTORE" \
+        --ks-key-alias "$PAGEPATCH_KEY_ALIAS" \
+        --ks-pass env:PAGEPATCH_KEYSTORE_PASS \
+        --key-pass env:PAGEPATCH_KEY_PASS \
+        --out "$APK_DST" \
+        "$APK_SRC" || { error "apksigner failed (wrong password or alias?)."; exit 1; }
+    "$APKSIGNER" verify "$APK_DST" || { error "Signed APK failed verification."; exit 1; }
+    rm -f "$APK_SRC" "${APK_DST}.idsig"
+else
+    mv "$APK_SRC" "$APK_DST"
+    if [[ "$VARIANT" == "release" ]]; then
+        warn "Release APK is unsigned: Android will not install it."
+        fix "Sign it by setting PAGEPATCH_KEYSTORE, PAGEPATCH_KEY_ALIAS and PAGEPATCH_KEYSTORE_PASS (see --help)."
+    fi
+fi
 info "APK ready: ${APK_DST}"
 
 # ── Build summary ───────────────────────────────────────────────────────────
