@@ -22,7 +22,7 @@ kotlin {
 dependencies {
     implementation(project(":ui"))
     implementation(compose.desktop.currentOs)
-    implementation(compose.material3)
+    implementation(libs.cmp.material3)
     testImplementation(libs.junit)
 }
 

@@ -46,7 +46,7 @@ android {
     }
 
     // The bundled font set (D4) ships as assets, one folder per family: arimo/Arimo_400Regular.ttf, arimo/LICENSE_FONT.
-    sourceSets["main"].assets.srcDir(rootDir.resolve("fonts"))
+    sourceSets["main"].assets.directories += rootDir.resolve("fonts").path
 }
 
 dependencies {

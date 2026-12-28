@@ -362,7 +362,7 @@ fun layoutBox(box: BoxInternal, text: String, overflow: String?, enc: BoxEncodin
                 // extraction and selection see the character where it is drawn.
                 val layer = enc.layer
                 val lg = layer?.glyph?.invoke(it.ch)
-                if (lg != null && lg.width > 0 && layer != null) {
+                if (lg != null && lg.width > 0) {
                     flushSeg()
                     tf(layer.font)
                     body.add("3 Tr ${fmt((100 * advance(it) * scale) / ((lg.width / 1000) * sfs))} Tz ${at(want)} ${hex(lg.bytes)} Tj ${js(st.render)} Tr ${fmt(th * 100)} Tz")
