@@ -60,6 +60,21 @@ class AppStateTest {
     }
 
     @Test
+    fun backFromAFileAnotherAppSentGoesBackToThatApp() {
+        var left = 0
+        val app = testApp(files, FakeFiles(), RecentFiles(prefs, { granted.toSet() }), clock = { now++ }, leave = { left++ })
+        app.returnToSender = true
+        app.openFixture("labelled")
+        app.closeViewer()
+        assertEquals(1, left)
+        assertFalse(app.returnToSender)
+        app.openFixture("links")
+        app.closeViewer()
+        assertEquals(1, left)
+        assertEquals(Screen.Launcher, app.screen)
+    }
+
+    @Test
     fun bookmarksAreKeptForTheFileAndComeBackWhenItReopens() {
         val app = app()
         app.openFixture("labelled")
