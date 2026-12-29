@@ -146,6 +146,8 @@ class AppState(
     private val addFont: ((displayName: String, bytes: ByteArray) -> List<FontFace>)? = null,
     /** Asks where to write the page on screen as a PNG; the answer comes to `savePageTo`. Null: not offered. */
     private val requestSavePage: ((suggestedName: String) -> Unit)? = null,
+    /** Hands the user back to the app that sent the file (Android: finishes the activity). */
+    private val leave: () -> Unit = {},
 ) {
     var screen by mutableStateOf<Screen>(Screen.Launcher)
         private set
@@ -164,6 +166,8 @@ class AppState(
     /** The name of the file a save has just written, for the "Saved" snackbar. */
     var savedName by mutableStateOf<String?>(null)
         private set
+    /** The file came from another app: closing it goes back there, not to the launcher. */
+    var returnToSender = false
 
     fun dismissSaved() {
         savedName = null
@@ -325,9 +329,7 @@ class AppState(
     fun cancelOpening() {
         opening?.cancel()
         opening = null
-        screen = Screen.Launcher
-        refreshRecent()
-        refreshRecoverable()
+        toLauncher()
     }
 
     /** Opens the workspace the activity saved: same file, mode, edits, page and zoom. */
@@ -335,6 +337,7 @@ class AppState(
         screen = Screen.Opening("", null)
         opening = scope.launch {
             val state = withContext(io) { workspaces.read(id) } ?: run {
+                returnToSender = false
                 screen = Screen.Launcher
                 return@launch
             }
@@ -1174,9 +1177,17 @@ class AppState(
     fun closeViewer() {
         if (ask(Pending.Close)) return
         closeDocument()
+        toLauncher()
+    }
+
+    private fun toLauncher() {
         screen = Screen.Launcher
         refreshRecent()
         refreshRecoverable()
+        if (returnToSender) {
+            returnToSender = false
+            leave()
+        }
     }
 
     fun confirmSave() {

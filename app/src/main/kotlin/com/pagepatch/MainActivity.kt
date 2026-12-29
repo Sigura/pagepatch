@@ -186,9 +186,13 @@ class MainActivity : ComponentActivity() {
             addFont = fonts::add,
             onRecentChanged = ::recentShortcuts,
             requestSavePage = { name -> savePage.launch(name) },
+            leave = ::finish,
         )
         val restore = savedInstanceState?.getString(KEY_WORKSPACE)
-        if (restore != null) app.restore(restore) else handle(intent)
+        if (restore != null) {
+            app.returnToSender = savedInstanceState.getBoolean(KEY_RETURN_TO_SENDER)
+            app.restore(restore)
+        } else handle(intent)
         setContent {
             AppTheme {
                 var dropping by remember { mutableStateOf(false) }
@@ -232,6 +236,7 @@ class MainActivity : ComponentActivity() {
         if (!::app.isInitialized) return
         app.savePosition()
         app.workspaceId?.let { outState.putString(KEY_WORKSPACE, it) }
+        outState.putBoolean(KEY_RETURN_TO_SENDER, app.returnToSender)
     }
 
     override fun onStop() {
@@ -252,12 +257,20 @@ class MainActivity : ComponentActivity() {
         when (val incoming = intent?.let { parseIntent(it, ::typeOf) }) {
             null -> {}
             is Incoming.Open -> {
+                app.returnToSender = !intent.getBooleanExtra(EXTRA_OWN_SHORTCUT, false)
                 keepGrant(incoming.uri, incoming.writable)
                 named(listOf(incoming.uri)) { app.open(Source(incoming.uri.toString(), it[0], incoming.mode)) }
             }
-            is Incoming.Merge -> named(incoming.uris) { names -> app.openMerge(incoming.uris.mapIndexed { i, u -> Source(u.toString(), names[i]) }, incoming.skipped) }
-            Incoming.PickFile -> picker.launch(arrayOf("application/pdf"))
+            is Incoming.Merge -> {
+                app.returnToSender = true
+                named(incoming.uris) { names -> app.openMerge(incoming.uris.mapIndexed { i, u -> Source(u.toString(), names[i]) }, incoming.skipped) }
+            }
+            Incoming.PickFile -> {
+                app.returnToSender = false
+                picker.launch(arrayOf("application/pdf"))
+            }
             Incoming.PickForMerge -> {
+                app.returnToSender = false
                 addingToMerge = false
                 mergePicker.launch(arrayOf("application/pdf"))
             }
@@ -297,7 +310,7 @@ class MainActivity : ComponentActivity() {
             androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "recent-$i")
                 .setShortLabel(r.name)
                 .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.drawable.ic_shortcut_file))
-                .setIntent(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.uri), "application/pdf").setClass(this, MainActivity::class.java))
+                .setIntent(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.uri), "application/pdf").setClass(this, MainActivity::class.java).putExtra(EXTRA_OWN_SHORTCUT, true))
                 .build()
         }
         androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
@@ -416,6 +429,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_WORKSPACE = "workspace"
+        const val KEY_RETURN_TO_SENDER = "returnToSender"
+        /** On the recent-file shortcuts: the user started the app themselves, so Back from the file shows the launcher. */
+        const val EXTRA_OWN_SHORTCUT = "com.pagepatch.extra.OWN_SHORTCUT"
     }
 }
 
